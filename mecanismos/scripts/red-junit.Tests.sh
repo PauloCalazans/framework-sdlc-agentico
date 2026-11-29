@@ -33,4 +33,29 @@ printf '<testsuite><testcase name="b"><failure/></testcase></testsuite>\n' > "$r
 tl_espera 1 "junit: soma os arquivos do glob" sh "$dir/red-junit.sh" "$r/out/*.xml" -- true
 tl_contem "casos 2 failure 1 error 0 -> 1" "junit: contagem somada"
 
+# --error-red (Maven Surefire): exceção que não é asserção vira <error> no <testcase>, medido no Surefire 3.5.2
+# com JUnit 5.11 e 4.12 (stub que lança, NPE, @BeforeEach e @BeforeAll quebrados: todos <error>, sem <failure>).
+sf_stub='<testsuite name="ex.PrecoTest" tests="1" errors="1" failures="0"><testcase name="stubLanca" classname="ex.PrecoTest" time="0.019"><error message="não implementado" type="java.lang.UnsupportedOperationException"><![CDATA[java.lang.UnsupportedOperationException: não implementado]]></error></testcase></testsuite>'
+sf_ok='<testsuite name="ex.PrecoTest" tests="1" errors="0" failures="0"><testcase name="ok" classname="ex.PrecoTest" time="0.001"/></testsuite>'
+# rje <conteúdo do XML ou ->: como rj, com --error-red.
+rje() {
+  rm -rf "$r/out"; mkdir -p "$r/out"
+  if [ "$1" = - ]; then
+    sh "$dir/red-junit.sh" --error-red "$r/out/*.xml" -- sh -c 'exit 1'
+  else
+    printf '%s\n' "$1" > "$r/xml"
+    sh "$dir/red-junit.sh" --error-red "$r/out/*.xml" -- sh -c "cp '$r/xml' '$r/out/TEST-a.xml'; exit 1"
+  fi
+}
+tl_espera 126 "junit: sem --error-red, o <error> do Surefire não é RED" rj "$sf_stub" 1
+tl_espera 1 "junit --error-red: <error> do Surefire é RED" rje "$sf_stub"
+tl_contem "red-junit: casos 1 failure 0 error 1 -> 1" "junit --error-red: resumo na saída"
+tl_espera 1 "junit --error-red: failure continua RED" rje '<testsuite><testcase name="a"><failure/></testcase></testsuite>'
+tl_espera 0 "junit --error-red: casos sem falha passam" rje "$sf_ok"
+tl_espera 126 "junit --error-red: sem XML não é evidência" rje -
+tl_espera 126 "junit --error-red: zero casos não é evidência" rje '<testsuite tests="0"></testsuite>'
+tl_espera 126 "junit --error-red: sem -- é uso inválido" sh "$dir/red-junit.sh" --error-red "$r/out/*.xml" true
+tl_contem "uso:" "junit --error-red: explica o uso"
+tl_espera 126 "junit --error-red: sem comando é uso inválido" sh "$dir/red-junit.sh" --error-red "$r/out/*.xml" --
+
 tl_fim

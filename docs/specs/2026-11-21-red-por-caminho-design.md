@@ -116,7 +116,9 @@ A saída do preparo e de cada execução vai para `agentic/.estado/verifica-red.
 - `0`: casos rodaram e nenhum falhou;
 - `126`: nenhum XML, zero casos, ou só `<error>` (compilação, coleta, fixture).
 
-Usada com `TESTE_<n>_RC_RED="1"`, ela separa "o teste falhou" de "nada rodou" para Gradle, Maven, pytest, node:test e Karma com reporter JUnit. O worktree do RED é novo a cada prova, então não há XML antigo. Limite declarado: no JUnit, exceção lançada no corpo do teste também é `<failure>`; asserção contra exceção continua sendo dever do `testes` (papel) e do revisor.
+Usada com `TESTE_<n>_RC_RED="1"`, ela separa "o teste falhou" de "nada rodou" para Gradle, Maven (com `--error-red`), pytest, node:test e Karma com reporter JUnit. O worktree do RED é novo a cada prova, então não há XML antigo. Limite declarado: o Gradle grava como `<failure>` também a exceção lançada no corpo do teste; asserção contra exceção continua sendo dever do `testes` (papel) e do revisor.
+
+**Maven Surefire (medido em 2026-11-28, Surefire 3.5.2, JUnit 5.11.4 e 4.12):** só a asserção que falhou é `<failure>`; toda outra exceção é `<error>` dentro do `<testcase>`, tanto o stub que lança `UnsupportedOperationException` e a `NullPointerException` no corpo quanto o `@BeforeEach`, o `@BeforeAll` e a inicialização estática quebrados. Sem opção, o RED Java típico (método ainda não implementado) sai 126 e é barrado. `red-junit.sh --error-red` conta `<error>` como `<failure>`: o RED por exceção vira `1`, com o mesmo limite do Gradle (fixture quebrada também conta); erro de compilação não gera XML e continua `126`. A opção não é o padrão porque no pytest `<error>` é só fixture, e ali o `126` é o certo.
 
 ### 6.7 Prova do completo (branch `verify-prova-e-log`)
 

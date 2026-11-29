@@ -27,6 +27,9 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #   TESTE_<n>_RC_RED   opcional; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
 #                      é RED e outro código diferente de zero bloqueia. Com a ajuda red-junit.sh, use "1": ela lê
 #                      o JUnit XML e separa "um teste falhou" (1) de "nada rodou" (126: compilação, coleta, zero casos).
+#                      Maven Surefire: use red-junit.sh --error-red. O Surefire grava como <error>, e não <failure>,
+#                      toda exceção que não é asserção (stub que lança, NullPointerException); sem a opção, esse RED
+#                      sai 126. Com ela, fixture quebrada também conta como RED, como no Gradle. Não use no pytest.
 # Exemplo — um executor de arquivo e um por módulo:
 #   TESTE_1_PADROES="frontend/src/*.spec.ts"
 #   TESTE_1_PREPARO="npm ci --ignore-scripts --prefix frontend"
@@ -34,6 +37,7 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #   TESTE_2_PADROES="backend/bridge/src/test/*.kt"
 #   TESTE_2_COMANDO="sh {kit}/red-junit.sh 'backend/bridge/build/test-results/test/*.xml' -- backend/gradlew -p backend :bridge:test --tests {classe}"
 #   TESTE_2_RC_RED="1"
+#   (Maven: TESTE_2_COMANDO="sh {kit}/red-junit.sh --error-red 'target/surefire-reports/*.xml' -- mvn -q test -Dtest={classe}")
 # Preparação necessária num worktree limpo antes de testar (ex.: npm ci). Vazio se não houver.
 CMD_PREPARAR_TESTE="{{CMD_PREPARAR_TESTE}}"
 # Diretórios de teste, separados por espaço, com barra final.
