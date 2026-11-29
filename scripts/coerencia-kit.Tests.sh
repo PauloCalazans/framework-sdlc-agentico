@@ -564,6 +564,11 @@ tl_espera 0 "README não diz mais que nada foi conferido" nenhum 'nenhum equival
 tl_espera 0 "config.padrao: documenta TESTE_<n>_PADROES" tem bootstrap/config.padrao 'TESTE_1_PADROES'
 tl_espera 0 "config.padrao: cita red-junit.sh" tem bootstrap/config.padrao 'red-junit.sh'
 tl_espera 0 "config.padrao: cita {classe}" tem bootstrap/config.padrao '{classe}'
+tl_espera 0 "red-junit: aceita --error-red" tem mecanismos/scripts/red-junit.sh '"--error-red"'
+tl_espera 0 "config.padrao: Surefire com --error-red" tem bootstrap/config.padrao 'red-junit.sh --error-red'
+tl_espera 0 "entrevista: Surefire com --error-red" tem bootstrap/entrevista.md 'red-junit.sh --error-red'
+tl_espera 0 "spec do RED: Surefire medido" tem docs/specs/2026-11-21-red-por-caminho-design.md 'red-junit.sh --error-red'
+tl_espera 0 "spec do RED não generaliza o Gradle para todo JUnit" nenhum 'no JUnit, exceção lançada no corpo do teste também é' docs/specs/2026-11-21-red-por-caminho-design.md mecanismos/scripts/red-junit.sh
 tl_espera 0 "ciclo: prova por executor do caminho" tem core/processo/ciclo.md 'TESTE_<n>_'
 tl_espera 0 "ciclo: log do verifica-red" tem core/processo/ciclo.md 'verifica-red.log'
 tl_espera 0 "ciclo: migração das provas pela suíte" tem core/processo/ciclo.md 'provado antes pela suíte'
