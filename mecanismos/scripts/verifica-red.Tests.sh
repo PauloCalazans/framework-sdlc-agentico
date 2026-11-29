@@ -786,6 +786,18 @@ TESTE_1_RC_RED=\"1\""
 soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): red-junit relativo"
 tl_espera 0 "red-junit: caminho relativo funciona em RED sem red-junit.sh no commit" vrc "$r"
 
+# red-saida.sh pelo verifica-red: ERE com aspas, \[ e | passa pelo eval; o mesmo vale para RED anterior ao kit.
+prepara_exec; config_extra "$r" "TESTE_1_COMANDO=\"sh {kit}/red-saida.sh 'Executed [1-9][0-9]* of [0-9]+.*FAILED' 'error TS[0-9]+|\\[ERROR\\]|Executed 0 of 0' -- sh -c 'echo \\\"Executed 1 of 1 (1 FAILED)\\\"; exit 1'\"
+TESTE_1_RC_RED=\"1\""
+soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): red-saida via {kit}"
+tl_espera 0 "red-saida: {kit}/red-saida.sh com RED provado" vrc "$r"
+
+prepara_exec; config_extra "$r" "TESTE_1_COMANDO=\"sh agentic/mecanismos/scripts/red-saida.sh 'FAILED' 'error TS[0-9]+|\\[ERROR\\]' -- sh -c 'echo \\\"[ERROR] TS2304: x\\\"; echo FAILED; exit 1'\"
+TESTE_1_RC_RED=\"1\""
+soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): red-saida relativo"
+tl_espera 1 "red-saida: nada rodou (\\[ERROR\\]) bloqueia o RED, caminho relativo sem red-saida.sh no commit" vrc "$r"
+tl_contem "red-saida: red s nada-rodou s -> 126" "red-saida: o resumo chega à saída do verifica-red"
+
 # --- Assinatura por executor e migração das provas pela suíte.
 prepara_mig() {
   prepara_exec; config_extra "$r" "TESTE_1_PADROES=\"\"
