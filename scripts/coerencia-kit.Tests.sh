@@ -573,6 +573,9 @@ tl_espera 0 "entrevista: cita red-saida.sh" tem bootstrap/entrevista.md '`red-sa
 tl_espera 0 "spec do RED: documenta red-saida.sh" tem docs/specs/2026-11-21-red-por-caminho-design.md 'red-saida.sh'
 tl_espera 0 "README: cita red-saida.sh" tem README.md 'red-saida.sh'
 tl_espera 0 "verifica-red: copia as duas ajudas para o worktree" tem mecanismos/scripts/verifica-red.sh 'for ajuda in red-junit.sh red-saida.sh'
+tl_espera 0 "config.padrao: ERE do Karma medidas" tem bootstrap/config.padrao 'ERROR \[karma-server\]'
+tl_espera 0 "config.padrao: exemplo do Karma não está mais a medir" nenhum 'a medir' bootstrap/config.padrao
+tl_espera 0 "spec do RED: Karma medido" tem docs/specs/2026-11-21-red-por-caminho-design.md 'Karma medido (2026-11-28'
 tl_espera 0 "spec do RED não generaliza o Gradle para todo JUnit" nenhum 'no JUnit, exceção lançada no corpo do teste também é' docs/specs/2026-11-21-red-por-caminho-design.md mecanismos/scripts/red-junit.sh
 tl_espera 0 "ciclo: prova por executor do caminho" tem core/processo/ciclo.md 'TESTE_<n>_'
 tl_espera 0 "ciclo: log do verifica-red" tem core/processo/ciclo.md 'verifica-red.log'

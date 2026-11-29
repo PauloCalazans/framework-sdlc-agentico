@@ -43,9 +43,11 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #   TESTE_2_COMANDO="sh {kit}/red-junit.sh 'backend/bridge/build/test-results/test/*.xml' -- backend/gradlew -p backend :bridge:test --tests {classe}"
 #   TESTE_2_RC_RED="1"
 #   (Maven: TESTE_2_COMANDO="sh {kit}/red-junit.sh --error-red 'target/surefire-reports/*.xml' -- mvn -q test -Dtest={classe}")
-#   (Sem XML: TESTE_1_COMANDO="sh {kit}/red-saida.sh '<ERE de RED>' '<ERE de nada rodou>' -- <comando do executor>"
-#    e TESTE_1_RC_RED="1"; ex. de ERE para o Karma, a medir: 'Executed [1-9][0-9]* of [0-9]+.*FAILED' e
-#    'error TS[0-9]+|\[ERROR\]|Executed 0 of 0')
+#   (Sem XML, Karma medido em 2026-11-28 — Angular 18, Karma 6.4.4 no builder, reporter progress, sem karma.conf.js:
+#    TESTE_1_COMANDO='sh {kit}/red-saida.sh "Executed [1-9][0-9]* of [0-9]+ \([1-9][0-9]* FAILED\)" "error TS[0-9]+|ERROR \[karma-server\]|\[ERROR\]|Executed 0 of 0 " -- sh -c "cd frontend && npx ng test --watch=false --browsers=ChromeHeadless --include=\"\$1\"" _ "$(printf %s {} | sed s#^frontend/##)"'
+#    e TESTE_1_RC_RED="1". Zero casos é "Executed 0 of 0 ", com o total: "Executed 0 of " sem ele casaria o progresso
+#    "Executed 0 of 1", impresso antes do primeiro caso de todo spec. O --include não limita a compilação: um spec que não compila dá 126 no RED de todos os
+#    specs do executor, por isso o esqueleto precisa ter tudo que o RED referencia, como já pede o arquiteto.)
 # Preparação necessária num worktree limpo antes de testar (ex.: npm ci). Vazio se não houver.
 CMD_PREPARAR_TESTE="{{CMD_PREPARAR_TESTE}}"
 # Diretórios de teste, separados por espaço, com barra final.
