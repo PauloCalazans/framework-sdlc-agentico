@@ -9,7 +9,7 @@
 #       "degradado: <arquivo> sem executor". Sem executor nenhum nem CMD_TESTE_ARQUIVO, o RED inteiro vai pela
 #       suíte (modo degradado). O preparo é o TESTE_<n>_PREPARO de cada executor usado (sem repetir) mais o
 #       CMD_PREPARAR_TESTE quando há prova por CMD_TESTE_ARQUIVO ou pela suíte. Com TESTE_<n>_RC_RED, só esse
-#       código é RED (ajuda: red-junit.sh); sem ele, qualquer código fora de 0, 126 e 127;
+#       código é RED (ajudas: red-junit.sh, red-saida.sh); sem ele, qualquer código fora de 0, 126 e 127;
 #   (3) não teve asserções removidas depois, POR ARQUIVO: para cada arquivo de teste tocado pelo RED, o
 #       número de linhas que casam MARCADOR_ASSERCAO em HEAD não pode ser menor que no RED (arquivo
 #       removido em HEAD conta zero). Arquivos não tocados pelo RED não entram na comparação.
@@ -426,10 +426,12 @@ EOT
     wt=$(mktemp -d)
     rmdir "$wt"
     git worktree add -q --detach "$wt" "$c" || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "não foi possível criar worktree para $curto"; }
-    if [ ! -f "$wt/agentic/mecanismos/scripts/red-junit.sh" ] && [ -f "$agentic_scripts/red-junit.sh" ]; then
-      mkdir -p "$wt/agentic/mecanismos/scripts" 2>/dev/null \
-        && cp "$agentic_scripts/red-junit.sh" "$wt/agentic/mecanismos/scripts/red-junit.sh" 2>/dev/null || true
-    fi
+    for ajuda in red-junit.sh red-saida.sh; do
+      if [ ! -f "$wt/agentic/mecanismos/scripts/$ajuda" ] && [ -f "$agentic_scripts/$ajuda" ]; then
+        mkdir -p "$wt/agentic/mecanismos/scripts" 2>/dev/null \
+          && cp "$agentic_scripts/$ajuda" "$wt/agentic/mecanismos/scripts/$ajuda" 2>/dev/null || true
+      fi
+    done
     # Entre worktree add e remove não há saída via agentic_falha: o worktree é sempre removido.
     # Preparo: o TESTE_<n>_PREPARO de cada executor usado (distintos, na ordem de n) e o CMD_PREPARAR_TESTE quando há
     # prova por CMD_TESTE_ARQUIVO ou pela suíte. Qualquer falha bloqueia o RED sem rodar os testes.

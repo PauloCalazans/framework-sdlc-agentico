@@ -568,6 +568,11 @@ tl_espera 0 "red-junit: aceita --error-red" tem mecanismos/scripts/red-junit.sh 
 tl_espera 0 "config.padrao: Surefire com --error-red" tem bootstrap/config.padrao 'red-junit.sh --error-red'
 tl_espera 0 "entrevista: Surefire com --error-red" tem bootstrap/entrevista.md 'red-junit.sh --error-red'
 tl_espera 0 "spec do RED: Surefire medido" tem docs/specs/2026-11-21-red-por-caminho-design.md 'red-junit.sh --error-red'
+tl_espera 0 "config.padrao: cita red-saida.sh" tem bootstrap/config.padrao 'red-saida.sh'
+tl_espera 0 "entrevista: cita red-saida.sh" tem bootstrap/entrevista.md '`red-saida.sh`'
+tl_espera 0 "spec do RED: documenta red-saida.sh" tem docs/specs/2026-11-21-red-por-caminho-design.md 'red-saida.sh'
+tl_espera 0 "README: cita red-saida.sh" tem README.md 'red-saida.sh'
+tl_espera 0 "verifica-red: copia as duas ajudas para o worktree" tem mecanismos/scripts/verifica-red.sh 'for ajuda in red-junit.sh red-saida.sh'
 tl_espera 0 "spec do RED não generaliza o Gradle para todo JUnit" nenhum 'no JUnit, exceção lançada no corpo do teste também é' docs/specs/2026-11-21-red-por-caminho-design.md mecanismos/scripts/red-junit.sh
 tl_espera 0 "ciclo: prova por executor do caminho" tem core/processo/ciclo.md 'TESTE_<n>_'
 tl_espera 0 "ciclo: log do verifica-red" tem core/processo/ciclo.md 'verifica-red.log'
