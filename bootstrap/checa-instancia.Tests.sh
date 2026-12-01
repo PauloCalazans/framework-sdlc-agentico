@@ -33,6 +33,20 @@ printf '# Registro de decisões\n' > "$r/agentic/projeto/decisoes.md"
 git -C "$r" add -A
 git -C "$r" add --chmod=+x agentic/mecanismos/githooks/pre-commit agentic/mecanismos/githooks/pre-merge-commit agentic/mecanismos/githooks/pre-push
 tl_espera 0 "instância completa passa" sh "$dir/checa-instancia.sh" "$r"
+# Auditoria A12: agentic/config com CRLF põe \r nos valores (BRANCH_PRINCIPAL="main\r").
+cp "$r/agentic/config" "$r/.config"; sed -i 's/$/\r/' "$r/agentic/config"
+tl_espera 1 "agentic/config com CRLF é problema" sh "$dir/checa-instancia.sh" "$r"
+tl_contem "agentic/config com fim de linha CRLF" "CRLF: explica"
+cp "$r/.config" "$r/agentic/config"; rm "$r/.config"
+# Auditoria (média): placeholder nos agentes de outro adaptador (.github/agents, .codex/agents, .agents/agents).
+mkdir -p "$r/.github/agents"; printf 'Stack: {{STACK}}\n' > "$r/.github/agents/dev.agent.md"
+tl_espera 1 "placeholder em .github/agents é problema" sh "$dir/checa-instancia.sh" "$r"
+tl_contem ".github/agents/dev.agent.md" "placeholder: nomeia o agente do Copilot"
+rm -rf "$r/.github"
+mkdir -p "$r/.codex/agents"; printf 'x = "{{STACK}}"\n' > "$r/.codex/agents/dev.toml"
+tl_espera 1 "placeholder em .codex/agents é problema" sh "$dir/checa-instancia.sh" "$r"
+rm -rf "$r/.codex"
+tl_espera 0 "de volta: instância completa passa" sh "$dir/checa-instancia.sh" "$r"
 
 # Decisões: a pasta decisoes/ substitui o decisoes.md (instâncias antigas ainda o têm); auto-mode ausente só avisa.
 mkdir -p "$r/agentic/projeto/decisoes"

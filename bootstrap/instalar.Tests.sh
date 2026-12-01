@@ -80,7 +80,7 @@ tl_espera 0 ".gitignore: nova linha isolada" grep -qxF "agentic/.estado/" "$r/.g
 tl_espera 0 ".gitattributes preserva linha original" grep -qxF "*.png binary" "$r/.gitattributes"
 tl_espera 0 ".gitattributes: nova linha isolada" grep -qxF "*.sh text eol=lf" "$r/.gitattributes"
 sh "$dir/instalar.sh" "$r" >/dev/null
-tl_espera 0 "reinstalação sem duplicar" sh -c "[ \$(wc -l < '$r/.gitignore') -eq 3 ] && [ \$(wc -l < '$r/.gitattributes') -eq 3 ]"
+tl_espera 0 "reinstalação sem duplicar" sh -c "[ \$(wc -l < '$r/.gitignore') -eq 3 ] && [ \$(wc -l < '$r/.gitattributes') -eq 4 ]"
 
 r=$(tl_repo); mkdir -p "$r/agentic/.estado"; echo "velho" > "$r/agentic/.estado/conflitos-instalacao.txt"
 tl_espera 0 "instala com conflitos-instalacao.txt obsoleto" sh "$dir/instalar.sh" "$r"
@@ -240,4 +240,15 @@ EOS
 tl_espera 0 "ponteiros das skills e dos agentes novos levam a arquivos instalados" sh -c "cd '$r' && sh .ponteiros2.sh"
 
 
+
+# Auditoria A12: agentic/ inteiro com eol=lf (agentic/config e *.md com CRLF quebram os scripts no Windows).
+r=$(tl_repo); sh "$dir/instalar.sh" "$r" >/dev/null 2>&1
+tl_espera 0 ".gitattributes força LF em agentic/**" grep -qxF "agentic/** text eol=lf" "$r/.gitattributes"
+# Auditoria A10: settings.json igual ao modelo não é conflito na reinstalação; diferente continua sendo.
+cp "$dir/../adapters/claude-code/settings.json.tmpl" "$r/.claude/settings.json"
+tl_espera 0 "reinstala com settings.json igual ao modelo" sh "$dir/instalar.sh" "$r"
+tl_espera 1 "settings.json igual ao modelo não é conflito" test -f "$r/agentic/.estado/conflitos-instalacao.txt"
+printf '\n' >> "$r/.claude/settings.json"; printf '{"x":1}\n' > "$r/.claude/settings.json"
+tl_espera 0 "reinstala com settings.json próprio" sh "$dir/instalar.sh" "$r"
+tl_espera 0 "settings.json diferente do modelo é conflito" grep -qx ".claude/settings.json" "$r/agentic/.estado/conflitos-instalacao.txt"
 tl_fim

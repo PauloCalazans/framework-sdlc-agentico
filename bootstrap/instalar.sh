@@ -169,9 +169,11 @@ acrescenta .gitignore "agentic/.estado/"
 acrescenta .gitignore "agentic/auto-mode"
 acrescenta .gitattributes "*.sh text eol=lf"
 acrescenta .gitattributes "agentic/mecanismos/githooks/* text eol=lf"
+# agentic/ inteiro em LF: agentic/config é lido com ".", e o CR no fim da linha entra no valor (core.autocrlf=true no Windows).
+acrescenta .gitattributes "agentic/** text eol=lf"
 
-# settings.json existente não é copiado, mas o ativar-protecoes.sh depende da ausência dele
-if [ -e "$alvo/.claude/settings.json" ]; then
+# settings.json existente não é copiado, mas o ativar-protecoes.sh depende da ausência dele; igual ao modelo não é conflito
+if [ -e "$alvo/.claude/settings.json" ] && ! cmp -s "$fw/adapters/claude-code/settings.json.tmpl" "$alvo/.claude/settings.json"; then
   printf '%s\n' ".claude/settings.json" >> "$conflitos"
   guarda_kit "$fw/adapters/claude-code/settings.json.tmpl" ".claude/settings.json"
 fi

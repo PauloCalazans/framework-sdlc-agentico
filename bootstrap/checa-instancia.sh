@@ -26,7 +26,7 @@ for p in dominio arquiteto testes dev revisor; do
   [ -f "agentic/projeto/papeis/$p.md" ] || problema "perfil ausente: agentic/projeto/papeis/$p.md (copie agentic/processo/templates/perfil-papel.md e preencha)"
 done
 
-restantes=$(grep -rl '{{' AGENTS.md CLAUDE.md agentic/processo/papeis agentic/projeto/papeis .claude/agents agentic/config agentic/projeto/bootstrap.md agentic/projeto/decisoes agentic/projeto/decisoes.md 2>/dev/null \
+restantes=$(grep -rl '{{' AGENTS.md CLAUDE.md agentic/processo/papeis agentic/projeto/papeis .claude/agents .codex/agents .agents/agents .github/agents .github/copilot-instructions.md agentic/config agentic/projeto/bootstrap.md agentic/projeto/decisoes agentic/projeto/decisoes.md 2>/dev/null \
   | grep -v 'papeis/_oraculo.md$') # o contrato-base do oráculo é template; o agente-template fica em agentic/processo/templates
 [ -z "$restantes" ] || problema "placeholders {{...}} não preenchidos em: $(echo $restantes)"
 
@@ -88,6 +88,10 @@ for h in agentic/mecanismos/githooks/pre-commit agentic/mecanismos/githooks/pre-
   [ "$modo" = "100755" ] || problema "hook $h não está no índice como 100755 (modo: ${modo:-ausente}); rode: git add --chmod=+x $h"
 done
 
+# agentic/config é lido com ".": com CRLF, o CR entra em todo valor (BRANCH_PRINCIPAL="main" seguido de CR).
+if [ -f agentic/config ] && [ "$(tr -d '\r' < agentic/config | cksum)" != "$(cksum < agentic/config)" ]; then
+  problema "agentic/config com fim de linha CRLF: converta para LF (o instalador põe agentic/** text eol=lf no .gitattributes)"
+fi
 if [ -f agentic/config ]; then
   ( . ./agentic/config; [ -n "$CMD_VERIFY_STACK" ] && [ -n "$CMD_TESTE" ] ) || problema "CMD_VERIFY_STACK/CMD_TESTE vazios em agentic/config"
 fi
