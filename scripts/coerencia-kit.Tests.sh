@@ -624,6 +624,13 @@ for f in core/processo/ciclo.md README.md; do
   tl_espera 0 "$f: commit delegado exige gate1:/plano: no corpo" tem $f 'exige no corpo `gate1:` cobrindo o `<nome>` e `plano:` com arquivo existente em HEAD'
   tl_espera 0 "$f: plano do auto-mode conferido em HEAD" tem $f '`plano:` com arquivo existente em HEAD'
 done
+# Issue #46, item 3: o auto-mode só é lido com registro de Gate 1 delegado na branch; o plano: dele não é julgado.
+for f in core/processo/ciclo.md README.md; do
+  tl_espera 0 "$f: auto-mode só com registro na branch" tem $f 'só é lido quando a branch tem commit de registro do Gate 1 delegado'
+  tl_espera 0 "$f: cada branch pelo plano: do próprio registro" tem $f 'pelo `plano:` do próprio registro'
+done
+tl_espera 0 "verifica-decisoes: plano: do auto-mode não é julgado" tem mecanismos/scripts/verifica-decisoes.sh 'O plano: do auto-mode não é julgado'
+tl_espera 0 "kit: auto-mode sem plano: julgado contra HEAD" nenhum 'preenchido com `plano:`|sem `plano:` com arquivo existente em HEAD' core README.md adapters bootstrap
 tl_espera 0 "verifica-decisoes: mesma exigência do corpo que o ciclo" tem mecanismos/scripts/verifica-decisoes.sh 'sem gate1:/plano: no corpo (copie-os do agentic/auto-mode)'
 tl_espera 0 "verifica-decisoes: auto-mode da árvore principal" tem mecanismos/scripts/verifica-decisoes.sh 'lido da árvore principal do'
 tl_espera 0 "ciclo: commit delegado no formato antigo não exige o corpo" tem core/processo/ciclo.md 'o formato antigo, com `D<n>` no assunto, não exige o corpo'

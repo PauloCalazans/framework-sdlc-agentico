@@ -30,6 +30,23 @@ tl_contem "D7 (em agentic/projeto/specs/x/design.md)" "aponta a decisão e o arq
 r=$(tl_repo); reg "$r" 1; confirma "$r" "registro"; git -C "$r" checkout -q -b feat/k
 printf 'ID1, AD7, D, D1a, XD9, D_8 e d5 não são referências.\n' > "$r/agentic/projeto/nota.md"
 tl_espera 0 "tokens parecidos com D<n> não são referências" roda "$r"
+# Auditoria A8: o separador de um caractere não esconde a segunda referência.
+r=$(tl_repo); reg "$r" 1; dec "$r" ok; confirma "$r" "registro"; git -C "$r" checkout -q -b feat/k
+printf 'Ver D1/D999.\n' > "$r/agentic/projeto/nota.md"
+tl_espera 1 "D1/D999: a segunda referência é conferida" roda "$r"
+tl_contem "D999 (em agentic/projeto/nota.md)" "D1/D999: aponta D999"
+printf 'Ver D:ok,D:inexistente.\n' > "$r/agentic/projeto/nota.md"
+tl_espera 1 "D:ok,D:inexistente: a segunda referência é conferida" roda "$r"
+tl_contem "D:inexistente (em agentic/projeto/nota.md)" "D:ok,D:inexistente: aponta a segunda"
+printf 'D1,D1 e D:ok/D:ok.\n' > "$r/agentic/projeto/nota.md"
+tl_espera 0 "referências válidas coladas por um caractere passam" roda "$r"
+# Bloco de código cercado e comentário HTML não são texto do artefato.
+printf 'Usa D1.\n\n```js\nimport x from "D3.js"; // D77\n```\n\n<!-- exemplo: D88 e\nD:exemplo -->\nFim.\n' > "$r/agentic/projeto/nota.md"
+tl_espera 0 "bloco de código cercado e comentário HTML não têm referência" roda "$r"
+printf 'Usa D1.\n\n```\nD77\n```\nE D55 fora do bloco.\n' > "$r/agentic/projeto/nota.md"
+tl_espera 1 "depois do bloco cercado, a referência volta a ser conferida" roda "$r"
+tl_contem "D55 (em agentic/projeto/nota.md)" "depois do bloco: aponta D55"
+tl_nao_contem "D77" "depois do bloco: D77 do bloco fica de fora"
 
 r=$(tl_repo); reg "$r" 1; printf '\n### D9 — extensão\n' >> "$r/agentic/projeto/decisoes.md"; confirma "$r" "registro"; git -C "$r" checkout -q -b feat/k
 printf 'Tratado em D1\n' > "$r/agentic/projeto/nota.md"
@@ -152,40 +169,50 @@ rm "$r/agentic/auto-mode"
 tl_espera 0 "formato antigo sem corpo e sem auto-mode: não verificável, não bloqueia" roda "$r"
 tl_contem "delegação não verificável neste clone" "declara não verificável (formato antigo)"
 
-r=$(tl_repo); confirma "$r" "base"; git -C "$r" checkout -q -b feat/k; modo "$r" "enabled: true
-gate1: D2
-$P"; plano "$r"
+# O formato do gate1: só é julgado quando a branch tem registro de Gate 1 delegado (#46, item 3).
+deleg true D2 "$D"
 tl_espera 1 "gate1: D<n> bloqueia como formato antigo" roda "$r"
 tl_contem "formato antigo" "aponta o formato antigo"
-
-r=$(tl_repo); confirma "$r" "base"; git -C "$r" checkout -q -b feat/k; modo "$r" 'enabled: true
-gate1: x'
-tl_espera 1 "plano: ausente bloqueia" roda "$r"
-tl_contem "plano:" "cita plano:"
-modo "$r" 'enabled: true
-gate1: x
-plano: agentic/projeto/planos/nao.md'
-tl_espera 1 "plano: inexistente bloqueia" roda "$r"
-tl_contem "plano:" "cita plano:"
-modo "$r" "enabled: true
-gate1: x
-$P"; plano "$r"
-tl_espera 1 "plano: só na árvore, fora de HEAD, bloqueia (o plano é versionado)" roda "$r"
-tl_contem "em HEAD" "explica que o plano é conferido em HEAD"
-
-r=$(tl_repo); confirma "$r" "base"; git -C "$r" checkout -q -b feat/k; plano "$r"; confirma "$r" "plano"; modo "$r" "enabled: true
-gate1: a b
-$P"
+deleg true "a b" "$D"
 tl_espera 1 "item com espaço interno bloqueia" roda "$r"
 tl_contem "vazio, todas ou" "explica o formato de gate1"
-modo "$r" "enabled: true
-gate1: a,,b
-$P"
+deleg true "a,,x" "$D"
 tl_espera 1 "item vazio na lista bloqueia" roda "$r"
 tl_contem "vazio, todas ou" "explica o formato de gate1 (item vazio)"
 
+# Branch sem registro de Gate 1 delegado: o auto-mode local (de outra spec, de outra task) não é lido (#46, item 3).
+r=$(tl_repo); confirma "$r" "base"; git -C "$r" checkout -q -b feat/k; modo "$r" 'enabled: true
+gate1: outra'
+tl_espera 0 "sem delegação na branch: gate1 sem plano: não é julgado" roda "$r"
+tl_nao_contem "plano:" "sem delegação na branch: nada sobre o plano"
+modo "$r" 'enabled: true
+gate1: outra
+plano: agentic/projeto/planos/da-outra.md'
+tl_espera 0 "sem delegação na branch: plano de outra spec fora de HEAD não é julgado" roda "$r"
+modo "$r" 'enabled: true
+gate1: D2'
+tl_espera 0 "sem delegação na branch: gate1 no formato antigo não é julgado" roda "$r"
+tl_nao_contem "formato antigo" "sem delegação na branch: nada sobre o formato"
+# Só o assunto exato é registro (auditoria A8): citar "Gate 1 delegado" num commit qualquer não é delegação.
+r=$(tl_repo); confirma "$r" "base"; git -C "$r" checkout -q -b feat/k; gate "$r" 'docs: documenta Gate 1 delegado'
+gate "$r" 'docs(spec): Gate 1 delegado explicado'
+modo "$r" 'enabled: false'
+tl_espera 0 "commit que só cita Gate 1 delegado não é registro" roda "$r"
+tl_nao_contem "BLOQUEADO" "citação não bloqueia"
+# Gate 1 de spec com nome prefixo não cobre a outra (pedidos-v2 não libera pedidos).
+r=$(tl_repo); plano "$r"; confirma "$r" "plano"; git -C "$r" checkout -q -b feat/k
+gate "$r" 'docs(spec): pedidos aprovada (Gate 1 delegado)' "gate1: pedidos-v2
+$P"
+tl_espera 1 "corpo com pedidos-v2 não cobre pedidos" roda "$r"
+gate "$r" 'docs(spec): pedidos-v2 aprovada (Gate 1 delegado)' "gate1: pedidos-v2
+$P"
+modo "$r" "enabled: true
+gate1: pedidos-v2"
+tl_espera 1 "auto-mode com pedidos-v2 não libera o registro de pedidos" roda "$r"
+
 deleg false "" 'docs(spec): x aprovada (Gate 1 delegado pelo orquestrador)'
 tl_espera 1 "assunto fora do formato canônico não passa por si mesmo" roda "$r"
+tl_contem "fora do formato" "assunto fora do formato: explica"
 deleg false "" 'docs(spec): x aprovada (Gate 1 delegado, D2x)'
 tl_espera 1 "sufixo D<n> malformado não passa por si mesmo" roda "$r"
 
@@ -252,6 +279,44 @@ wt outra; modo "$w" "enabled: true
 gate1: x
 $P"
 tl_espera 1 "worktree: auto-mode do worktree não autoriza o que a árvore principal não cobre" roda "$w"
+
+# Duas ou mais tasks com Gate 1 delegado na mesma máquina: worktrees ligados, um só auto-mode na árvore principal.
+# Cada branch se prova pelo plano: do próprio registro; o plano: do auto-mode (um só) não é julgado contra o HEAD
+# de nenhuma delas (#46, item 3).
+# task <worktree> <branch> <spec> [ponto de partida]: worktree com o plano da spec e o registro do Gate 1 delegado.
+task() {
+  git -C "$r" worktree add -q -b "$2" "$1" "${4:-main}" 2>/dev/null
+  mkdir -p "$1/agentic/projeto/planos"; printf '# plano %s\n' "$3" > "$1/agentic/projeto/planos/$3.md"
+  git -C "$1" add -A; git -C "$1" commit -q -m "docs: plano de $3"
+  gate "$1" "docs(spec): $3 aprovada (Gate 1 delegado)" "gate1: $3
+plano: agentic/projeto/planos/$3.md"
+}
+r=$(tl_repo); confirma "$r" "base"
+wa="$r-a1"; wb="$r-b1"; task "$wa" a/001 a; task "$wb" b/001 b
+modo "$r" 'enabled: true
+gate1: a, b
+plano: agentic/projeto/planos/a.md'
+tl_espera 0 "duas tasks delegadas: a/001 passa" roda "$wa"
+tl_espera 0 "duas tasks delegadas: b/001 passa (o plano: do auto-mode é de a)" roda "$wb"
+tl_nao_contem "plano:" "duas tasks delegadas: nada sobre o plano do auto-mode"
+modo "$r" 'enabled: true
+gate1: a
+plano: agentic/projeto/planos/a.md'
+tl_espera 1 "duas tasks delegadas, b revogada: b/001 bloqueia" roda "$wb"
+tl_contem "sem delegação vigente" "b revogada: explica"
+tl_espera 0 "duas tasks delegadas, b revogada: a/001 segue verde" roda "$wa"
+# duas tasks da mesma spec sob o mesmo Gate 1 delegado: a/002 sai de a/001
+wa2="$r-a2"; git -C "$r" worktree add -q -b a/002 "$wa2" a/001 2>/dev/null
+printf 'x\n' > "$wa2/agentic/projeto/specs/x/nota.md"; git -C "$wa2" add -A; git -C "$wa2" commit -q -m "docs: a/002"
+modo "$r" 'enabled: true
+gate1: a, b'
+tl_espera 0 "mesma spec: a/002 passa" roda "$wa2"
+tl_espera 0 "mesma spec: a/001 passa" roda "$wa"
+modo "$r" 'enabled: true
+gate1: b'
+tl_espera 1 "mesma spec, a revogada: a/002 bloqueia" roda "$wa2"
+tl_espera 1 "mesma spec, a revogada: a/001 bloqueia" roda "$wa"
+tl_espera 0 "mesma spec, a revogada: b/001 passa" roda "$wb"
 
 # sem base: a checagem 5 declara a degradação
 r=$(tl_repo); gate "$r" "$D" "$C"; git -C "$r" branch -m main trunk
