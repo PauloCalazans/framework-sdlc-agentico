@@ -25,7 +25,7 @@ mkdir -p "$r/agentic/projeto/specs/pedidos/pareceres"
 printf '# Parecer — diff — pedidos/001 — rodada 2\n**Veredito:** APROVADO · C 0 I 0 M 1\n' \
   > "$r/agentic/projeto/specs/pedidos/pareceres/001-diff.md"
 tl_espera 0 "status com parecer copiado sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "não lista parecer copiado para pareceres/" grep -q "pareceres/" "$TL_SAIDA"
+tl_nao_contem "pareceres/" "não lista parecer copiado para pareceres/"
 
 # Review Focus 2: repositório sem a branch principal.
 r2=$(mktemp -d); git -C "$r2" init -q -b trabalho
@@ -217,7 +217,7 @@ git -C "$r9" add .gitignore; git -C "$r9" commit -q -m "gitignore"
 mkdir -p "$r9/agentic/.estado/execucao/2026-11-26-na-principal"
 git -C "$r9" worktree add -q "$r9/agentic/.estado/worktrees/pedidos-001" -b pedidos/001
 tl_espera 0 "status com registro só na principal sai com 0" sh -c "cd '$r9' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "registro na principal não gera aviso" grep -q "registro de execução dentro do worktree" "$TL_SAIDA"
+tl_nao_contem "registro de execução dentro do worktree" "registro na principal não gera aviso"
 mkdir -p "$r9/agentic/.estado/worktrees/pedidos-001/agentic/.estado/execucao/2026-11-26-pedidos"
 tl_espera 0 "status com registro dentro do worktree sai com 0" sh -c "cd '$r9' && sh '$dir/status-projeto.sh'"
 tl_contem "pedidos-001: registro de execução dentro do worktree" "avisa o registro dentro do worktree"
@@ -239,7 +239,7 @@ tl_espera 0 "status com hooksPath certo e pasta ausente sai com 0" sh -c "cd '$r
 tl_contem "BLOQUEIO: githooks desligados neste clone (agentic/mecanismos/githooks não existe nesta árvore)" "pasta dos githooks ausente é bloqueio"
 mkdir -p "$r10/agentic/mecanismos/githooks"
 tl_espera 0 "status com githooks ligados sai com 0" sh -c "cd '$r10' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "githooks ligados: sem bloqueio" grep -q "BLOQUEIO" "$TL_SAIDA"
+tl_nao_contem "BLOQUEIO" "githooks ligados: sem bloqueio"
 
 # Configuração fora do git que muda o processo do kit (#37): aparece no status, sem bloquear.
 r11=$(tl_repo)
@@ -254,7 +254,7 @@ printf 'kit
 ' > "$r11/.claude/agents/dev.md"
 git -C "$r11" add -A; git -C "$r11" commit -q -m "kit"
 tl_espera 0 "status sem configuração local sai com 0" sh -c "cd '$r11' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "sem configuração local, sem a seção" grep -q "### Fora do git" "$TL_SAIDA"
+tl_nao_contem "### Fora do git" "sem configuração local, sem a seção"
 cat > "$r11/.claude/settings.local.json" <<'JSON'
 {
   "autoCompactWindow": 1000000,

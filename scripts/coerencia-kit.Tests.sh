@@ -652,4 +652,9 @@ tl_espera 0 "brief: só regra versionada" tem core/templates/brief.md 'Só regra
 tl_espera 0 "brief: Antes de enviar confere configuração fora do git" tem core/templates/brief.md 'nenhuma instrução vinda de configuração fora do git'
 tl_espera 0 "ciclo: brief sem instrução de configuração fora do git" tem core/processo/ciclo.md 'nenhuma instrução de configuração fora do git'
 
+# O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
+# (O [_] impede esta própria linha de casar.)
+tl_espera 0 "testes: nenhum tl_espera lê a saída do comando anterior" \
+  sh -c "cd '$raiz' && ! grep -rnE --include='*.Tests.sh' 'tl_espera.*TL[_]SAIDA' ."
+
 tl_fim

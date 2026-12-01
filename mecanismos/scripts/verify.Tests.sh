@@ -352,7 +352,7 @@ agentic/.estado/
 git -C "$r" checkout -q main; git -C "$r" add .gitignore; git -C "$r" commit -q -m "gitignore"
 git -C "$r" branch -q -f x/001 main; git -C "$r" checkout -q x/001
 tl_espera 0 "sem configuração local, verify OK" sh -c "cd '$r' && sh '$dir/verify.sh'"
-tl_espera 1 "sem configuração local, sem a seção" grep -q "fora do git" "$TL_SAIDA"
+tl_nao_contem "fora do git" "sem configuração local, sem a seção"
 mkdir -p "$r/.claude"
 printf '{ "disableAllHooks": true, "autoCompactWindow": 1000000 }
 ' > "$r/.claude/settings.local.json"

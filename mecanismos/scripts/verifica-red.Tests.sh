@@ -491,7 +491,7 @@ tl_espera 0 "cache: rc 130 mantém o veredicto (falhava)" vrc "$r"
 tl_contem "falhava (tests/a.sh) (ok)" "cache: rc 130 segue 'falhava (ok)'"
 tl_espera 0 "cache: rc 130 executou uma vez" conta 1
 tl_espera 0 "cache: rc 130 prova de novo na 2ª chamada" vrc "$r"
-tl_espera 0 "cache: rc 130 não imprime 'já provado'" sh -c "! grep -q 'já provado' '$TL_SAIDA'"
+tl_nao_contem "já provado" "cache: rc 130 não imprime 'já provado'"
 tl_espera 0 "cache: rc 130 não foi guardado (contador 2)" conta 2
 
 # Cache parcial: um arquivo já provado e outro novo; só o novo executa.
@@ -711,11 +711,11 @@ linhas() { [ "$(grep -cxF -- "$1" "$cont")" -eq "$2" ]; }
 prepara_exec; soma_em "$r" a_soma.sh; soma_em "$r" b_soma.sh
 git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a e b"
 tl_espera 0 "executor: cada arquivo pelo seu executor" vrc "$r"
+tl_nao_contem degradado "executor: sem aviso de degradado"
 tl_espera 0 "executor: executor 1 rodou uma vez" linhas 1 1
 tl_espera 0 "executor: executor 2 rodou uma vez" linhas 2 1
 tl_espera 0 "executor: preparo p1 uma vez" linhas p1 1
 tl_espera 0 "executor: preparo p2 uma vez" linhas p2 1
-tl_espera 0 "executor: sem aviso de degradado" sh -c "! grep -q degradado '$TL_SAIDA'"
 prepara_exec; soma_em "$r" a_soma.sh
 git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a"
 tl_espera 0 "executor: preparo só do executor tocado (sem p2)" sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null && ! grep -qx p2 '$cont' && grep -qx p1 '$cont'"
