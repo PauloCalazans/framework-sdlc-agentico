@@ -25,10 +25,16 @@
 #       ("provado antes pela suíte (assinatura anterior)"). AGENTIC_RED_SEM_CACHE=1 ignora a leitura. (1) e (3)
 #       rodam sempre.
 #   (5) vínculo CA → teste: cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
-#       task de **Branch:** igual à branch atual) tem "→ test: <arquivo>::<nome>" e o arquivo é tocado por commit
-#       RED; task sem nenhuma anotação só avisa; sem task (trilha rápida), não checa. Task com CA e nenhum commit
-#       RED bloqueia quando a branch tem código além de docs só de documentação, chore e test: só de teste (GREEN sem RED), salvo
-#       task de remoção de comportamento (trailer Assercoes-removidas:).
+#       task de **Branch:** igual à branch atual) tem uma anotação, numa destas formas:
+#         → test: <arquivo>::<nome>[; …]           o arquivo é tocado por commit RED (";" com ou sem espaço);
+#         → test (existente): <arquivo>::<nome>[; …] não regressão: o arquivo existe em HEAD e na base, ou foi criado
+#                                                  por commit test: (caracterização); que passa, a etapa stack prova;
+#         → test: nenhum (humano:AAAA-MM-DD N<n>)  critério sem teste automatizado, decidido como N<n>; também
+#           ou nenhum (delegado N<n>)               com o trecho entre aspas depois da N<n>; misturado a teste, bloqueia.
+#       Task sem nenhuma anotação só avisa; sem task (trilha rápida), não checa. Task com CA que o RED precisa provar
+#       (→ test: com arquivo, ou sem anotação) e nenhum commit RED bloqueia quando a branch tem código além de docs
+#       só de documentação, chore e test: só de teste (GREEN sem RED), salvo task de remoção de comportamento
+#       (trailer Assercoes-removidas:); task só com existente e nenhum não exige RED, e o vínculo é conferido assim mesmo.
 #   (6) log: a saída do preparo e de cada execução fica em agentic/.estado/verifica-red.log (reescrito a cada
 #       execução); no bloqueio, as últimas 40 linhas daquela execução são repetidas.
 . "$(dirname "$0")/lib-agentic.sh"
@@ -94,12 +100,83 @@ if [ -n "$vinc_task" ]; then
   done
   vinc_ca=$(printf '%s\n' "$vinc_secao" | grep -E '^[[:space:]]*[-*]?[[:space:]]*(\[[ xX]\][[:space:]]*)?CA[0-9]+')
 fi
+vinc_exist='→ test (existente):'
+vinc_apara() { printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
+# vinc_e_nenhum <texto>: o texto começa pela palavra nenhum (e não por um arquivo chamado nenhum.sh).
+vinc_e_nenhum() { case "$1" in nenhum|nenhum[[:space:]]*|nenhum"("*|nenhum";"*) return 0 ;; esac; return 1; }
+# CA que o RED precisa provar: os de → test: com arquivo e os sem anotação; nenhum e existente não passam pelo RED.
+vinc_precisa_red=$(printf '%s\n' "$vinc_ca" | while IFS= read -r vinc_l; do
+  [ -n "$vinc_l" ] || continue
+  case "$vinc_l" in *"$vinc_exist"*) continue ;; esac
+  case "$vinc_l" in *"→ test:"*) vinc_e_nenhum "$(vinc_apara "${vinc_l#*→ test:}")" && continue ;; esac
+  echo 1
+done)
+# vinculo_confere: imprime um BLOQUEADO por vínculo inválido dos CA da task ($vinc_tocados: arquivos dos commits RED).
+vinculo_confere() {
+  printf '%s\n' "$vinc_ca" | while IFS= read -r vinc_l; do
+    vinc_id=$(printf '%s' "$vinc_l" | grep -oE 'CA[0-9]+' | head -n 1)
+    case "$vinc_l" in
+      *"→ test:"*"$vinc_exist"*|*"$vinc_exist"*"→ test:"*)
+        echo "agentic: BLOQUEADO — $vinc_id com → test: e → test (existente): na mesma linha (separe em dois CA) na task $vinc_task"
+        continue ;;
+      *"$vinc_exist"*) vinc_forma=existente; vinc_rot=$vinc_exist; vinc_resto=${vinc_l#*"$vinc_exist"} ;;
+      *"→ test:"*) vinc_forma=red; vinc_rot='→ test:'; vinc_resto=${vinc_l#*→ test:} ;;
+      *) echo "agentic: BLOQUEADO — $vinc_id sem → test: na task $vinc_task"; continue ;;
+    esac
+    vinc_resto=$(vinc_apara "$vinc_resto")
+    if [ "$vinc_forma" = red ] && vinc_e_nenhum "$vinc_resto"; then
+      printf '%s\n' "$vinc_resto" \
+        | grep -qE '^nenhum[[:space:]]*\([[:space:]]*(humano:[0-9]{4}-[0-9]{2}-[0-9]{2}|delegado)[[:space:]]+N[0-9]+([[:space:]]+"[^"]*")?[[:space:]]*\)$' \
+        && continue
+      case "$vinc_resto" in
+        *";"*) echo "agentic: BLOQUEADO — $vinc_id mistura nenhum e teste no → test: da task $vinc_task" ;;
+        *) echo "agentic: BLOQUEADO — $vinc_id com → test: nenhum sem fonte: use nenhum (humano:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>) na task $vinc_task" ;;
+      esac
+      continue
+    fi
+    if [ -z "$(printf '%s' "$vinc_resto" | tr -d '; \t')" ]; then
+      echo "agentic: BLOQUEADO — $vinc_id com $vinc_rot sem arquivo na task $vinc_task"; continue
+    fi
+    printf '%s\n' "$vinc_resto" | tr ';' '\n' | while IFS= read -r vinc_i; do
+      vinc_i=$(vinc_apara "$vinc_i")
+      [ -n "$vinc_i" ] || continue
+      if [ "$vinc_forma" = red ] && vinc_e_nenhum "$vinc_i"; then
+        echo "agentic: BLOQUEADO — $vinc_id mistura nenhum e teste no → test: da task $vinc_task"; continue
+      fi
+      vinc_a=$(vinc_apara "${vinc_i%%::*}")
+      [ -n "$vinc_a" ] || { echo "agentic: BLOQUEADO — $vinc_id com $vinc_rot sem arquivo na task $vinc_task"; continue; }
+      vinc_nome=""
+      case "$vinc_i" in *::*) vinc_nome=$(vinc_apara "${vinc_i#*::}") ;; esac
+      [ -n "$vinc_nome" ] || { echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id sem ::<nome> do teste"; continue; }
+      if [ "$vinc_forma" = red ]; then
+        printf '%s\n' "$vinc_tocados" | grep -qxF -- "$vinc_a" \
+          || echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id não foi tocado por commit test(red): (teste que já existia: $vinc_exist)"
+        continue
+      fi
+      git cat-file -e "HEAD:$vinc_a" 2>/dev/null \
+        || { echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente não existe em HEAD"; continue; }
+      git cat-file -e "$base:$vinc_a" 2>/dev/null && continue
+      # Criado na branch: só vale o commit test: de caracterização (testes.md), nunca test(red): nem produção.
+      vinc_cria=$(git log --diff-filter=A --format=%s "$base..HEAD" -- "$vinc_a" | head -n 1)
+      case "$vinc_cria" in
+        "test(red)"*) ;;
+        test:*|"test("*) continue ;;
+      esac
+      echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria"
+    done
+  done
+}
 if [ -z "$reds" ]; then
   # GREEN sem RED: task com CA e algum commit desta branch que ainda não está na principal (sem merges; o que um
   # merge da principal trouxe não conta, o que um merge de sub-branch trouxe conta) e que não é registro (docs),
   # contrato executável (chore) nem teste (test: só com arquivos de teste ou documentação). Task de remoção de
   # comportamento (trailer Assercoes-removidas:) não tem RED por construção ("Remoção de comportamento" no ciclo).
-  if [ -n "$vinc_ca" ]; then
+  if [ -n "$vinc_ca" ] && [ -z "$vinc_precisa_red" ]; then
+    # Só CA sem teste (nenhum) ou de não regressão (existente): não há o que o RED provar, mas o vínculo vale.
+    vinc_tocados=""
+    vinc_saida=$(vinculo_confere)
+    [ -z "$vinc_saida" ] || { printf '%s\n' "$vinc_saida"; exit 1; }
+  elif [ -n "$vinc_ca" ]; then
     gr_nao=""
     for gr_p in "$BRANCH_PRINCIPAL" "origin/$BRANCH_PRINCIPAL"; do
       git rev-parse --verify -q "$gr_p^{commit}" >/dev/null 2>&1 && gr_nao="$gr_nao $gr_p"
@@ -489,32 +566,18 @@ EOT
   done < "$lista"
 done
 
-# --- Vínculo CA -> teste (task da branch): cada CA da seção precisa de "→ test: <arquivo>::<nome>", e o arquivo
-# anotado precisa ter sido tocado por um commit RED. Task sem nenhuma anotação (anterior a esta versão do kit)
-# só gera aviso; branch sem task (trilha rápida) não é checada.
+# --- Vínculo CA -> teste (task da branch): cada CA da seção precisa de uma anotação do cabeçalho (5), conferida
+# pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit) só gera aviso; branch sem task
+# (trilha rápida) não é checada.
 # (vinc_task é resolvida antes da lista de commits RED.)
 if [ -n "$vinc_task" ]; then
   if [ -n "$vinc_ca" ]; then
-    vinc_ann=$(printf '%s\n' "$vinc_ca" | grep -c '→ test:')
+    vinc_ann=$(printf '%s\n' "$vinc_ca" | grep -c -e '→ test:' -e "$vinc_exist")
     if [ "$vinc_ann" -eq 0 ]; then
       echo "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado"
     else
       vinc_tocados=$(for c in $reds; do git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
-      printf '%s\n' "$vinc_ca" | while IFS= read -r vinc_l; do
-        vinc_id=$(printf '%s' "$vinc_l" | grep -oE 'CA[0-9]+' | head -n 1)
-        case "$vinc_l" in
-          *"→ test:"*) ;;
-          *) echo "agentic: BLOQUEADO — $vinc_id sem → test: na task $vinc_task"; continue ;;
-        esac
-        vinc_resto=${vinc_l#*→ test:}
-        printf '%s\n' "$vinc_resto" | awk '{gsub(/; /,"\n")}1' | while IFS= read -r vinc_i; do
-          vinc_a=${vinc_i%%::*}
-          vinc_a=$(printf '%s' "$vinc_a" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-          [ -n "$vinc_a" ] || { echo "agentic: BLOQUEADO — $vinc_id com → test: sem arquivo na task $vinc_task"; continue; }
-          printf '%s\n' "$vinc_tocados" | grep -qxF -- "$vinc_a" \
-            || echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id não foi tocado por commit test(red):"
-        done
-      done > "$lista"
+      vinculo_confere > "$lista"
       if [ -s "$lista" ]; then cat "$lista"; status=1; fi
     fi
   fi

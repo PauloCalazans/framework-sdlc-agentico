@@ -13,7 +13,7 @@ Antes de começar, leia `agentic/projeto/papeis/testes.md`: especialização, st
 
 ## Produz
 - Testes **somente** nos diretórios de teste do projeto; nenhum código de produção. O documento da task (`agentic/projeto/specs/<nome>/tasks/*.md`) pode ser atualizado no mesmo commit — documentação sob `docs/` e `agentic/projeto/` não é produção.
-- Teste de caracterização (prova o que já funciona e passa no HEAD) vai num commit `test:` antes do `test(red):`; o RED só leva testes que falham.
+- Teste de caracterização (prova o que já funciona e passa no HEAD) vai num commit `test:` antes do `test(red):`; o RED só leva testes que falham. O CA de não regressão aponta para ele, ou para o teste que já existia na base, com `→ test (existente): <arquivo>::<nome>`.
 - Um commit `test(red): <o que é testado>` com os testes falhando pelo motivo esperado (asserção, não erro de compilação/importação — salvo quando a ausência do símbolo é o próprio comportamento testado).
 - Remoção de comportamento (`agentic/processo/ciclo.md`, "Remoção de comportamento"), só quando o brief traz a referência em "Já decidido": um commit `test: … (<ref>)` que tira as asserções do comportamento retirado, com um trailer por arquivo, `Assercoes-removidas: <arquivo> <n> (<ref>)`.
 
@@ -31,13 +31,13 @@ O orquestrador cola no brief as linhas que valem para a rodada.
 - Escreva só nos diretórios de teste (e no documento da task); nunca em código de produção. Reaproveite fixtures existentes; não crie dados redundantes.
 - Antes do commit, rode o comando do brief e confira que cada teste falha pelo motivo certo (asserção, não erro de compilação — salvo quando a ausência do símbolo é o próprio comportamento testado). Teste que passaria com qualquer implementação não vale: reescreva.
 - Teste existente afetado do `## Impacto` do brief: rode-o antes do RED; se contradiz a spec e não há referência em "Já decidido", PARE e reporte `BLOQUEADO` com o teste e a regra.
-- Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta.
+- Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta. Com a resposta em "Já decidido" como `N<n>` (o critério fica sem teste automatizado), anote-o `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)` ou, no Gate 1 delegado, `→ test: nenhum (delegado N<n>)`.
 - Só tire asserção de teste do RED com a referência de "Já decidido": um trailer `Assercoes-removidas: <arquivo> <n> (<ref>)` por arquivo, com n igual ao que saiu, e a lista no relatório. Sem referência: PARE e reporte `BLOQUEADO`.
 
 ## Pronto para revisão
 Confira antes de entregar; o revisor confere a mesma lista.
-- cada CA da task tem teste que falha pelo motivo do CA, não por símbolo ausente do contrato;
-- cada CA anotado com `→ test: <arquivo>::<nome>` no commit RED;
+- cada CA da task com teste novo tem teste que falha pelo motivo do CA, não por símbolo ausente do contrato;
+- cada CA anotado: `→ test: <arquivo>::<nome>` (teste do RED), `→ test (existente): <arquivo>::<nome>` (não regressão: teste da base ou da caracterização) ou `→ test: nenhum (<fonte>)` (só com a `N<n>` em "Já decidido");
 - só a resposta certa satisfaz a asserção;
 - as bordas citadas no CA são exercitadas;
 - teste de caracterização (passa no HEAD) não entra no RED;

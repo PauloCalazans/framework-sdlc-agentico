@@ -12,6 +12,7 @@ DIRS_TESTE="tests/"
 MARCADOR_ASSERCAO="assert_igual"
 EOT
   echo 'soma() { echo 0; }' > "$r/src/soma.sh"
+  [ -z "${1:-}" ] || printf 'assert_igual\n' > "$r/$1" # prepara [arquivo-na-base]: um teste que já existia
   git -C "$r" add -A; git -C "$r" commit -q -m "base"
   git -C "$r" checkout -q -b feat/soma
   printf '%s\n' "$r"
@@ -540,9 +541,9 @@ tl_contem "(tests/b.sh)" "stdin: provou b.sh"
 
 
 # --- Vínculo CA -> teste no commit RED (Task 9)
-# vinculo <texto-da-seção> [titulo]: repo com a task da branch; o RED toca tests/a.sh e tests/b.sh.
+# vinculo <texto-da-seção> [titulo] [arquivo-na-base]: repo com a task da branch; o RED toca tests/a.sh e tests/b.sh.
 vinculo() {
-  r=$(prepara)
+  r=$(prepara "${3:-}")
   mkdir -p "$r/agentic/projeto/specs/x/tasks"
   printf '# Task 001\n**Status:** pendente\n**Branch:** feat/soma\n\n## %s\n' "${2:-Critérios de pronto}" > "$r/agentic/projeto/specs/x/tasks/001-x.md"
   printf '%b\n\n## Questões em aberto\n- nada\n' "$1" >> "$r/agentic/projeto/specs/x/tasks/001-x.md"
@@ -592,6 +593,76 @@ tl_contem "CA2 sem → test:" "vínculo: nomeia o CA do checkbox"
 vinculo '- [x] CA1 (R1): a → test: tests/a.sh::um\n- [ ] CA2 (R2): b → test: tests/b.sh::dois'
 tl_espera 0 "vínculo: CA em checkbox anotado passa" vv "$r"
 
+# Separador e nome (auditoria A7): ; com ou sem espaço; cada teste exige ::<nome>.
+vinculo '- CA1 (R1): a → test: tests/a.sh::um;tests/b.sh::dois'
+tl_espera 0 "vínculo: ; sem espaço separa os testes" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um;tests/outro.sh::x'
+tl_espera 1 "vínculo: ; sem espaço, segundo arquivo fora do RED bloqueia" vv "$r"
+tl_contem "tests/outro.sh anotado em CA1" "vínculo: confere o segundo arquivo"
+vinculo '- CA1 (R1): a → test: tests/a.sh'
+tl_espera 1 "vínculo: arquivo sem ::<nome> bloqueia" vv "$r"
+tl_contem "tests/a.sh anotado em CA1 sem ::<nome>" "vínculo: nomeia o arquivo sem nome de teste"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um; tests/b.sh::'
+tl_espera 1 "vínculo: ::<nome> vazio bloqueia" vv "$r"
+tl_contem "tests/b.sh anotado em CA1 sem ::<nome>" "vínculo: nomeia o arquivo com nome vazio"
+
+# CA sem teste automatizado (#46, item 1): → test: nenhum (<humano:AAAA-MM-DD|delegado> N<n>).
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza manual → test: nenhum (humano:2026-11-30 N3)'
+tl_espera 0 "nenhum: fonte humano:<data> N<n> passa" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (delegado N4)'
+tl_espera 0 "nenhum: fonte delegado N<n> passa" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test:  nenhum  ( humano:2026-11-30  N3 ) '
+tl_espera 0 "nenhum: espaço extra passa" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (humano:2026-11-30 N3 "limpo à mão depois")'
+tl_espera 0 "nenhum: fonte com o trecho, como na Fonte: da regra, passa" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum'
+tl_espera 1 "nenhum: sem fonte bloqueia" vv "$r"
+tl_contem "CA2 com → test: nenhum sem fonte" "nenhum: nomeia o CA sem fonte"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (R-2)'
+tl_espera 1 "nenhum: Ruling não é fonte" vv "$r"
+tl_contem "CA2 com → test: nenhum sem fonte" "nenhum: Ruling recusada"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (humano:30/11 N3)'
+tl_espera 1 "nenhum: data fora de AAAA-MM-DD bloqueia" vv "$r"
+vinculo '- CA1 (R1): a → test: nenhum (humano:2026-11-30 N3); tests/a.sh::um'
+tl_espera 1 "nenhum: seguido de arquivo bloqueia" vv "$r"
+tl_contem "CA1 mistura nenhum e teste" "nenhum: misturado depois"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um; nenhum (delegado N3)'
+tl_espera 1 "nenhum: depois de arquivo bloqueia" vv "$r"
+tl_contem "CA1 mistura nenhum e teste" "nenhum: misturado antes"
+vinculo '- CA1 (R1): a → test: tests/nenhum.sh::x'
+tl_espera 1 "nenhum: arquivo chamado nenhum.sh é arquivo" vv "$r"
+tl_contem "tests/nenhum.sh anotado em CA1" "nenhum: confere o arquivo"
+vinculo '- CA1 (R1): limpeza → test: nenhum (delegado N1)'
+tl_espera 0 "nenhum: task só com nenhum passa" vv "$r"
+tl_nao_contem "aviso: task sem anotação" "nenhum: task só com nenhum não cai no aviso"
+
+# CA de não regressão (#46, item 2): → test (existente): <arq>::<nome>, arquivo em HEAD e na base ou criado por
+# commit test: da branch (caracterização); que passa, a etapa stack prova.
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): continua → test (existente): tests/base.sh::regressao' "" tests/base.sh
+tl_espera 0 "existente: arquivo da base passa" vv "$r"
+vinculo '- CA1 (R1): continua → test (existente): tests/base.sh::regressao' "" tests/base.sh
+tl_espera 0 "existente: task só com existente passa" vv "$r"
+tl_nao_contem "aviso: task sem anotação" "existente: task só com existente não cai no aviso"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): continua → test (existente): tests/b.sh::dois'
+tl_espera 1 "existente: arquivo criado pelo RED bloqueia" vv "$r"
+tl_contem "tests/b.sh anotado em CA2 como existente foi criado na branch fora de commit test:" "existente: nomeia o arquivo do RED"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): continua → test (existente): tests/carac.sh::legado'
+printf 'assert_igual\n' > "$r/tests/carac.sh"; git -C "$r" add tests/carac.sh; git -C "$r" commit -q -m "test: caracterização do legado"
+tl_espera 0 "existente: arquivo criado por commit test: (caracterização) passa" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): continua → test (existente): tests/f.sh::x'
+printf 'assert_igual\n' > "$r/tests/f.sh"; git -C "$r" add tests/f.sh; git -C "$r" commit -q -m "feat: com teste"
+tl_espera 1 "existente: arquivo criado por commit feat bloqueia" vv "$r"
+tl_contem "tests/f.sh anotado em CA2 como existente foi criado na branch fora de commit test:" "existente: nomeia o arquivo do feat"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): continua → test (existente): tests/sumiu.sh::x'
+tl_espera 1 "existente: arquivo ausente em HEAD bloqueia" vv "$r"
+tl_contem "tests/sumiu.sh anotado em CA2 como existente não existe em HEAD" "existente: nomeia o arquivo ausente"
+vinculo '- CA1 (R1): continua → test (existente): tests/base.sh' "" tests/base.sh
+tl_espera 1 "existente: sem ::<nome> bloqueia" vv "$r"
+tl_contem "tests/base.sh anotado em CA1 sem ::<nome>" "existente: nomeia o arquivo sem nome de teste"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um → test (existente): tests/base.sh::r' "" tests/base.sh
+tl_espera 1 "existente: as duas formas na mesma linha bloqueiam" vv "$r"
+tl_contem "CA1 com → test: e → test (existente):" "existente: pede CA separados"
+
 # Varredura de coerência: GREEN sem RED numa task com CA bloqueia; só registro/contrato ainda não.
 semred() {
   r=$(prepara)
@@ -610,7 +681,7 @@ r=$(prepara); echo 'soma() { echo 1; }' > "$r/src/soma.sh"; git -C "$r" add -A; 
 tl_espera 0 "sem RED: branch sem task (trilha rápida) não bloqueia" vv "$r"
 # Revisão: mesma definição de CA do vínculo; test: e o que um merge trouxe não contam como GREEN.
 semred_task() {
-  r=$(prepara)
+  r=$(prepara "${2:-}")
   mkdir -p "$r/agentic/projeto/specs/x/tasks"
   printf '%b\n' "$1" > "$r/agentic/projeto/specs/x/tasks/001-x.md"
   git -C "$r" add -A; git -C "$r" commit -q -m "docs(spec): x aprovada (Gate 1)"
@@ -628,6 +699,18 @@ semred
 git -C "$r" checkout -q main; echo y > "$r/src/outro.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "feat: de outra task, já integrada"
 git -C "$r" checkout -q feat/soma; git -C "$r" merge -q --no-edit main
 tl_espera 0 "sem RED: commits da principal trazidos por merge não contam" vv "$r"
+# Task só com CA sem teste ou de não regressão: não há o que o RED provar; o vínculo é conferido mesmo sem RED (#46).
+semred_task '# Task 001\n**Branch:** feat/soma\n\n## Critérios de pronto\n- CA1 (R1): continua → test (existente): tests/base.sh::r\n- CA2 (R2): limpeza → test: nenhum (delegado N2)' tests/base.sh
+echo 'soma() { echo 1; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "refactor: x"
+tl_espera 0 "sem RED: task só com existente e nenhum não exige RED" vv "$r"
+semred_task '# Task 001\n**Branch:** feat/soma\n\n## Critérios de pronto\n- CA1 (R1): continua → test (existente): tests/sumiu.sh::r'
+echo 'soma() { echo 1; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "refactor: x"
+tl_espera 1 "sem RED: vínculo existente inválido bloqueia mesmo sem RED" vv "$r"
+tl_contem "tests/sumiu.sh anotado em CA1 como existente não existe em HEAD" "sem RED: nomeia o arquivo ausente"
+semred_task '# Task 001\n**Branch:** feat/soma\n\n## Critérios de pronto\n- CA1 (R1): novo → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (delegado N2)'
+echo 'soma() { echo 1; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "feat: x"
+tl_espera 1 "sem RED: CA com teste novo ao lado de nenhum segue exigindo RED" vv "$r"
+tl_contem "sem nenhum test(red):" "sem RED: GREEN sem RED"
 
 # Varredura de coerência: verify.sh --task exporta AGENTIC_TASK; a task chega ao vínculo numa branch de nome imposto.
 vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): b sem anotação'

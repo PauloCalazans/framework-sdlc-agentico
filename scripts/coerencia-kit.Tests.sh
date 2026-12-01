@@ -255,6 +255,17 @@ tl_espera 0 "testes: CA anotado com → test: no RED" tem core/papeis/testes.md 
 tl_espera 0 "template task: formato da anotação" tem core/templates/task.md '→ test: <arquivo>::<nome>'
 tl_espera 0 "template mudanca: formato da anotação" tem core/templates/mudanca.md '→ test: <arquivo>::<nome>'
 tl_espera 0 "verifica-red: mensagem de CA sem anotação" tem mecanismos/scripts/verifica-red.sh 'sem → test: na task'
+# Issue #46, itens 1 e 2: CA sem teste automatizado e CA de não regressão, nas mesmas palavras em todo o kit.
+for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md core/processo/ciclo.md README.md mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "$f: forma → test (existente):" tem "$f" '→ test (existente): <arquivo>::<nome>'
+done
+for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md core/processo/ciclo.md README.md; do
+  tl_espera 0 "$f: forma → test: nenhum (humano)" tem "$f" 'nenhum (humano:<AAAA-MM-DD> N<n>)'
+  tl_espera 0 "$f: forma nenhum (delegado)" tem "$f" '(delegado N<n>)'
+done
+tl_espera 0 "templates: separador ; sem exigir espaço" nenhum 'separe por `; `' core
+tl_espera 0 "testes: caracterização liga o CA de não regressão" tem core/papeis/testes.md 'O CA de não regressão aponta para ele'
+tl_espera 0 "ciclo: task só com existente e nenhum não exige RED" tem core/processo/ciclo.md 'task só com as duas últimas não exige RED'
 
 # --- Revisão que converge, Task 10: nota de atualização
 tl_espera 0 "README: nota de atualização" tem README.md '## O que muda ao atualizar o kit'
