@@ -176,12 +176,10 @@ fi
 # assunto exato "docs(spec|mudanca): <nome> aprovada (Gate 1 delegado)" (ou o antigo ", D<n>)"); assunto com
 # "(Gate 1 delegado" fora desse formato bloqueia; só citar "Gate 1 delegado" não é registro.
 # O agentic/auto-mode (enabled, gate1: vazio | todas | <nome>, <nome>) é local e fora do git: é lido da árvore
-# principal do repositório (pai do diretório git comum), também quando o verify roda num worktree, e só quando há
+# principal do repositório (agentic_auto_mode, da lib), também quando o verify roda num worktree, e só quando há
 # registro a julgar. Sem registro na branch, ele não é lido: o auto-mode de outra spec ou de outra task não muda o
 # verde desta. O plano: de cada delegação é o do corpo do registro, conferido em HEAD (grupo C).
-principal=$(cd "$(git rev-parse --git-common-dir)/.." 2>/dev/null && pwd) || principal=$agentic_raiz
-auto=$principal/agentic/auto-mode
-chave() { sed -n "s/^$1:[[:space:]]*//p" "$auto" | head -n 1 | tr -d '\r' | sed 's/[[:space:]]*$//'; }
+auto=$(agentic_auto_mode)
 # itens <gate1>: a lista normalizada, um nome por linha
 itens() { printf '%s\n' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
 # cobre <gate1> <nome>: o gate1 ("todas" ou a lista) cobre o nome
@@ -231,8 +229,8 @@ else
     if [ -n "$a_julgar" ]; then
       gate1=""; ligado=""; formato_ok=1
       if [ -f "$auto" ]; then
-        gate1=$(chave gate1)
-        [ "$(chave enabled)" = true ] && ligado=1
+        gate1=$(agentic_auto_chave gate1)
+        agentic_auto_ligado && ligado=1
         if printf '%s\n' "$gate1" | grep -q '^D[0-9][0-9]*$'; then
           echo "agentic: BLOQUEADO — gate1: $gate1 em agentic/auto-mode é do formato antigo (a delegação não é mais uma decisão): use todas ou a lista de specs e mudanças"
           status=1; formato_ok=""

@@ -96,6 +96,7 @@ git worktree list 2>/dev/null
 # O registro de execução vive na árvore principal (ciclo.md, "Orquestração"): dentro de um worktree ele é ignorado
 # pelo git, e o git worktree remove do Gate 2 apaga os arquivos ignorados sem pedir --force.
 # A primeira linha "worktree" da lista é sempre a árvore principal.
+principal=""
 git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r wt; do
   [ -n "$principal" ] || { principal=$wt; continue; }
   [ -d "$wt/agentic/.estado/execucao" ] || continue
@@ -206,9 +207,10 @@ done
 
 echo
 modo="desligado"
-grep -q '^enabled:[[:space:]]*true' agentic/auto-mode 2>/dev/null && modo="ligado"
+# O auto-mode é o da árvore principal, também num worktree (lib-agentic, como no verifica-decisoes); enabled: true exato.
+agentic_auto_ligado && modo="ligado"
 echo "Modo automático: $modo"
-gate1=$(sed -n 's/^gate1:[[:space:]]*//p' agentic/auto-mode 2>/dev/null | head -n 1 | tr -d '\r' | sed 's/[[:space:]]*$//')
+gate1=$(agentic_auto_chave gate1)
 if [ "$modo" = "ligado" ] && [ -n "$gate1" ]; then
   echo "Gate 1: delegado ao orquestrador ($gate1)"
 else

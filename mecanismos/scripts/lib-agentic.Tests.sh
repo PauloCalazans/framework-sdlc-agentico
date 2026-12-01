@@ -37,4 +37,33 @@ tl_espera 0 "executores: sem bloco, nada" lib '[ -z "$(agentic_executores)" ]'
 tl_espera 0 "ambiente: TESTE_<n>_* exportado não vira executor (só o agentic/config vale)" env TESTE_1_PADROES='*' TESTE_1_COMANDO='exit 1' TESTE_2_PREPARO=x sh -c "cd '$r' && . '$dir/lib-agentic.sh' && [ -z \"\$(agentic_executores)\" ] && [ -z \"\${TESTE_2_PREPARO:-}\" ] && ! agentic_e_teste src/prod.sh"
 tl_espera 1 "e_teste: sem bloco, só DIRS_TESTE" lib 'agentic_e_teste src/x.spec.ts'
 
+# agentic_task_da_branch (auditoria A6): **Branch:** com crases ou espaço no fim acha a task; a branch é texto, não regex.
+cfg 'DIRS_TESTE="tests/"'
+mkdir -p "$r/agentic/projeto/specs/x/tasks"
+printf '# T\n**Branch:** `x/001` \n' > "$r/agentic/projeto/specs/x/tasks/001-a.md"
+printf '# T\n**Branch:** x.002\n**Base:** `x/001`\n' > "$r/agentic/projeto/specs/x/tasks/002-b.md"
+printf '# T\n**Branch:** xa002\n' > "$r/agentic/projeto/specs/x/tasks/000-z.md" # vem antes no glob: x.002 como regex casaria
+git -C "$r" add -A; git -C "$r" commit -q -m tasks
+git -C "$r" checkout -q -b x/001
+tl_espera 0 "task_da_branch: **Branch:** entre crases acha a task" lib '[ "$(agentic_task_da_branch)" = agentic/projeto/specs/x/tasks/001-a.md ]'
+tl_espera 0 "task_da_branch: branch dada como argumento, comparada como texto (não acha xa002)" lib '[ "$(agentic_task_da_branch x.002)" = agentic/projeto/specs/x/tasks/002-b.md ]'
+tl_espera 0 "task_da_branch: branch sem task, vazio" lib '[ -z "$(agentic_task_da_branch x-002)" ]'
+git -C "$r" commit -q --allow-empty -m "x/001 à frente"
+printf '# T\n**Branch:** `x/002`\n**Base:** `x/001`\n' > "$r/agentic/projeto/specs/x/tasks/003-c.md"
+git -C "$r" add -A; git -C "$r" commit -q -m "task 003"
+git -C "$r" checkout -q -b x/002
+tl_espera 0 "base_task: **Branch:** e **Base:** entre crases" lib '[ "$(agentic_base_task)" = x/001 ]'
+
+# agentic_auto_chave (auditoria A3): o auto-mode é o da árvore principal, também num worktree; o do worktree é ignorado.
+cfg 'DIRS_TESTE="tests/"'
+printf 'enabled: true\ngate1: a, b \r\n' > "$r/agentic/auto-mode"
+git -C "$r" worktree add -q -b w "$r-w" 2>/dev/null
+printf 'enabled: false\ngate1: outra\n' > "$r-w/agentic/auto-mode" 2>/dev/null || { mkdir -p "$r-w/agentic"; printf 'enabled: false\ngate1: outra\n' > "$r-w/agentic/auto-mode"; }
+tl_espera 0 "auto_chave: lida da árvore principal dentro do worktree" sh -c "cd '$r-w' && . '$dir/lib-agentic.sh' && [ \"\$(agentic_auto_chave gate1)\" = 'a, b' ] && [ \"\$(agentic_auto_chave enabled)\" = true ]"
+tl_espera 0 "auto_ligado: enabled: true na principal" sh -c "cd '$r-w' && . '$dir/lib-agentic.sh' && agentic_auto_ligado"
+printf 'enabled: true_foo\n' > "$r/agentic/auto-mode"
+tl_espera 1 "auto_ligado: enabled: true_foo não liga" lib 'agentic_auto_ligado'
+rm -f "$r/agentic/auto-mode"
+tl_espera 1 "auto_ligado: sem auto-mode, desligado" lib 'agentic_auto_ligado'
+tl_espera 0 "auto_chave: sem auto-mode, vazio" lib '[ -z "$(agentic_auto_chave gate1)" ]'
 tl_fim

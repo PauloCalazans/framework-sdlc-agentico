@@ -54,14 +54,7 @@ vinc_task=""
 if [ -n "${AGENTIC_TASK:-}" ] && [ -f "$AGENTIC_TASK" ]; then
   vinc_task=$AGENTIC_TASK
 else
-  vinc_br=$(git symbolic-ref --short -q HEAD)
-  if [ -n "$vinc_br" ]; then
-    for vinc_f in agentic/projeto/specs/*/tasks/*.md; do
-      [ -f "$vinc_f" ] || continue
-      vinc_b=$(sed -n 's/^\*\*Branch:\*\*[[:space:]]*//p' "$vinc_f" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//')
-      [ "$vinc_b" = "$vinc_br" ] && { vinc_task=$vinc_f; break; }
-    done
-  fi
+  vinc_task=$(agentic_task_da_branch)
 fi
 # ref_valida <ref>: R-<n>, D<n>, D:<slug> ou Emenda <n>. Só referência válida chega à ref_registrada, que a usa numa ERE.
 ref_valida() {

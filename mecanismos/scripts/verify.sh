@@ -89,7 +89,7 @@ verifica_hooks() {
 # ou a principal), calculada uma vez, antes das etapas.
 if [ -z "$task" ]; then
   branch=$(git symbolic-ref --short -q HEAD)
-  [ -n "$branch" ] && task=$(grep -l "^\*\*Branch:\*\*[[:space:]]*$branch[[:space:]]*$" agentic/projeto/specs/*/tasks/*.md 2>/dev/null | head -n 1)
+  [ -n "$branch" ] && task=$(agentic_task_da_branch "$branch")
 fi
 if [ -n "$task" ]; then
   base_task=$(sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$task" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//')

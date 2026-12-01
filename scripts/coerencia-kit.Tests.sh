@@ -630,6 +630,11 @@ for f in core/processo/ciclo.md README.md; do
   tl_espera 0 "$f: cada branch pelo plano: do próprio registro" tem $f 'pelo `plano:` do próprio registro'
 done
 tl_espera 0 "verifica-decisoes: plano: do auto-mode não é julgado" tem mecanismos/scripts/verifica-decisoes.sh 'O plano: do auto-mode não é julgado'
+tl_espera 0 "ciclo: status e verifica-decisoes leem o auto-mode da árvore principal" tem core/processo/ciclo.md 'o `status-projeto.sh` e o `verifica-decisoes.sh` o leem da árvore principal'
+for f in status-projeto verifica-decisoes; do
+  tl_espera 0 "$f: auto-mode pela lib" tem mecanismos/scripts/$f.sh 'agentic_auto_'
+done
+tl_espera 0 "scripts: task da branch num lugar só" nenhum 'grep -l .*Branch' mecanismos/scripts
 tl_espera 0 "kit: auto-mode sem plano: julgado contra HEAD" nenhum 'preenchido com `plano:`|sem `plano:` com arquivo existente em HEAD' core README.md adapters bootstrap
 tl_espera 0 "verifica-decisoes: mesma exigência do corpo que o ciclo" tem mecanismos/scripts/verifica-decisoes.sh 'sem gate1:/plano: no corpo (copie-os do agentic/auto-mode)'
 tl_espera 0 "verifica-decisoes: auto-mode da árvore principal" tem mecanismos/scripts/verifica-decisoes.sh 'lido da árvore principal do'

@@ -40,6 +40,28 @@ printf 'enabled: false\ngate1: todas\n' > "$r/agentic/auto-mode"
 tl_espera 0 "status com modo automático desligado sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
 tl_contem "Gate 1: humano" "delegação só vale com o modo automático ligado"
 
+# Auditoria A3: o auto-mode é o da árvore principal (como no verifica-decisoes), também num worktree; enabled: exato.
+printf 'enabled: true_foo\ngate1: todas\n' > "$r/agentic/auto-mode"
+tl_espera 0 "status com enabled: true_foo sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
+tl_contem "Modo automático: desligado" "enabled: true_foo não liga o modo"
+tl_contem "Gate 1: humano" "enabled: true_foo: Gate 1 humano"
+# Duas ou mais tasks com Gate 1 delegado na mesma máquina: cada worktree mostra a delegação da árvore principal.
+r12=$(tl_repo); mkdir -p "$r12/agentic"
+printf 'enabled: true\ngate1: a, b\n' > "$r12/agentic/auto-mode"
+git -C "$r12" worktree add -q -b a/001 "$r12-a" 2>/dev/null; git -C "$r12" worktree add -q -b b/001 "$r12-b" 2>/dev/null
+tl_espera 0 "worktree a/001: status sai com 0" sh -c "cd '$r12-a' && sh '$dir/status-projeto.sh'"
+tl_contem "Modo automático: ligado" "worktree a/001: modo da árvore principal"
+tl_contem "Gate 1: delegado ao orquestrador (a, b)" "worktree a/001: delegação da árvore principal"
+tl_espera 0 "worktree b/001: status sai com 0" sh -c "cd '$r12-b' && sh '$dir/status-projeto.sh'"
+tl_contem "Gate 1: delegado ao orquestrador (a, b)" "worktree b/001: a mesma delegação"
+mkdir -p "$r12-b/agentic"; printf 'enabled: false\n' > "$r12-b/agentic/auto-mode"
+tl_espera 0 "worktree com auto-mode próprio: status sai com 0" sh -c "cd '$r12-b' && sh '$dir/status-projeto.sh'"
+tl_contem "Gate 1: delegado ao orquestrador (a, b)" "auto-mode do worktree é ignorado"
+# principal vinda do ambiente não troca a árvore principal da lista de worktrees.
+mkdir -p "$r12/agentic/.estado/execucao/2026-12-01-x"
+tl_espera 0 "principal no ambiente: status sai com 0" sh -c "cd '$r12' && principal=/outro sh '$dir/status-projeto.sh'"
+tl_nao_contem "registro de execução dentro do worktree" "principal no ambiente: sem aviso falso"
+
 # integrada deriva do git: task publicada cuja versão na principal (local ou origin/) também está publicada.
 r3=$(tl_repo)
 t=agentic/projeto/specs/pedidos/tasks
