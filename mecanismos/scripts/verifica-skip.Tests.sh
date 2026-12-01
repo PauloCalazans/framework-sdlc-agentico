@@ -144,4 +144,21 @@ dt=$(( $(date +%s) - t0 ))
 tl_contem "1 teste(s) pulado(s)" "volume: contou o skip no meio dos 2.000 XML"
 tl_espera 0 "volume: terminou em até 20 s (levou ${dt}s)" test "$dt" -le 20
 
+
+# Auditoria A9: regex inválida em MARCADOR_DESABILITADO bloqueia (grep código 2 não vira "0 ocorrências").
+r=$(prepara); junit "$r" ""
+printf "MARCADOR_DESABILITADO='skip(('\n" >> "$r/agentic/config"
+printf 'skip((\n' > "$r/tests/test_x.py"
+tl_espera 1 "marcador com regex inválida bloqueia" sh -c "cd '$r' && sh '$dir/verifica-skip.sh'"
+tl_contem "MARCADOR_DESABILITADO" "regex inválida: nomeia a chave"
+colocal 'TESTE_1_PADROES="src/*.spec.py"'
+printf "MARCADOR_DESABILITADO='skip(('\n" >> "$r/agentic/config"
+tl_espera 1 "com executores: marcador com regex inválida bloqueia" sh -c "cd '$r' && sh '$dir/verifica-skip.sh'"
+# <skipped sem fronteira casava <skippedTests>.
+r=$(prepara); junit "$r" '<properties><skippedTests>0</skippedTests></properties>'
+tl_espera 0 "<skippedTests> não conta como teste pulado" sh -c "cd '$r' && sh '$dir/verifica-skip.sh'"
+tl_contem "skip: 0 pulado(s)" "<skippedTests>: zero pulados"
+r=$(prepara); junit "$r" '<testcase name="b"><skipped message="x"></skipped></testcase>'
+tl_espera 1 "<skipped message=...> conta" sh -c "cd '$r' && sh '$dir/verifica-skip.sh'"
+
 tl_fim

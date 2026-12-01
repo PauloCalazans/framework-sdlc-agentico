@@ -42,16 +42,47 @@ agentic_falha() {
   exit 1
 }
 
+# agentic_task_da_branch [branch]: a task (agentic/projeto/specs/*/tasks/*.md) cuja primeira linha **Branch:** é a
+# branch dada (ou a atual), comparada como texto, sem crases, \r nem espaço nas pontas. Imprime o caminho da primeira
+# (ordem do glob); nada se nenhuma. Um awk para todas as tasks. Usada pelo verify, verifica-red e agentic_base_task.
+agentic_task_da_branch() {
+  agentic_tb=${1:-$(git symbolic-ref --short -q HEAD)}
+  [ -n "$agentic_tb" ] || return 0
+  awk -v b="$agentic_tb" '
+    FNR == 1 { t = 0 }
+    !t && /^\*\*Branch:\*\*/ {
+      t = 1; v = $0; sub(/^\*\*Branch:\*\*[ \t]*/, "", v); gsub(/[\r`]/, "", v); sub(/[ \t]*$/, "", v)
+      if (v == b) { print FILENAME; exit }
+    }' agentic/projeto/specs/*/tasks/*.md 2>/dev/null
+  return 0
+}
+
+# agentic_raiz_principal: a árvore principal do repositório (a primeira de git worktree list), também quando o script
+# roda num worktree; sem ela, a raiz atual.
+agentic_raiz_principal() {
+  agentic_rp=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+  [ -n "$agentic_rp" ] && [ -d "$agentic_rp" ] || agentic_rp=$agentic_raiz
+  printf '%s\n' "$agentic_rp"
+}
+# agentic_auto_mode: caminho do agentic/auto-mode, local e fora do git, lido sempre da árvore principal (ciclo,
+# "Modo automático"); um auto-mode criado dentro de um worktree é ignorado.
+agentic_auto_mode() { printf '%s/agentic/auto-mode\n' "$(agentic_raiz_principal)"; }
+# agentic_auto_chave <chave>: valor da primeira linha "<chave>:" do auto-mode, sem \r nem espaço nas pontas; vazio
+# sem o arquivo.
+agentic_auto_chave() {
+  agentic_am=$(agentic_auto_mode)
+  [ -f "$agentic_am" ] || return 0
+  sed -n "s/^$1:[[:space:]]*//p" "$agentic_am" | head -n 1 | tr -d '\r' | sed 's/[[:space:]]*$//'
+}
+# agentic_auto_ligado: 0 quando o auto-mode da árvore principal tem enabled: true (exato; true_foo não liga).
+agentic_auto_ligado() { [ "$(agentic_auto_chave enabled)" = true ]; }
+
 # agentic_base_task: imprime a ref da **Base:** da task da branch atual (branch empilhada) enquanto ela
 # não estiver integrada na principal; senão, nada (quem chama cai para a principal). Nunca falha.
 # Com $1 (caminho de uma task), usa essa task em vez de procurar pela branch.
 agentic_base_task() {
   agentic_t=${1:-}
-  if [ -z "$agentic_t" ]; then
-    agentic_br=$(git symbolic-ref --short -q HEAD)
-    [ -n "$agentic_br" ] || return 0
-    agentic_t=$(grep -l "^\*\*Branch:\*\*[[:space:]]*$agentic_br[[:space:]]*$" agentic/projeto/specs/*/tasks/*.md 2>/dev/null | head -n 1)
-  fi
+  [ -n "$agentic_t" ] || agentic_t=$(agentic_task_da_branch)
   [ -n "$agentic_t" ] || return 0
   agentic_bt=$(sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$agentic_t" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//')
   [ -n "$agentic_bt" ] || return 0
@@ -148,8 +179,7 @@ agentic_principal_ref() {
 # de strings): o local tem precedência sobre o .claude/settings.json versionado, ou soma a ele (hooks, permissions).
 # Limite: skills globais (~/.claude/skills), plugins do escopo do usuário e a memória da ferramenta não são lidos.
 agentic_fora_do_git() {
-  agentic_fg_raiz=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
-  [ -n "$agentic_fg_raiz" ] && [ -d "$agentic_fg_raiz" ] || agentic_fg_raiz=$agentic_raiz
+  agentic_fg_raiz=$(agentic_raiz_principal)
   agentic_fg_local="$agentic_fg_raiz/.claude/settings.local.json"
   if [ -f "$agentic_fg_local" ]; then
     agentic_fg_chaves=$(tr -d '\r' < "$agentic_fg_local" | awk '

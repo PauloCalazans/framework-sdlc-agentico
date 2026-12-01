@@ -1,7 +1,7 @@
 # Parecer normativo: `framework-sdlc-agentico` × SWEBOK v4.0a e normas ISO/IEC/IEEE
 
 **Data:** 2026-11-03 (revisado em 2026-11-04, sobre a base higienizada)
-**Status:** draft
+**Status:** draft — registro de época (kit de 2026-11-04). Não foi atualizado com o kit: o `revisor` hoje tem `Write` só para o parecer, decisão nova vai em `agentic/projeto/decisoes/<slug>.md` (`D:<slug>`; o `decisoes.md` com `D<n>` está congelado), e as propostas 5.1 (vínculo CA → teste) e 5.3 já estão implementadas. Para o comportamento atual, leia `core/` e o `README.md`.
 **Escopo:** correspondência entre a v1 do framework e a base normativa do NotebookLM `4147230b-45a7-45ca-a443-a52f62366f44` ("SWEBOK e principais ISOs").
 **Convenção:** como manda o Princípio 4 (`core/principios.md`), cada afirmação vem marcada como `medido` (conferida no repositório ou no texto oficial da norma, com a cláusula) ou `inferido` (dedução, analogia, ou cláusula que só aparece no sumário do *preview*). As consultas estão na conversa do notebook `676974ab-1e59-4a75-8c82-7c4ac0eff062`.
 

@@ -91,7 +91,7 @@ e IDs dos achados) e o que mudou; o autor atualiza o Impacto e a autoconferênci
 - [ ] nenhuma instrução vinda de configuração fora do git (status, "Fora do git").
 
 Ao receber (antes de passar a entrega adiante):
-- [ ] antes do revisor de spec, design ou mudanca, sempre (também quando o revisor é opcional na trilha enxuta), na árvore onde o autor escreveu (trilha enxuta: o worktree; trilha padrão: a principal): `cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh <spec|design|mudanca> <caminho>` verde; com falha, o trabalho volta ao autor sem despachar o revisor;
+- [ ] antes do Gate 1 e do revisor de spec, design ou mudanca, sempre (também quando o revisor é opcional na trilha enxuta), na árvore onde o autor escreveu (trilha enxuta: o worktree; trilha padrão: a principal): `cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh <spec|design|mudanca> <caminho>` verde; com falha, o trabalho volta ao autor sem despachar o revisor;
 - [ ] `sh agentic/mecanismos/scripts/verifica-escopo.sh <task.md>` na branch do papel;
 - [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`; depois de cada GREEN no laço: `sh agentic/mecanismos/scripts/verify.sh --rapido`;
 - [ ] antes do PR (o revisor `diff` roda o seu próprio): `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez;

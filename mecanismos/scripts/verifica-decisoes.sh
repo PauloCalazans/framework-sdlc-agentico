@@ -3,21 +3,24 @@
 # agentic/projeto/decisoes/<slug>.md (citada como D:<slug>) e o registro antigo agentic/projeto/decisoes.md
 # (congelado: as "### D<n>" continuam resolvendo, e nenhuma nova entra ali):
 #   (1) toda referência resolve: "D<n>" num "### D<n>" do decisoes.md; "D:<slug>" num arquivo decisoes/<slug>.md.
-#       Varre agentic/projeto/**/*.md, inclusive os arquivos de decisoes/, exceto o decisoes.md;
+#       Varre agentic/projeto/**/*.md, inclusive os arquivos de decisoes/, exceto o decisoes.md, fora de bloco de
+#       código cercado e de comentário HTML;
 #   (2) nada da base (merge-base com a principal) some: nenhuma "D<n>" do registro, nenhum arquivo de decisoes/ —
 #       decisão nunca é apagada nem renomeada, só revogada (cobre a perda silenciosa por conflito de merge,
 #       que os testes da stack não enxergam);
 #   (3) "### D<n>" presente em HEAD e ausente na base bloqueia: o registro está congelado;
 #   (4) todo .md do primeiro nível de decisoes/ tem slug válido, título "# " e "**Status:**" vigente ou
 #       "revogada em <AAAA-MM-DD>: <motivo>" (.gitkeep e subpastas são ignorados);
-#   (5) delegação do Gate 1 pelo agentic/auto-mode local (enabled, gate1, plano), lido da árvore principal do
-#       repositório também quando o script roda num worktree (o do worktree é ignorado): gate1 vazio, "todas"
-#       ou "<nome>, <nome>"; preenchido exige plano: com arquivo existente em HEAD. Todo commit da branch
-#       "<tipo>: <nome> aprovada (Gate 1 delegado)" exige no corpo gate1: cobrindo o nome e plano: existente
-#       em HEAD (em todo clone); com o auto-mode presente, exige também enabled: true e gate1 cobrindo o nome.
-#       Formato antigo "(Gate 1 delegado, D<n>)": só a regra do auto-mode, sem corpo. Um Gate 1 humano do
-#       mesmo artefato na branch libera o delegado. Sem auto-mode (outro clone, CI): o que depende dele é
-#       declarado "não verificável". Roda mesmo sem registro; sem base, declara a checagem degradada.
+#   (5) delegação do Gate 1, só quando a branch tem commit de registro, de assunto exato "docs(spec|mudanca): <nome>
+#       aprovada (Gate 1 delegado)" (ou o antigo ", D<n>)"; assunto com "(Gate 1 delegado" fora disso bloqueia, e só
+#       citar "Gate 1 delegado" não é registro). O registro exige no corpo gate1: cobrindo o nome e plano: existente
+#       em HEAD (em todo clone; o formato antigo não exige o corpo). O agentic/auto-mode local (enabled, gate1) é
+#       lido da árvore principal do repositório também quando o script roda num worktree (o do worktree é
+#       ignorado), e só quando há registro a julgar: gate1 vazio, "todas" ou "<nome>, <nome>"; cada registro exige
+#       enabled: true e gate1 cobrindo o nome. O plano: do auto-mode não é julgado: cada branch se prova pelo do
+#       próprio registro (duas ou mais tasks delegadas, um só auto-mode). Um Gate 1 humano do mesmo artefato na
+#       branch libera o delegado. Sem auto-mode (outro clone, CI): o que depende dele é declarado "não
+#       verificável". Roda mesmo sem registro de decisões; sem base, declara a checagem degradada.
 # Tudo em lote: uma varredura, um git ls-tree, um awk por conjunto; nenhum processo por decisão ou referência
 # (os commits de Gate 1 delegado são conferidos um a um).
 # Sem registro e sem pasta de decisões, em HEAD e na base: (1) a (4) são puladas; (5) roda sempre.
@@ -67,18 +70,36 @@ fi
 if [ -z "$sem_reg" ]; then
 
 
-# (1) referências órfãs — uma varredura para todos os arquivos; o /dev/null faz o grep imprimir o nome do arquivo.
-padrao='(^|[^A-Za-z0-9_])(D[0-9]+([^A-Za-z0-9_]|$)|D:[a-z0-9]+(-[a-z0-9]+)*([^A-Za-z0-9_-]|$))'
+# (1) referências órfãs — um awk para todos os arquivos. Cada linha é varrida token a token, sem consumir o
+# delimitador (em "D1/D999" e "D:a,D:b" as duas são conferidas), fora de bloco de código cercado (``` ou ~~~) e de
+# comentário HTML (exemplos e instruções de template não são referência). Referência: "D<n>" ou "D:<slug>" sem
+# letra, dígito ou _ colado antes nem depois (no slug, nem - depois).
 refs=$(
-  find agentic/projeto -type f -name '*.md' ! -path "$reg" -exec grep -o -E "$padrao" /dev/null {} + 2>/dev/null | awk '
-    { sub(/\r$/, "") }
-    match($0, /:[^A-Za-z0-9_]?(D[0-9]+[^A-Za-z0-9_]?|D:[a-z0-9]+(-[a-z0-9]+)*[^A-Za-z0-9_-]?)$/) {
-      arquivo = substr($0, 1, RSTART - 1); r = substr($0, RSTART + 1)
-      sub(/^[^D]*/, "", r)
-      if (substr(r, 2, 1) == ":") { r = substr(r, 3); sub(/[^a-z0-9-].*$/, "", r); r = "D:" r }
-      else { r = substr(r, 2); sub(/[^0-9].*$/, "", r); r = "D" r }
-      print r "\t" arquivo
-    }' | sort -u
+  find agentic/projeto -type f -name '*.md' ! -path "$reg" -exec awk '
+    FNR == 1 { cerca = 0; com = 0 }
+    { l = $0; sub(/\r$/, "", l) }
+    !com && l ~ /^[ \t]*(```|~~~)/ { cerca = !cerca; next }
+    cerca { next }
+    {
+      while (1) {
+        if (com) { i = index(l, "-->"); if (!i) { l = ""; break } l = substr(l, i + 3); com = 0 }
+        i = index(l, "<!--"); if (!i) break
+        j = index(substr(l, i + 4), "-->")
+        if (j) l = substr(l, 1, i - 1) " " substr(l, i + 4 + j + 2); else { l = substr(l, 1, i - 1); com = 1 }
+      }
+      off = 0
+      while (match(substr(l, off + 1), /D(:[a-z0-9]+(-[a-z0-9]+)*|[0-9]+)/)) {
+        ini = off + RSTART; fim = ini + RLENGTH
+        tok = substr(l, ini, RLENGTH)
+        antes = ini > 1 ? substr(l, ini - 1, 1) : ""
+        depois = substr(l, fim, 1)
+        ok = antes !~ /[A-Za-z0-9_]/
+        if (substr(tok, 2, 1) == ":") { if (depois ~ /[A-Za-z0-9_-]/) ok = 0 }
+        else if (depois ~ /[A-Za-z0-9_]/) ok = 0
+        if (ok) print tok "\t" FILENAME
+        off = fim - 1
+      }
+    }' {} + 2>/dev/null | sort -u
 )
 # D<n> resolve em $definidas, D:<slug> em $slugs: o prefixo "D"/"D:" é tirado e o conjunto escolhido por tipo.
 orfas=$(printf '%s\n' "$refs" | CONJ_N=$definidas CONJ_S=$slugs awk -F'\t' '
@@ -151,40 +172,19 @@ fi
 
 fi
 
-# (5) delegação do Gate 1 — agentic/auto-mode local: enabled, gate1 (vazio | todas | <nome>, <nome>) e plano.
-# Roda também sem registro de decisões. O arquivo é local e fora do git: é lido da árvore principal do
-# repositório (pai do diretório git comum), também quando o verify roda num worktree, onde ele não existe;
-# um agentic/auto-mode criado dentro de um worktree é ignorado.
-principal=$(cd "$(git rev-parse --git-common-dir)/.." 2>/dev/null && pwd) || principal=$agentic_raiz
-auto=$principal/agentic/auto-mode
-chave() { sed -n "s/^$1:[[:space:]]*//p" "$auto" | head -n 1 | tr -d '\r' | sed 's/[[:space:]]*$//'; }
+# (5) delegação do Gate 1 — só quando a branch registra Gate 1 delegado (#46, item 3). Registro é o commit com o
+# assunto exato "docs(spec|mudanca): <nome> aprovada (Gate 1 delegado)" (ou o antigo ", D<n>)"); assunto com
+# "(Gate 1 delegado" fora desse formato bloqueia; só citar "Gate 1 delegado" não é registro.
+# O agentic/auto-mode (enabled, gate1: vazio | todas | <nome>, <nome>) é local e fora do git: é lido da árvore
+# principal do repositório (agentic_auto_mode, da lib), também quando o verify roda num worktree, e só quando há
+# registro a julgar. Sem registro na branch, ele não é lido: o auto-mode de outra spec ou de outra task não muda o
+# verde desta. O plano: de cada delegação é o do corpo do registro, conferido em HEAD (grupo C).
+auto=$(agentic_auto_mode)
 # itens <gate1>: a lista normalizada, um nome por linha
 itens() { printf '%s\n' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
 # cobre <gate1> <nome>: o gate1 ("todas" ou a lista) cobre o nome
 cobre() { [ -n "$2" ] && { [ "$1" = todas ] || itens "$1" | grep -qxF -- "$2"; }; }
-gate1=""; ligado=""; plano=""; formato_ok=1
-if [ -f "$auto" ]; then
-  gate1=$(chave gate1)
-  plano=$(chave plano)
-  [ "$(chave enabled)" = true ] && ligado=1
-  if printf '%s\n' "$gate1" | grep -q '^D[0-9][0-9]*$'; then
-    echo "agentic: BLOQUEADO — gate1: $gate1 em agentic/auto-mode é do formato antigo (a delegação não é mais uma decisão): use todas ou a lista de specs e mudanças"
-    status=1; formato_ok=""
-  elif [ -n "$gate1" ] && [ "$gate1" != todas ]; then
-    # lista: itens separados por vírgula, espaço aparado; item com espaço interno ou vazio é formato inválido
-    if itens "$gate1" | grep -q -e '^$' -e '[[:space:]]'; then
-      echo "agentic: BLOQUEADO — gate1: em agentic/auto-mode precisa ser vazio, todas ou <nome>, <nome> (encontrado: $gate1)"
-      status=1; formato_ok=""
-    fi
-  fi
-  # o plano é versionado: conferido em HEAD, não na árvore de trabalho
-  if [ -n "$gate1" ] && [ -n "$formato_ok" ] && { [ -z "$plano" ] || ! git cat-file -e "HEAD:$plano" 2>/dev/null; }; then
-    echo "agentic: BLOQUEADO — gate1: preenchido em agentic/auto-mode exige plano: com um arquivo existente em HEAD (encontrado: ${plano:-vazio})"
-    status=1
-  fi
-fi
 
-# commits de registro do Gate 1 delegado
 if [ -z "$base" ]; then
   echo "degradado: sem base de comparação — commits de Gate 1 delegado não verificados"
 else
@@ -204,8 +204,8 @@ else
       print g us p us c
     }')
   if [ -n "$delegados" ]; then
-    # cada linha sai com a categoria: S (corpo sem gate1:/plano:), C (corpo que não cobre), N (não verificável
-    # sem o auto-mode), F (o auto-mode não cobre)
+    # cada linha sai com a categoria: M (assunto fora do formato), S (corpo sem gate1:/plano:), C (corpo que não
+    # cobre) ou A (a julgar pelo auto-mode: "A <nome><US><commit>")
     achados=$(printf '%s\n' "$delegados" | while IFS=$us read -r g1 pl c; do
       assunto=${c#* }
       # Gate 1 humano do mesmo artefato registrado na mesma branch, em qualquer posição ("<tipo>: <nome> aprovada (Gate 1)") substitui o delegado.
@@ -218,17 +218,46 @@ else
         if ! cobre "$g1" "$nome" || ! git cat-file -e "HEAD:$pl" 2>/dev/null; then echo "C $c"; continue; fi
       else
         nome=$(printf '%s\n' "$assunto" | sed -n -e 's/^docs(spec): \(.*\) aprovada (Gate 1 delegado, D[0-9][0-9]*)$/\1/p' -e 's/^docs(mudanca): \(.*\) aprovada (Gate 1 delegado, D[0-9][0-9]*)$/\1/p')
+        if [ -z "$nome" ]; then
+          case "$assunto" in *"(Gate 1 delegado"*) echo "M $c" ;; esac
+          continue
+        fi
       fi
-      if [ ! -f "$auto" ]; then echo "N $c"; continue; fi
-      if [ -n "$ligado" ] && [ -n "$formato_ok" ] && cobre "$gate1" "$nome"; then continue; fi
-      echo "F $c"
+      echo "A $nome$us$c"
     done)
+    a_julgar=$(printf '%s\n' "$achados" | sed -n 's/^A //p')
+    if [ -n "$a_julgar" ]; then
+      gate1=""; ligado=""; formato_ok=1
+      if [ -f "$auto" ]; then
+        gate1=$(agentic_auto_chave gate1)
+        agentic_auto_ligado && ligado=1
+        if printf '%s\n' "$gate1" | grep -q '^D[0-9][0-9]*$'; then
+          echo "agentic: BLOQUEADO — gate1: $gate1 em agentic/auto-mode é do formato antigo (a delegação não é mais uma decisão): use todas ou a lista de specs e mudanças"
+          status=1; formato_ok=""
+        elif [ -n "$gate1" ] && [ "$gate1" != todas ]; then
+          # lista: itens separados por vírgula, espaço aparado; item com espaço interno ou vazio é formato inválido
+          if itens "$gate1" | grep -q -e '^$' -e '[[:space:]]'; then
+            echo "agentic: BLOQUEADO — gate1: em agentic/auto-mode precisa ser vazio, todas ou <nome>, <nome> (encontrado: $gate1)"
+            status=1; formato_ok=""
+          fi
+        fi
+      fi
+      # N: não verificável sem o auto-mode; F: o auto-mode não cobre
+      julgados=$(printf '%s\n' "$a_julgar" | while IFS=$us read -r nome c; do
+        if [ ! -f "$auto" ]; then echo "N $c"; continue; fi
+        if [ -n "$ligado" ] && [ -n "$formato_ok" ] && cobre "$gate1" "$nome"; then continue; fi
+        echo "F $c"
+      done)
+      achados="$achados
+$julgados"
+    fi
     # grupo <categoria> <mensagem>: imprime a mensagem e os commits da categoria; devolve 0 se havia algum
     grupo() {
       linhas=$(printf '%s\n' "$achados" | sed -n "s/^$1 /  /p")
       [ -n "$linhas" ] || return 1
       echo "$2"; printf '%s\n' "$linhas"
     }
+    grupo M "agentic: BLOQUEADO — commit com (Gate 1 delegado no assunto fora do formato docs(spec|mudanca): <nome> aprovada (Gate 1 delegado):" && status=1
     grupo S "agentic: BLOQUEADO — commit registra Gate 1 delegado sem gate1:/plano: no corpo (copie-os do agentic/auto-mode):" && status=1
     grupo C "agentic: BLOQUEADO — commit registra Gate 1 delegado com gate1:/plano: do corpo que não cobrem o artefato ou plano sem arquivo em HEAD:" && status=1
     grupo F "agentic: BLOQUEADO — commit registra Gate 1 delegado sem delegação vigente (agentic/auto-mode com enabled: true e gate1: cobrindo o artefato):" && status=1

@@ -33,12 +33,26 @@ printf '# Registro de decisões\n' > "$r/agentic/projeto/decisoes.md"
 git -C "$r" add -A
 git -C "$r" add --chmod=+x agentic/mecanismos/githooks/pre-commit agentic/mecanismos/githooks/pre-merge-commit agentic/mecanismos/githooks/pre-push
 tl_espera 0 "instância completa passa" sh "$dir/checa-instancia.sh" "$r"
+# Auditoria A12: agentic/config com CRLF põe \r nos valores (BRANCH_PRINCIPAL="main\r").
+cp "$r/agentic/config" "$r/.config"; sed -i 's/$/\r/' "$r/agentic/config"
+tl_espera 1 "agentic/config com CRLF é problema" sh "$dir/checa-instancia.sh" "$r"
+tl_contem "agentic/config com fim de linha CRLF" "CRLF: explica"
+cp "$r/.config" "$r/agentic/config"; rm "$r/.config"
+# Auditoria (média): placeholder nos agentes de outro adaptador (.github/agents, .codex/agents, .agents/agents).
+mkdir -p "$r/.github/agents"; printf 'Stack: {{STACK}}\n' > "$r/.github/agents/dev.agent.md"
+tl_espera 1 "placeholder em .github/agents é problema" sh "$dir/checa-instancia.sh" "$r"
+tl_contem ".github/agents/dev.agent.md" "placeholder: nomeia o agente do Copilot"
+rm -rf "$r/.github"
+mkdir -p "$r/.codex/agents"; printf 'x = "{{STACK}}"\n' > "$r/.codex/agents/dev.toml"
+tl_espera 1 "placeholder em .codex/agents é problema" sh "$dir/checa-instancia.sh" "$r"
+rm -rf "$r/.codex"
+tl_espera 0 "de volta: instância completa passa" sh "$dir/checa-instancia.sh" "$r"
 
 # Decisões: a pasta decisoes/ substitui o decisoes.md (instâncias antigas ainda o têm); auto-mode ausente só avisa.
 mkdir -p "$r/agentic/projeto/decisoes"
 mv "$r/agentic/projeto/decisoes.md" "$r/.decisoes.md"
 tl_espera 0 "pasta de decisões sem decisoes.md é aceita" sh "$dir/checa-instancia.sh" "$r"
-tl_espera 1 "pasta de decisões aceita não gera problema de decisões" grep -q "PROBLEMA.*decisoes" "$TL_SAIDA"
+tl_nao_contem "PROBLEMA: decisões ausentes" "pasta de decisões aceita não gera problema de decisões"
 rmdir "$r/agentic/projeto/decisoes"
 tl_espera 1 "sem pasta e sem decisoes.md é problema" sh "$dir/checa-instancia.sh" "$r"
 tl_contem "agentic/projeto/decisoes/" "aponta a pasta de decisões ausente"
@@ -67,7 +81,7 @@ tl_espera 0 "perfil com caminhos existentes, comandos, globs e placeholders pass
 printf -- '- Estrutura em `docs/architecture/ui5-cap-structure.md` e em `docs/existe.md:12`.\n' >> "$r/agentic/projeto/papeis/dev.md"
 tl_espera 1 "detecta caminho inexistente citado no perfil" sh "$dir/checa-instancia.sh" "$r"
 tl_contem "agentic/projeto/papeis/dev.md cita docs/architecture/ui5-cap-structure.md, que não existe" "aponta perfil e caminho"
-tl_espera 1 "caminho com :linha é conferido sem a linha" grep -q "existe.md:12" "$TL_SAIDA"
+tl_nao_contem "existe.md:12" "caminho com :linha é conferido sem a linha"
 cp "$r/.dev.md" "$r/agentic/projeto/papeis/dev.md"; rm "$r/.dev.md"
 git -C "$r" add -A
 

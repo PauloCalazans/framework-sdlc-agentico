@@ -8,7 +8,13 @@ dir=$(cd "$(dirname "$0")" && pwd)
 AGENTIC_VERIFY_SEM_CACHE=1; export AGENTIC_VERIFY_SEM_CACHE
 
 # Instância com os githooks ligados, como o instalar.sh deixa (a etapa hooks exige).
-repo() { rr=$(tl_repo); git -C "$rr" config core.hooksPath agentic/mecanismos/githooks; printf '%s\n' "$rr"; }
+repo() {
+  rr=$(tl_repo); git -C "$rr" config core.hooksPath agentic/mecanismos/githooks
+  # a pasta dos githooks existe na árvore (etapa hooks), já no commit inicial
+  mkdir -p "$rr/agentic/mecanismos/githooks"; : > "$rr/agentic/mecanismos/githooks/.gitkeep"
+  git -C "$rr" add -A; git -C "$rr" commit -q --amend --no-edit
+  printf '%s\n' "$rr"
+}
 
 prepara() {
   r=$(repo)
@@ -342,6 +348,40 @@ printf 'TESTE_1_COMANDO="sh -x {}"\n' >> "$r/agentic/config"
 tl_espera 0 "prova do completo: mudar TESTE_1_COMANDO roda tudo de novo" refaz "$r"
 tl_espera 0 "prova do completo: a stack rodou nas três mudanças" contagem "$r" 3
 
+# Auditoria A2: a prova leva as mensagens dos commits da branch e o auto-mode da árvore principal. Mensagem emendada
+# ou commit vazio (docs: N<n>, #46) não mudam a árvore, mas mudam o que o verifica-decisoes e o verifica-red leem.
+r=$(prova)
+printf 'agentic/.estado/\nagentic/auto-mode\n' > "$r/.gitignore"; git -C "$r" add -A; git -C "$r" commit -q -m "ignora o auto-mode"
+tl_espera 0 "mensagens: 1º completo" sh -c "cd '$r' && sh '$dir/verify.sh'"
+git -C "$r" commit -q --amend -m "ignora o auto-mode (mensagem emendada)"
+tl_espera 0 "mensagens: mensagem emendada, mesma árvore, roda de novo" refaz "$r"
+git -C "$r" commit -q --allow-empty -m "docs: N1 (humano:2026-12-01)" -m "N1: corrigir os menores antes do PR"
+tl_espera 0 "mensagens: commit vazio roda de novo" refaz "$r"
+tl_espera 0 "mensagens: a stack rodou nas três" contagem "$r" 3
+# Duas tasks na mesma máquina, um só auto-mode na árvore principal: mudá-lo invalida a prova dos dois worktrees.
+git -C "$r" branch -q y/001 x/001
+wy=$(mktemp -d)/wy; git -C "$r" worktree add -q "$wy" y/001 2>/dev/null
+printf '# T\n**Status:** em-andamento\n**Branch:** y/001\n**Base:** x/001\n\n## Arquivos\n- tests/*\n' > "$wy/agentic/projeto/specs/x/tasks/002-y.md"
+printf 'y\n' > "$wy/tests/y.txt"; git -C "$wy" add -A; git -C "$wy" commit -q -m "y"
+tl_espera 0 "duas tasks: x/001 já provada" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "já provado nesta árvore" "duas tasks: x/001 reaproveita"
+tl_espera 0 "duas tasks: y/001 roda" sh -c "cd '$wy' && sh '$dir/verify.sh'"
+tl_espera 0 "duas tasks: y/001 já provada" sh -c "cd '$wy' && sh '$dir/verify.sh'"
+tl_contem "já provado nesta árvore" "duas tasks: y/001 reaproveita"
+tl_espera 0 "duas tasks: a stack rodou uma vez para y" contagem "$r" 4
+printf 'enabled: true\ngate1: x, y\n' > "$r/agentic/auto-mode"
+tl_espera 0 "auto-mode novo: x/001 roda de novo" refaz "$r"
+tl_espera 0 "auto-mode novo: y/001 roda de novo" refaz "$wy"
+tl_espera 0 "auto-mode novo: a stack rodou nos dois" contagem "$r" 6
+printf 'enabled: true\ngate1: x\n' > "$r/agentic/auto-mode"
+tl_espera 0 "y revogada: x/001 roda de novo e segue verde" refaz "$r"
+tl_espera 0 "y revogada: y/001 (sem registro de delegação) roda de novo e segue verde" refaz "$wy"
+
+# Auditoria A5: hooksPath certo e a pasta ausente na árvore é etapa hooks vermelha, como no status-projeto.
+r=$(prepara); git -C "$r" rm -q -r agentic/mecanismos/githooks; git -C "$r" commit -q -m "sem a pasta dos githooks"
+tl_espera 1 "hooks: pasta agentic/mecanismos/githooks ausente falha" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "agentic/mecanismos/githooks não existe nesta árvore" "hooks: explica a pasta ausente"
+
 # Configuração fora do git sai também no verify (#37): a saída do verify vai para o PR e chega ao Gate 2.
 r=$(prepara)
 printf '.claude/settings.local.json
@@ -352,7 +392,7 @@ agentic/.estado/
 git -C "$r" checkout -q main; git -C "$r" add .gitignore; git -C "$r" commit -q -m "gitignore"
 git -C "$r" branch -q -f x/001 main; git -C "$r" checkout -q x/001
 tl_espera 0 "sem configuração local, verify OK" sh -c "cd '$r' && sh '$dir/verify.sh'"
-tl_espera 1 "sem configuração local, sem a seção" grep -q "fora do git" "$TL_SAIDA"
+tl_nao_contem "fora do git" "sem configuração local, sem a seção"
 mkdir -p "$r/.claude"
 printf '{ "disableAllHooks": true, "autoCompactWindow": 1000000 }
 ' > "$r/.claude/settings.local.json"

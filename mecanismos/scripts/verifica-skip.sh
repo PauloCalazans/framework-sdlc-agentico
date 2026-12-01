@@ -16,6 +16,9 @@ status=0
 if [ -n "$MARCADOR_DESABILITADO" ]; then
   [ -n "$base" ] || agentic_falha "marcador de teste desabilitado configurado, mas sem base de comparação (branch $BRANCH_PRINCIPAL ausente?)"
   git rev-parse --verify -q "$base^{commit}" >/dev/null || agentic_falha "base inválida: $base"
+  # ERE inválida faz o grep sair 2, e a contagem vazia passaria como zero marcadores (auditoria A9).
+  printf '' | grep -qE -- "$MARCADOR_DESABILITADO" 2>/dev/null; [ $? -ne 2 ] || \
+    agentic_falha "MARCADOR_DESABILITADO não é uma ERE válida: $MARCADOR_DESABILITADO"
   agentic_executores >/dev/null # avisa bloco TESTE_<n> ignorado
   executores=$(agentic_executores 2>/dev/null)
   [ -n "$(printf '%s' "$DIRS_TESTE" | tr -d '[:space:]')" ] || [ -n "$executores" ] || \
@@ -104,8 +107,12 @@ if [ -n "$MARCADOR_DESABILITADO" ]; then
       || { rm -f "$lista_tmp"; agentic_falha "git diff falhou contra a base $base"; }
     n_diff=0
     if [ -s "$lista_tmp" ]; then
-      n_diff=$(tr '\n' '\0' < "$lista_tmp" | xargs -0 git -c core.quotepath=off diff "$base" -U0 --no-color -- \
-        | grep '^+' | grep -v '^+++' | grep -cE -- "$MARCADOR_DESABILITADO")
+      # O diff vai para um arquivo: falha do git ou do xargs bloqueia, em vez de virar zero linhas (auditoria A9).
+      diff_tmp=$(mktemp) || { rm -f "$lista_tmp"; agentic_falha "mktemp falhou"; }
+      tr '\n' '\0' < "$lista_tmp" | xargs -0 git -c core.quotepath=off diff "$base" -U0 --no-color -- > "$diff_tmp" \
+        || { rm -f "$lista_tmp" "$diff_tmp"; agentic_falha "git diff falhou contra a base $base"; }
+      n_diff=$(grep '^+' "$diff_tmp" | grep -v '^+++' | grep -cE -- "$MARCADOR_DESABILITADO")
+      rm -f "$diff_tmp"
     fi
     rm -f "$lista_tmp"
     n_novos=$(git -c core.quotepath=off ls-files --others --exclude-standard -z | tr '\0' '\n' \
@@ -141,7 +148,7 @@ if [ -n "$RELATORIO_TESTES" ]; then
     pulados=$(printf '%s\n' "$@" | awk '
       {
         f = $0
-        while ((getline l < f) > 0) c += gsub(/<skipped/, "&", l)
+        while ((getline l < f) > 0) c += gsub(/<skipped([[:space:]/>]|$)/, "&", l)
         close(f)
       }
       END { print c + 0 }

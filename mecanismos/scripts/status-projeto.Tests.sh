@@ -25,7 +25,7 @@ mkdir -p "$r/agentic/projeto/specs/pedidos/pareceres"
 printf '# Parecer — diff — pedidos/001 — rodada 2\n**Veredito:** APROVADO · C 0 I 0 M 1\n' \
   > "$r/agentic/projeto/specs/pedidos/pareceres/001-diff.md"
 tl_espera 0 "status com parecer copiado sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "não lista parecer copiado para pareceres/" grep -q "pareceres/" "$TL_SAIDA"
+tl_nao_contem "pareceres/" "não lista parecer copiado para pareceres/"
 
 # Review Focus 2: repositório sem a branch principal.
 r2=$(mktemp -d); git -C "$r2" init -q -b trabalho
@@ -39,6 +39,28 @@ tl_contem "Gate 1: delegado ao orquestrador (todas)" "mostra a decisão que dele
 printf 'enabled: false\ngate1: todas\n' > "$r/agentic/auto-mode"
 tl_espera 0 "status com modo automático desligado sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
 tl_contem "Gate 1: humano" "delegação só vale com o modo automático ligado"
+
+# Auditoria A3: o auto-mode é o da árvore principal (como no verifica-decisoes), também num worktree; enabled: exato.
+printf 'enabled: true_foo\ngate1: todas\n' > "$r/agentic/auto-mode"
+tl_espera 0 "status com enabled: true_foo sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
+tl_contem "Modo automático: desligado" "enabled: true_foo não liga o modo"
+tl_contem "Gate 1: humano" "enabled: true_foo: Gate 1 humano"
+# Duas ou mais tasks com Gate 1 delegado na mesma máquina: cada worktree mostra a delegação da árvore principal.
+r12=$(tl_repo); mkdir -p "$r12/agentic"
+printf 'enabled: true\ngate1: a, b\n' > "$r12/agentic/auto-mode"
+git -C "$r12" worktree add -q -b a/001 "$r12-a" 2>/dev/null; git -C "$r12" worktree add -q -b b/001 "$r12-b" 2>/dev/null
+tl_espera 0 "worktree a/001: status sai com 0" sh -c "cd '$r12-a' && sh '$dir/status-projeto.sh'"
+tl_contem "Modo automático: ligado" "worktree a/001: modo da árvore principal"
+tl_contem "Gate 1: delegado ao orquestrador (a, b)" "worktree a/001: delegação da árvore principal"
+tl_espera 0 "worktree b/001: status sai com 0" sh -c "cd '$r12-b' && sh '$dir/status-projeto.sh'"
+tl_contem "Gate 1: delegado ao orquestrador (a, b)" "worktree b/001: a mesma delegação"
+mkdir -p "$r12-b/agentic"; printf 'enabled: false\n' > "$r12-b/agentic/auto-mode"
+tl_espera 0 "worktree com auto-mode próprio: status sai com 0" sh -c "cd '$r12-b' && sh '$dir/status-projeto.sh'"
+tl_contem "Gate 1: delegado ao orquestrador (a, b)" "auto-mode do worktree é ignorado"
+# principal vinda do ambiente não troca a árvore principal da lista de worktrees.
+mkdir -p "$r12/agentic/.estado/execucao/2026-12-01-x"
+tl_espera 0 "principal no ambiente: status sai com 0" sh -c "cd '$r12' && principal=/outro sh '$dir/status-projeto.sh'"
+tl_nao_contem "registro de execução dentro do worktree" "principal no ambiente: sem aviso falso"
 
 # integrada deriva do git: task publicada cuja versão na principal (local ou origin/) também está publicada.
 r3=$(tl_repo)
@@ -217,7 +239,7 @@ git -C "$r9" add .gitignore; git -C "$r9" commit -q -m "gitignore"
 mkdir -p "$r9/agentic/.estado/execucao/2026-11-26-na-principal"
 git -C "$r9" worktree add -q "$r9/agentic/.estado/worktrees/pedidos-001" -b pedidos/001
 tl_espera 0 "status com registro só na principal sai com 0" sh -c "cd '$r9' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "registro na principal não gera aviso" grep -q "registro de execução dentro do worktree" "$TL_SAIDA"
+tl_nao_contem "registro de execução dentro do worktree" "registro na principal não gera aviso"
 mkdir -p "$r9/agentic/.estado/worktrees/pedidos-001/agentic/.estado/execucao/2026-11-26-pedidos"
 tl_espera 0 "status com registro dentro do worktree sai com 0" sh -c "cd '$r9' && sh '$dir/status-projeto.sh'"
 tl_contem "pedidos-001: registro de execução dentro do worktree" "avisa o registro dentro do worktree"
@@ -239,7 +261,7 @@ tl_espera 0 "status com hooksPath certo e pasta ausente sai com 0" sh -c "cd '$r
 tl_contem "BLOQUEIO: githooks desligados neste clone (agentic/mecanismos/githooks não existe nesta árvore)" "pasta dos githooks ausente é bloqueio"
 mkdir -p "$r10/agentic/mecanismos/githooks"
 tl_espera 0 "status com githooks ligados sai com 0" sh -c "cd '$r10' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "githooks ligados: sem bloqueio" grep -q "BLOQUEIO" "$TL_SAIDA"
+tl_nao_contem "BLOQUEIO" "githooks ligados: sem bloqueio"
 
 # Configuração fora do git que muda o processo do kit (#37): aparece no status, sem bloquear.
 r11=$(tl_repo)
@@ -254,7 +276,7 @@ printf 'kit
 ' > "$r11/.claude/agents/dev.md"
 git -C "$r11" add -A; git -C "$r11" commit -q -m "kit"
 tl_espera 0 "status sem configuração local sai com 0" sh -c "cd '$r11' && sh '$dir/status-projeto.sh'"
-tl_espera 1 "sem configuração local, sem a seção" grep -q "### Fora do git" "$TL_SAIDA"
+tl_nao_contem "### Fora do git" "sem configuração local, sem a seção"
 cat > "$r11/.claude/settings.local.json" <<'JSON'
 {
   "autoCompactWindow": 1000000,

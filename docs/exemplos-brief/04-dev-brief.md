@@ -8,11 +8,11 @@ Worktree: /home/dev/loja/agentic/.estado/worktrees/pedidos-001-criar (branch ped
 src/pedidos/criar_pedido.*, src/pedidos/desconto.*. Nunca toque em tests/. Outro arquivo: PARE e pergunte.
 
 ## O que fazer
-- Faça passar o RED a1b2c3d (tests/pedidos/criar_pedido_test.*): CA-1 pedido vazio e CA-2 desconto que não acumula.
-- Implementação mais simples que respeita o design (D2: o desconto é calculado em desconto.*, não no pedido).
+- Faça passar o RED a1b2c3d (tests/pedidos/criar_pedido_test.*): CA1 pedido vazio e CA2 desconto que não acumula.
+- Implementação mais simples que respeita o design (decisão 2 do design: o desconto é calculado em desconto.*, não no pedido).
 
 ## Já decidido
-- CA-2 — humano:2026-11-06 N2. R-1 — `## Rulings` da task.
+- CA2 — humano:2026-11-06 N2. R-1 — `## Rulings` da task.
 
 ## Nunca faz
 - Teste do RED parece errado: PARE e reporte `BLOQUEADO`; não contorne no código de produção.
@@ -22,14 +22,14 @@ src/pedidos/criar_pedido.*, src/pedidos/desconto.*. Nunca toque em tests/. Outro
 
 ## Leia só isto
 - tests/pedidos/criar_pedido_test.*:1-70 — o RED.
-- agentic/projeto/specs/pedidos/design.md:20-45 — D1 a D3.
+- agentic/projeto/specs/pedidos/design.md:20-45 — decisões 1 a 3.
 
 ## Impacto
 - Nenhum (só arquivos novos): `## Impacto` do design aprovado, sem linha para a task 001.
 
 ## Comandos
 - `<CMD_TESTE_ARQUIVO> tests/pedidos/criar_pedido_test.* 2>&1 | tail -15` a cada passo.
-- No fim, em primeiro plano: `sh agentic/mecanismos/scripts/verify.sh 2>&1 | tail -20` (VERIFY: OK).
+- No fim, em primeiro plano: `sh agentic/mecanismos/scripts/verify.sh --rapido 2>&1 | tail -20` (VERIFY RÁPIDO: OK); o completo é do revisor `diff` e do orquestrador antes do PR.
 - Proibido: tocar em tests/, ler código de dependência, git push.
 
 ## Teto

@@ -45,6 +45,19 @@ tl_contem() {
   fi
 }
 
+# tl_nao_contem <texto> <descricao>: confere que a saída do último tl_espera não contém o texto. (Não use
+# tl_espera com "! grep … $TL_SAIDA": o tl_espera trunca o arquivo antes de o grep ler, e a asserção passa sempre.)
+tl_nao_contem() {
+  TL_TOTAL=$((TL_TOTAL + 1))
+  if grep -qF -- "$1" "$TL_SAIDA"; then
+    TL_FALHAS=$((TL_FALHAS + 1))
+    printf 'FALHA %s (saída contém: %s)\n' "$2" "$1"
+    sed 's/^/      | /' "$TL_SAIDA"
+  else
+    printf 'ok    %s\n' "$2"
+  fi
+}
+
 # tl_fim: imprime o resumo e retorna 1 se houve alguma falha.
 tl_fim() {
   rm -f "$TL_SAIDA"

@@ -3,7 +3,7 @@
 #   spec    <dir da spec>            regras ↔ critérios de aceite, fontes
 #   design  <dir da spec>            checagens 1–7 (CA ↔ task, caminhos, branch, aprovação, N3, símbolos de Produz, contrato)
 #   mudanca <documento da mudança>   regras ↔ critérios, caminhos, branch, aprovação, N3, contrato
-# Roda só antes do Gate 1; artefato aprovado antes desta versão do kit não é verificado.
+# Roda só antes do Gate 1: artefato já registrado no Gate 1 (commit em HEAD) sai 0 com "não verificado".
 # Saída 0 = OK, 1 = bloqueado (todas as falhas são listadas), 2 = uso errado.
 . "$(dirname "$0")/lib-agentic.sh"
 cd "$agentic_raiz" || exit 1
@@ -78,11 +78,14 @@ lista_tasks() { find "$alvo/tasks" -maxdepth 1 -name '*.md' 2>/dev/null | sort; 
 ck_regras_cas() {  # spec e mudanca
   doc=$1
   regras "$doc" > "$T/regras"
+  if [ "$modo" = spec ] && ! grep -q . "$T/regras"; then falha "nenhuma regra em ## Regras ($doc)"; fi
   cas "$doc"
   cut -d'|' -f1 "$T/regras" > "$T/regras.ids"
   while IFS='|' read -r id fonte estado; do
     [ -n "$id" ] || continue
     grep -q " $id\$" "$T/cas.pares" || falha "$id sem critério de aceite ($doc)"
+    if [ "$modo" = spec ] && [ "$estado" = confirmada ] && [ -z "$fonte" ]; then falha "$id confirmada sem Fonte ($doc)"; fi
+    if [ "$modo" = mudanca ] && [ -z "$fonte" ]; then falha "$id sem Fonte ($doc)"; fi
     if [ "$modo" = spec ] && [ "$estado" = confirmada ]; then
       case "$fonte" in Q[0-9]*) falha "$id confirmada com fonte $fonte ($doc)" ;; esac
     fi
@@ -125,7 +128,9 @@ existe_ou_criado() {
 cita_caminhos() {
   secao "$1" "$2" | grep -o '`[^`]*`' | sed 's/^`//;s/`$//' | while IFS= read -r c; do
     # rota (/api/...), chave ({id}) e <placeholder> não são caminhos do repositório
-    case "$c" in "<"*|"/"*|*" "*|*"{"*|*"}"*) continue ;; */*) ;; *) continue ;; esac
+    # URL e tipo MIME (application/json, application/vnd.api+json) também não; image/logo.png segue conferido.
+    case "$c" in "<"*|"/"*|*" "*|*"{"*|*"}"*|*"://"*) continue ;; */*) ;; *) continue ;; esac
+    printf '%s\n' "$c" | grep -qE '^(application|text|image|audio|video|multipart|font|model|message)/([a-z0-9-]+|(vnd|x|prs)[.-][a-z0-9.+-]+|[a-z0-9.-]+[+][a-z0-9]+)$' && continue
     # tira ::teste, #âncora e :linha[-linha]
     printf '%s\n' "$c" | sed 's/::.*$//; s/#.*$//; s/:[0-9][0-9]*\(-[0-9][0-9]*\)\{0,1\}$//'
   done | sort -u > "$T/cit"
@@ -263,6 +268,20 @@ ck_contrato() {  # 7
     tail -n 20 "$T/contrato.out" | sed 's/^/    | /'
   fi
 }
+
+# Artefato já registrado no Gate 1 (#46, item 4): a checagem vale só antes dele. O registro é o commit em HEAD com
+# o assunto exato docs(spec|mudanca): <nome> aprovada (Gate 1[ delegado]); <nome> é a pasta da spec (a da mudança,
+# em agentic/projeto/specs/<nome>/tasks/001-<nome>.md). O script sai 0 dizendo que não verificou.
+case "$modo" in
+  mudanca) art_tipo=mudanca; art_nome=$(basename "$(dirname "$(dirname "$alvo")")") ;;
+  *) art_tipo=spec; art_nome=$(basename "$alvo") ;;
+esac
+registro=$(git log --format=%s HEAD 2>/dev/null | sed 's/ (Gate 1 delegado, D[0-9][0-9]*)$/ (Gate 1 delegado)/' \
+  | grep -xF -e "docs($art_tipo): $art_nome aprovada (Gate 1)" -e "docs($art_tipo): $art_nome aprovada (Gate 1 delegado)" | head -n 1)
+if [ -n "$registro" ]; then
+  echo "verifica-artefato: não verificado ($modo $alvo) — já registrado no Gate 1 ($registro); a checagem vale só antes do Gate 1"
+  exit 0
+fi
 
 case "$modo" in
   spec)

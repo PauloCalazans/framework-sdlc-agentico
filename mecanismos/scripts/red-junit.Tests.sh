@@ -28,10 +28,26 @@ tl_espera 126 "junit: sem -- é uso inválido" sh "$dir/red-junit.sh" "$r/out/*.
 tl_contem "uso:" "junit: explica o uso"
 tl_espera 126 "junit: sem comando é uso inválido" sh "$dir/red-junit.sh" "$r/out/*.xml" --
 rm -rf "$r/out"; mkdir -p "$r/out"
-printf '<testsuite><testcase name="a"/></testsuite>\n' > "$r/out/TEST-1.xml"
-printf '<testsuite><testcase name="b"><failure/></testcase></testsuite>\n' > "$r/out/TEST-2.xml"
-tl_espera 1 "junit: soma os arquivos do glob" sh "$dir/red-junit.sh" "$r/out/*.xml" -- true
+printf '<testsuite><testcase name="a"/></testsuite>
+' > "$r/x1"
+printf '<testsuite><testcase name="b"><failure/></testcase></testsuite>
+' > "$r/x2"
+tl_espera 1 "junit: soma os arquivos do glob" sh "$dir/red-junit.sh" "$r/out/*.xml" -- sh -c "cp '$r/x1' '$r/out/TEST-1.xml'; cp '$r/x2' '$r/out/TEST-2.xml'"
 tl_contem "casos 2 failure 1 error 0 -> 1" "junit: contagem somada"
+
+# Auditoria A1: só conta o XML que o comando gravou. No mesmo worktree, o XML de um arquivo anterior (Surefire sem
+# clean: um XML por classe) não vira RED do arquivo seguinte.
+rm -rf "$r/out"; mkdir -p "$r/out"
+printf '<testsuite><testcase name="a"><failure/></testcase></testsuite>
+' > "$r/out/TEST-A.xml"
+tl_espera 126 "junit: XML anterior ao comando não conta (comando não grava nada)" sh "$dir/red-junit.sh" "$r/out/*.xml" -- true
+tl_contem "casos 0 failure 0 error 0 -> 126" "junit: XML anterior fora da contagem"
+tl_espera 0 "junit: XML anterior não conta; o novo, verde, decide" sh "$dir/red-junit.sh" "$r/out/*.xml" -- sh -c "cp '$r/x1' '$r/out/TEST-B.xml'"
+tl_contem "casos 1 failure 0 error 0 -> 0" "junit: só o XML novo"
+printf '<testsuite><testcase name="a"><failure/></testcase></testsuite>
+' > "$r/out/TEST-A.xml"
+tl_espera 0 "junit: XML reescrito pelo comando conta" sh "$dir/red-junit.sh" "$r/out/*.xml" -- sh -c "cp '$r/x1' '$r/out/TEST-A.xml'"
+tl_contem "casos 1 failure 0 error 0 -> 0" "junit: o XML reescrito entra com o conteúdo novo"
 
 # --error-red (Maven Surefire): exceção que não é asserção vira <error> no <testcase>, medido no Surefire 3.5.2
 # com JUnit 5.11 e 4.12 (stub que lança, NPE, @BeforeEach e @BeforeAll quebrados: todos <error>, sem <failure>).

@@ -24,7 +24,7 @@
 
 ## Critérios de pronto
 - <critério de aceite da spec coberto por esta task>
-<!-- Anote cada critério: `CA<n> (<R…>): <texto> → test: <arquivo>::<nome>` (mais de um teste: separe por `; `). O arquivo anotado precisa ser tocado por um commit test(red):. -->
+<!-- Anote cada critério: `CA<n> (<R…>): <texto> → test: <arquivo>::<nome>` (mais de um teste: separe por `;`). O arquivo anotado precisa ser tocado por um commit test(red):. Não regressão (teste que já existia, ou de caracterização num commit test:): `→ test (existente): <arquivo>::<nome>`. Critério sem teste automatizado, decidido como N<n>: `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)` ou `→ test: nenhum (delegado N<n>)`. -->
 - `sh agentic/mecanismos/scripts/verify.sh` verde
 
 ## Questões em aberto

@@ -105,7 +105,7 @@ Fonte: `docs/validacao-v1.md`, seção 5.2.
 <a id="e9"></a>
 ## 9. RED e documentação
 
-Na instância A, **32 de 40** commits RED também editavam o documento da task. Uma regra que bloqueasse documentação no RED barraria quase todos. Por isso o `verifica-red.sh` isenta `docs/` e `intent/`, e compara as asserções por arquivo de teste.
+Na instância A, **32 de 40** commits RED também editavam o documento da task. Uma regra que bloqueasse documentação no RED barraria quase todos. Por isso o `verifica-red.sh` isenta `docs/` e `agentic/projeto/`, e compara as asserções por arquivo de teste.
 
 Fonte: `docs/validacao-v1.md`, seção 9.
 

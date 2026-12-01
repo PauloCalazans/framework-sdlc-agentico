@@ -8,12 +8,12 @@ Worktree: /home/dev/loja/agentic/.estado/worktrees/pedidos-001-criar (branch ped
 tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. Outro arquivo: PARE e pergunte.
 
 ## O que fazer
-- CA-1: pedido sem item é recusado com o erro PEDIDO_VAZIO.
-- CA-2: desconto não acumula: com dois cupons, vale o maior.
+- CA1: pedido sem item é recusado com o erro PEDIDO_VAZIO.
+- CA2: desconto não acumula: com dois cupons, vale o maior.
 - Cada teste falha hoje pelo motivo certo (asserção, não erro de compilação).
 
 ## Já decidido
-- CA-2 — humano:2026-11-06 N2. R-1 — `## Rulings` da task.
+- CA2 — humano:2026-11-06 N2. R-1 — `## Rulings` da task.
 
 ## Nunca faz
 - Escreva só nos diretórios de teste (e no documento da task); nunca em código de produção.
@@ -31,7 +31,7 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 
 ## Comandos
 - O comando de teste por arquivo do AGENTS.md: `<CMD_TESTE_ARQUIVO> tests/pedidos/criar_pedido_test.* 2>&1 | tail -15`.
-- Quem roda o verifica-red.sh: o orquestrador. Não o rode.
+- Antes de entregar: `sh agentic/mecanismos/scripts/verifica-red.sh` verde; a prova do RED é sua (o verify completo não: depois do RED a stack fica vermelha por construção).
 - Proibido: tocar em src/, rodar o verify.sh, ler código de dependência, git push.
 
 ## Teto

@@ -78,9 +78,16 @@ etapa() {
 
 # Os githooks valem para qualquer autor, mas core.hooksPath é configuração local: um clone novo
 # (outra máquina, agente de nuvem) roda sem eles e nada avisa.
+# A pasta também precisa existir na árvore: com o hooksPath certo e sem ela, o git não roda hook nenhum (como no
+# status-projeto.sh).
 verifica_hooks() {
   atual=$(git config core.hooksPath)
-  [ "$atual" = "agentic/mecanismos/githooks" ] && { echo "githooks ligados"; return 0; }
+  if [ "$atual" = "agentic/mecanismos/githooks" ]; then
+    [ -d agentic/mecanismos/githooks ] && { echo "githooks ligados"; return 0; }
+    echo "githooks desligados neste clone (agentic/mecanismos/githooks não existe nesta árvore)."
+    echo "Restaure a pasta do kit (agentic/mecanismos/githooks) na branch; o hooksPath já aponta para ela."
+    return 1
+  fi
   echo "githooks desligados neste clone (core.hooksPath = '${atual:-<vazio>}')."
   echo "Ligue com: git config core.hooksPath agentic/mecanismos/githooks (ação humana; o agente não altera as próprias proteções)."
   return 1
@@ -89,7 +96,7 @@ verifica_hooks() {
 # ou a principal), calculada uma vez, antes das etapas.
 if [ -z "$task" ]; then
   branch=$(git symbolic-ref --short -q HEAD)
-  [ -n "$branch" ] && task=$(grep -l "^\*\*Branch:\*\*[[:space:]]*$branch[[:space:]]*$" agentic/projeto/specs/*/tasks/*.md 2>/dev/null | head -n 1)
+  [ -n "$branch" ] && task=$(agentic_task_da_branch "$branch")
 fi
 if [ -n "$task" ]; then
   base_task=$(sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$task" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//')
@@ -106,7 +113,8 @@ fi
 
 # A task chega ao verifica-red (vínculo CA → teste) também quando veio de --task.
 [ -n "$task" ] && { AGENTIC_TASK=$task; export AGENTIC_TASK; }
-# Prova do completo: chave = árvore do HEAD + base + assinatura (config efetiva, githooks, task). Só vale com a
+# Prova do completo: chave = árvore do HEAD + base + assinatura (config efetiva, githooks, task, mensagens dos commits
+# da branch, auto-mode da árvore principal). Só vale com a
 # árvore limpa (agentic/.estado fora), antes e depois das etapas: a stack que suja a árvore não guarda prova.
 prova_arq=""
 if [ "$modo" = completo ]; then
@@ -125,9 +133,15 @@ if [ -n "$prova_arq" ]; then
   p_exec=$(for p_n in $(agentic_executores 2>/dev/null); do
     for p_k in PADROES PREPARO COMANDO RC_RED; do printf 'TESTE_%s_%s=%s\n' "$p_n" "$p_k" "$(agentic_executor_campo "$p_n" "$p_k")"; done
   done)
+  # Mensagens dos commits da branch e o auto-mode da árvore principal: o verifica-decisoes e o verifica-red leem os
+  # dois, e nenhum muda a árvore (mensagem emendada, commit vazio docs: N<n>, gate1: revogado) (auditoria A2).
+  p_msgs=""
+  [ "$p_base" = - ] || p_msgs=$(git log --format='%B%x1e' "$p_base..HEAD" 2>/dev/null | git hash-object --stdin)
+  p_auto=$(cat "$(agentic_auto_mode)" 2>/dev/null | git hash-object --stdin)
   p_sig=$(printf '%s\n' "$CMD_PREPARAR_TESTE" "$CMD_TESTE" "$CMD_TESTE_ARQUIVO" "$CMD_VERIFY_STACK" \
     "$RELATORIO_TESTES" "$MARCADOR_DESABILITADO" "$MARCADOR_ASSERCAO" "$DIRS_TESTE" "$CAMINHOS_N3" \
-    "$BRANCH_PRINCIPAL" "$(git config core.hooksPath)" "$task" ${p_exec:+"$p_exec"} | git hash-object --stdin)
+    "$BRANCH_PRINCIPAL" "$(git config core.hooksPath)" "$task" "msgs:$p_msgs" "auto-mode:$p_auto" \
+    ${p_exec:+"$p_exec"} | git hash-object --stdin)
   [ -n "$p_arvore" ] && [ -n "$p_sig" ] || prova_arq=""
 fi
 # mostra_fora: a configuração fora do git que muda o processo (#37). Não é etapa e não falha. Sai logo antes da linha

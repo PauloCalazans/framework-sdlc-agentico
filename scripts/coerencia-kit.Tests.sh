@@ -255,6 +255,17 @@ tl_espera 0 "testes: CA anotado com → test: no RED" tem core/papeis/testes.md 
 tl_espera 0 "template task: formato da anotação" tem core/templates/task.md '→ test: <arquivo>::<nome>'
 tl_espera 0 "template mudanca: formato da anotação" tem core/templates/mudanca.md '→ test: <arquivo>::<nome>'
 tl_espera 0 "verifica-red: mensagem de CA sem anotação" tem mecanismos/scripts/verifica-red.sh 'sem → test: na task'
+# Issue #46, itens 1 e 2: CA sem teste automatizado e CA de não regressão, nas mesmas palavras em todo o kit.
+for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md core/processo/ciclo.md README.md mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "$f: forma → test (existente):" tem "$f" '→ test (existente): <arquivo>::<nome>'
+done
+for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md core/processo/ciclo.md README.md; do
+  tl_espera 0 "$f: forma → test: nenhum (humano)" tem "$f" 'nenhum (humano:<AAAA-MM-DD> N<n>)'
+  tl_espera 0 "$f: forma nenhum (delegado)" tem "$f" '(delegado N<n>)'
+done
+tl_espera 0 "templates: separador ; sem exigir espaço" nenhum 'separe por `; `' core
+tl_espera 0 "testes: caracterização liga o CA de não regressão" tem core/papeis/testes.md 'O CA de não regressão aponta para ele'
+tl_espera 0 "ciclo: task só com existente e nenhum não exige RED" tem core/processo/ciclo.md 'task só com as duas últimas não exige RED'
 
 # --- Revisão que converge, Task 10: nota de atualização
 tl_espera 0 "README: nota de atualização" tem README.md '## O que muda ao atualizar o kit'
@@ -476,7 +487,7 @@ tl_espera 0 "nenhuma resposta gravada no artefato" nenhum 'Resposta \((humano|Ga
 
 tl_espera 0 "dominio: spec sem histórico no Pronto" tem core/papeis/dominio.md 'a spec não tem histórico de rodadas, e o Questionário só tem perguntas em aberto'
 tl_espera 0 "revisor spec: confere N<n> no progress.md" tem core/papeis/revisor.md 'entrada `N<n>` do `progress.md`'
-tl_espera 0 "revisor diff: N<n> no corpo do commit, nas duas trilhas" tem core/papeis/revisor.md 'que o corpo do commit do Gate 1 não registra, nas duas trilhas'
+tl_espera 0 "revisor diff: N<n> no corpo do commit, nas duas trilhas" tem core/papeis/revisor.md 'que o corpo do commit do Gate 1 (ou o de uma Emenda) não registra, nas duas trilhas'
 tl_espera 1 "revisor: fim do texto antigo" tem core/papeis/revisor.md 'resposta do questionário que o corpo desse commit não registra'
 tl_espera 0 "README: nota sobre a fala do humano" tem README.md 'deixa de ser gravada no Questionário'
 
@@ -613,6 +624,60 @@ for f in core/processo/ciclo.md README.md; do
   tl_espera 0 "$f: commit delegado exige gate1:/plano: no corpo" tem $f 'exige no corpo `gate1:` cobrindo o `<nome>` e `plano:` com arquivo existente em HEAD'
   tl_espera 0 "$f: plano do auto-mode conferido em HEAD" tem $f '`plano:` com arquivo existente em HEAD'
 done
+# Issue #46, item 3: o auto-mode só é lido com registro de Gate 1 delegado na branch; o plano: dele não é julgado.
+for f in core/processo/ciclo.md README.md; do
+  tl_espera 0 "$f: auto-mode só com registro na branch" tem $f 'só é lido quando a branch tem commit de registro do Gate 1 delegado'
+  tl_espera 0 "$f: cada branch pelo plano: do próprio registro" tem $f 'pelo `plano:` do próprio registro'
+done
+tl_espera 0 "verifica-decisoes: plano: do auto-mode não é julgado" tem mecanismos/scripts/verifica-decisoes.sh 'O plano: do auto-mode não é julgado'
+tl_espera 0 "ciclo: status e verifica-decisoes leem o auto-mode da árvore principal" tem core/processo/ciclo.md 'o `status-projeto.sh` e o `verifica-decisoes.sh` o leem da árvore principal'
+for f in status-projeto verifica-decisoes; do
+  tl_espera 0 "$f: auto-mode pela lib" tem mecanismos/scripts/$f.sh 'agentic_auto_'
+done
+tl_espera 0 "scripts: task da branch num lugar só" nenhum 'grep -l .*Branch' mecanismos/scripts
+tl_espera 0 "verify: prova leva mensagens e auto-mode" tem mecanismos/scripts/verify.sh '"msgs:$p_msgs" "auto-mode:$p_auto"'
+tl_espera 0 "ciclo: prova do completo com mensagens e auto-mode" tem core/processo/ciclo.md 'mensagens dos commits da branch e `agentic/auto-mode` da árvore principal'
+tl_espera 0 "verify: githooks exigem a pasta, como o status" tem mecanismos/scripts/verify.sh 'agentic/mecanismos/githooks não existe nesta árvore'
+tl_espera 0 "ciclo: artefato registrado no Gate 1 não é verificado" tem core/processo/ciclo.md 'Artefato já registrado no Gate 1'
+tl_espera 0 "brief: verifica-artefato antes do Gate 1" tem core/templates/brief.md 'antes do Gate 1 e do revisor de spec, design ou mudanca'
+tl_espera 0 "verifica-artefato: reconhece o registro" tem mecanismos/scripts/verifica-artefato.sh 'já registrado no Gate 1'
+# Issue #46, item 6: N<n> posterior ao Gate 1, nas mesmas palavras no ciclo, no revisor e no README.
+for f in core/processo/ciclo.md core/papeis/revisor.md README.md; do
+  tl_espera 0 "$f: N<n> posterior ao Gate 1 em commit vazio" tem $f 'commit vazio `docs: N<n> (humano:<AAAA-MM-DD>)`'
+done
+tl_espera 0 "revisor: sem a regra antiga de toda N<n> no Gate 1" nenhum 'N<n>` citada nos artefatos que o corpo do commit do Gate 1 não registra' core adapters README.md
+# Auditoria (média): bootstrap, core e adaptadores coerentes com o kit.
+for c in "$raiz"/adapters/claude-code/commands/*.md; do
+  n=$(basename "$c" .md)
+  tl_espera 0 "copilot tem o prompt do comando /$n" test -f "$raiz/adapters/copilot/prompts/$n.prompt.md"
+done
+for p in '.git/agentic/**' '.codex/hooks.json' '.agents/hooks/**' 'agentic/mecanismos/**'; do
+  tl_espera 0 "principios: caminho protegido $p" tem core/principios.md "\`$p\`"
+  tl_espera 0 "entrevista: caminho protegido $p" tem bootstrap/entrevista.md "\`$p\`"
+done
+tl_espera 0 "entrevista: pergunta MARCADOR_ASSERCAO" tem bootstrap/entrevista.md '`MARCADOR_ASSERCAO`'
+tl_espera 0 "entrevista: pergunta BRANCHES_PROTEGIDAS" tem bootstrap/entrevista.md '`BRANCHES_PROTEGIDAS`'
+tl_espera 0 "entrevista: aprovar os hooks do Codex em /hooks" tem bootstrap/entrevista.md 'aprovar os hooks em `/hooks`'
+tl_espera 0 "entrevista: commit das proteções do Codex e do Antigravity" tem bootstrap/entrevista.md '`.codex/hooks.json .codex/hooks .codex/rules .codex/config.toml`'
+tl_espera 0 "entrevista: gh pr merge só no deny" nenhum 'gh pr view`/`gh pr merge` pelos equivalentes' bootstrap
+tl_espera 0 "testes: arquivo de teste inclui TESTE_<n>_PADROES" tem core/papeis/testes.md 'casam um `TESTE_<n>_PADROES`'
+tl_espera 0 "adaptadores: testes sem 'só em diretórios de teste'" nenhum 'código só em diretórios de teste' adapters core
+tl_espera 0 "antigravity: inicio.sh sem \t de GNU sed" nenhum "s/.t/ /g" adapters/antigravity/hooks/inicio.sh
+# Auditoria (docs): site, exemplos de brief e respostas dos exemplos no formato atual.
+tl_espera 0 "site: decisão como D:<slug>" nenhum 'decisões <code>D&lt;n&gt;</code>' site
+tl_espera 0 "site: verify da instância" nenhum '\$ sh scripts/verify\.sh' site
+tl_espera 0 "exemplos de brief: CA<n> sem hífen" nenhum 'CA-[0-9]' docs/exemplos-brief
+tl_espera 0 "exemplos de brief: testes prova o RED" tem docs/exemplos-brief/03-testes-brief.md 'a prova do RED é sua'
+tl_espera 0 "exemplos de brief: dev no laço usa --rapido" tem docs/exemplos-brief/04-dev-brief.md 'verify.sh --rapido'
+tl_espera 0 "exemplos de brief: parecer com a coluna Causa" tem docs/exemplos-brief/07-revisor-diff-parecer.md '| ID | Classe | Causa | Onde | Problema | Evidência |'
+for e in python-cli-novo node-servico-existente; do
+  for k in CMD_TESTE_ARQUIVO CMD_VERIFY_RAPIDO CMD_VALIDA_CONTRATO CAMINHOS_N3 'Time:'; do
+    tl_espera 0 "exemplo $e: respostas com $k" tem exemplos/$e/agentic/projeto/bootstrap-respostas.md "$k"
+  done
+done
+tl_espera 0 "evidências: isenção de agentic/projeto/" tem docs/evidencias.md 'isenta `docs/` e `agentic/projeto/`'
+tl_espera 0 "avaliação normativa: registro de época" tem docs/avaliacao-normativa-swebok-iso.md 'registro de época'
+tl_espera 0 "kit: auto-mode sem plano: julgado contra HEAD" nenhum 'preenchido com `plano:`|sem `plano:` com arquivo existente em HEAD' core README.md adapters bootstrap
 tl_espera 0 "verifica-decisoes: mesma exigência do corpo que o ciclo" tem mecanismos/scripts/verifica-decisoes.sh 'sem gate1:/plano: no corpo (copie-os do agentic/auto-mode)'
 tl_espera 0 "verifica-decisoes: auto-mode da árvore principal" tem mecanismos/scripts/verifica-decisoes.sh 'lido da árvore principal do'
 tl_espera 0 "ciclo: commit delegado no formato antigo não exige o corpo" tem core/processo/ciclo.md 'o formato antigo, com `D<n>` no assunto, não exige o corpo'
@@ -651,5 +716,10 @@ tl_espera 0 "lib: disableAllHooks entre as chaves listadas" tem mecanismos/scrip
 tl_espera 0 "brief: só regra versionada" tem core/templates/brief.md 'Só regra versionada: instrução de configuração fora do git'
 tl_espera 0 "brief: Antes de enviar confere configuração fora do git" tem core/templates/brief.md 'nenhuma instrução vinda de configuração fora do git'
 tl_espera 0 "ciclo: brief sem instrução de configuração fora do git" tem core/processo/ciclo.md 'nenhuma instrução de configuração fora do git'
+
+# O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
+# (O [_] impede esta própria linha de casar.)
+tl_espera 0 "testes: nenhum tl_espera lê a saída do comando anterior" \
+  sh -c "cd '$raiz' && ! grep -rnE --include='*.Tests.sh' 'tl_espera.*TL[_]SAIDA' ."
 
 tl_fim

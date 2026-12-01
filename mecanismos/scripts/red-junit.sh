@@ -1,6 +1,7 @@
 #!/bin/sh
 # red-junit.sh [--error-red] '<glob dos XML>' -- <comando…> — ajuda opcional para TESTE_<n>_COMANDO, usada com TESTE_<n>_RC_RED="1".
-# Roda o comando (o código de saída dele é ignorado), expande o glob DEPOIS e decide pelo JUnit XML gerado:
+# Roda o comando (o código de saída dele é ignorado), expande o glob DEPOIS e decide pelo JUnit XML que ELE gravou
+# (XML que já existia antes, com o mesmo conteúdo, fica de fora):
 #   1   (RED): pelo menos um <testcase> e pelo menos um <failure>;
 #   0        : casos rodaram e nenhum tem <failure> nem <error>;
 #   126      : nenhum XML, zero <testcase>, ou <error> sem <failure> (compilação, coleta, fixture: nada foi provado).
@@ -22,6 +23,19 @@ if [ $# -lt 3 ] || [ "$2" != "--" ]; then
 fi
 rj_glob=$1
 shift 2
+# Só conta o XML que o comando gravou: o glob é expandido antes e o conteúdo de cada XML que já existia é guardado
+# (cksum); depois do comando, XML igual ao de antes fica de fora. No mesmo worktree, o XML de um arquivo anterior
+# (Surefire sem clean: um XML por classe) não prova o arquivo seguinte. XML reescrito igual, byte a byte, também
+# fica de fora: cai em 126 (bloqueia), nunca em RED falso.
+rj_antes=""
+set +f
+# shellcheck disable=SC2086
+for rj_a in $rj_glob; do
+  [ -f "$rj_a" ] || continue
+  rj_antes="$rj_antes$(cksum < "$rj_a") $rj_a
+"
+done
+set -f
 "$@"
 
 # rj_conta <elemento> <arquivo>: ocorrências da tag de abertura (não casa atributos como failures="0").
@@ -33,6 +47,8 @@ set +f
 # shellcheck disable=SC2086
 for rj_a in $rj_glob; do
   [ -f "$rj_a" ] || continue
+  case "$rj_antes" in *"$(cksum < "$rj_a") $rj_a
+"*) continue ;; esac
   rj_casos=$((rj_casos + $(rj_conta testcase "$rj_a")))
   rj_fal=$((rj_fal + $(rj_conta failure "$rj_a")))
   rj_err=$((rj_err + $(rj_conta error "$rj_a")))
