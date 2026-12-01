@@ -96,4 +96,16 @@ commita_caso 0 "permite literal sem aspas curto (< 8)" application.yml "$pw: abc
 commita_caso 0 "valor sem aspas em código é expressão, não literal" Servico.kt "class S(private val ${pw}Encoder: ${PW}Encoder)"
 commita_caso 0 "linha marcada como permitida passa (sem aspas)" application.yml "$pw: $lit  # agentic:permitir-segredo"
 
+
+# Auditoria A11: a palavra-chave só conta como identificador (início, depois de _ . -, ou camelCase), não dentro de
+# palavra do português; e a aspa escapada não fecha o valor.
+sh_="sen""ha"
+commita_caso 0 "desenhar não é senha" a.py "desenhar = \"retangulo grande\""
+commita_caso 0 "secretaria não é secret" a.py "${sec}aria = \"12345678\""
+commita_caso 1 "db_senha é senha" a.py "db_${sh_} = \"$lit\""
+commita_caso 1 "dbSenha (camelCase) é senha" a.py "db$(printf '%s' "$sh_" | sed 's/^s/S/') = \"$lit\""
+commita_caso 1 "DB_PASSWORD é senha" a.py "DB_$PW = \"$lit\""
+commita_caso 1 "senhaAdmin é senha" a.py "${sh_}Admin = \"$lit\""
+commita_caso 1 "${pw} com aspa escapada no meio do valor" a.py "$pw = \"ab\\\"$lit\""
+commita_caso 0 "valor curto com aspa escapada não vira literal longo" a.py "$pw = \"a\\\"b\"; outro = \"ignorado depois\""
 tl_fim

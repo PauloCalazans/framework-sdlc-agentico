@@ -58,6 +58,23 @@ function literal(v,   d, resto, lv) {
   if (lv ~ /^(changeme|placeholder|example|secret|xxx+)$/) return 0
   return (length(v) >= 8)
 }
+# fronteira <id>: a palavra-chave aparece no identificador como palavra: no início, depois de _ . - (ou outro
+# não alfanumérico), em camelCase (maiúscula depois de minúscula ou dígito) ou em qualquer posição de constante toda
+# em maiúsculas (PGPASSWORD), e termina no fim, antes de algo que
+# não é letra minúscula. desenhar e secretaria não contam; db_senha, dbSenha, DB_PASSWORD e senhaAdmin contam.
+# Limite: tudo minúsculo e colado (accesstoken) não conta.
+function fronteira(id,   lid, off, p, ant, pri, prox, esq, dir) {
+  lid = tolower(id); off = 0
+  while (match(substr(lid, off + 1), /(senha|password|passwd|secret|segredo|api[_-]?key|token)/)) {
+    p = off + RSTART
+    ant = p > 1 ? substr(id, p - 1, 1) : ""; pri = substr(id, p, 1); prox = substr(id, p + RLENGTH, 1)
+    esq = (ant == "" || ant !~ /[A-Za-z0-9]/ || (pri ~ /[A-Z]/ && ant ~ /[a-z0-9]/) || id !~ /[a-z]/)
+    dir = (prox == "" || prox !~ /[a-z]/)
+    if (esq && dir) return 1
+    off = p
+  }
+  return 0
+}
 BEGIN {
   chave = "[a-z0-9_.-]*(senha|password|passwd|secret|segredo|api[_-]?key|token)[a-z0-9_.-]*[\"" aspa "]?[ \t]*(:=|[:=])[ \t]*"
   n = 0
@@ -72,9 +89,13 @@ BEGIN {
   resto = linha; achou = 0
   while (resto != "" && match(tolower(resto), chave)) {
     ini = RSTART + RLENGTH
+    id = substr(resto, RSTART, RLENGTH); sub("[\"" aspa "]?[ \t]*(:=|[:=])[ \t]*$", "", id)
+    if (!fronteira(id)) { resto = substr(resto, ini); continue }
     val = substr(resto, ini); c = substr(val, 1, 1); usado = 0; v = ""; avaliar = 0
     if (c == "\"" || c == aspa) {
-      fim = index(substr(val, 2), c)
+      # fecha na primeira aspa igual que não vem depois de barra invertida
+      fim = 0; j = 2
+      while (j <= length(val)) { ch = substr(val, j, 1); if (ch == "\\") { j += 2; continue } if (ch == c) { fim = j - 1; break } j++ }
       if (fim == 0) { v = substr(val, 2); usado = length(val) } else { v = substr(val, 2, fim - 1); usado = fim + 1 }
       avaliar = 1
     } else if (cfg) {
