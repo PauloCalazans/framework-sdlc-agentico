@@ -646,6 +646,23 @@ for f in core/processo/ciclo.md core/papeis/revisor.md README.md; do
   tl_espera 0 "$f: N<n> posterior ao Gate 1 em commit vazio" tem $f 'commit vazio `docs: N<n> (humano:<AAAA-MM-DD>)`'
 done
 tl_espera 0 "revisor: sem a regra antiga de toda N<n> no Gate 1" nenhum 'N<n>` citada nos artefatos que o corpo do commit do Gate 1 não registra' core adapters README.md
+# Auditoria (média): bootstrap, core e adaptadores coerentes com o kit.
+for c in "$raiz"/adapters/claude-code/commands/*.md; do
+  n=$(basename "$c" .md)
+  tl_espera 0 "copilot tem o prompt do comando /$n" test -f "$raiz/adapters/copilot/prompts/$n.prompt.md"
+done
+for p in '.git/agentic/**' '.codex/hooks.json' '.agents/hooks/**' 'agentic/mecanismos/**'; do
+  tl_espera 0 "principios: caminho protegido $p" tem core/principios.md "\`$p\`"
+  tl_espera 0 "entrevista: caminho protegido $p" tem bootstrap/entrevista.md "\`$p\`"
+done
+tl_espera 0 "entrevista: pergunta MARCADOR_ASSERCAO" tem bootstrap/entrevista.md '`MARCADOR_ASSERCAO`'
+tl_espera 0 "entrevista: pergunta BRANCHES_PROTEGIDAS" tem bootstrap/entrevista.md '`BRANCHES_PROTEGIDAS`'
+tl_espera 0 "entrevista: aprovar os hooks do Codex em /hooks" tem bootstrap/entrevista.md 'aprovar os hooks em `/hooks`'
+tl_espera 0 "entrevista: commit das proteções do Codex e do Antigravity" tem bootstrap/entrevista.md '`.codex/hooks.json .codex/hooks .codex/rules .codex/config.toml`'
+tl_espera 0 "entrevista: gh pr merge só no deny" nenhum 'gh pr view`/`gh pr merge` pelos equivalentes' bootstrap
+tl_espera 0 "testes: arquivo de teste inclui TESTE_<n>_PADROES" tem core/papeis/testes.md 'casam um `TESTE_<n>_PADROES`'
+tl_espera 0 "adaptadores: testes sem 'só em diretórios de teste'" nenhum 'código só em diretórios de teste' adapters core
+tl_espera 0 "antigravity: inicio.sh sem \t de GNU sed" nenhum "s/.t/ /g" adapters/antigravity/hooks/inicio.sh
 tl_espera 0 "kit: auto-mode sem plano: julgado contra HEAD" nenhum 'preenchido com `plano:`|sem `plano:` com arquivo existente em HEAD' core README.md adapters bootstrap
 tl_espera 0 "verifica-decisoes: mesma exigência do corpo que o ciclo" tem mecanismos/scripts/verifica-decisoes.sh 'sem gate1:/plano: no corpo (copie-os do agentic/auto-mode)'
 tl_espera 0 "verifica-decisoes: auto-mode da árvore principal" tem mecanismos/scripts/verifica-decisoes.sh 'lido da árvore principal do'

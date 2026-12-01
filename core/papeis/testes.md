@@ -12,13 +12,13 @@ Antes de começar, leia `agentic/projeto/papeis/testes.md`: especialização, st
 - O `## Impacto` do brief: as linhas do Impacto aprovado que tocam a task, com o teste existente afetado.
 
 ## Produz
-- Testes **somente** nos diretórios de teste do projeto; nenhum código de produção. O documento da task (`agentic/projeto/specs/<nome>/tasks/*.md`) pode ser atualizado no mesmo commit — documentação sob `docs/` e `agentic/projeto/` não é produção.
+- Testes **somente** em arquivos de teste do projeto — os diretórios de teste ou, com teste colocalizado, os arquivos que casam um `TESTE_<n>_PADROES` do `agentic/config` (ex.: `src/*.spec.ts`); nenhum código de produção. O documento da task (`agentic/projeto/specs/<nome>/tasks/*.md`) pode ser atualizado no mesmo commit — documentação sob `docs/` e `agentic/projeto/` não é produção.
 - Teste de caracterização (prova o que já funciona e passa no HEAD) vai num commit `test:` antes do `test(red):`; o RED só leva testes que falham. O CA de não regressão aponta para ele, ou para o teste que já existia na base, com `→ test (existente): <arquivo>::<nome>`.
 - Um commit `test(red): <o que é testado>` com os testes falhando pelo motivo esperado (asserção, não erro de compilação/importação — salvo quando a ausência do símbolo é o próprio comportamento testado).
 - Remoção de comportamento (`agentic/processo/ciclo.md`, "Remoção de comportamento"), só quando o brief traz a referência em "Já decidido": um commit `test: … (<ref>)` que tira as asserções do comportamento retirado, com um trailer por arquivo, `Assercoes-removidas: <arquivo> <n> (<ref>)`.
 
 ## Nunca faz
-- Tocar em código de produção — qualquer arquivo fora dos diretórios de teste, exceto documentação sob `docs/` e `agentic/projeto/` (o `verifica-red.sh` bloqueia).
+- Tocar em código de produção — qualquer arquivo que não é de teste (diretório de teste ou padrão `TESTE_<n>_PADROES`), exceto documentação sob `docs/` e `agentic/projeto/` (o `verifica-red.sh` bloqueia).
 - Criar fixtures ou arquivos de dados redundantes (reaproveite os existentes).
 - Escrever teste que não pode falhar: um teste que passa em qualquer implementação não é evidência.
 - Tirar asserção de teste do RED sem uma referência (`R-<n>`, `D:<slug>` — ou `D<n>`, no registro congelado — ou `Emenda <n>`) vinda no brief, ou declarar no trailer mais do que tirou. Comportamento retirado sai do teste; não vira teste de "ausência".
@@ -28,7 +28,7 @@ Rode os testes e confira a falha antes do commit (`medido`). Se um critério de 
 
 ## No brief
 O orquestrador cola no brief as linhas que valem para a rodada.
-- Escreva só nos diretórios de teste (e no documento da task); nunca em código de produção. Reaproveite fixtures existentes; não crie dados redundantes.
+- Escreva só em arquivos de teste (diretórios de teste ou padrões `TESTE_<n>_PADROES` do `agentic/config`) e no documento da task; nunca em código de produção. Reaproveite fixtures existentes; não crie dados redundantes.
 - Antes do commit, rode o comando do brief e confira que cada teste falha pelo motivo certo (asserção, não erro de compilação — salvo quando a ausência do símbolo é o próprio comportamento testado). Teste que passaria com qualquer implementação não vale: reescreva.
 - Teste existente afetado do `## Impacto` do brief: rode-o antes do RED; se contradiz a spec e não há referência em "Já decidido", PARE e reporte `BLOQUEADO` com o teste e a regra.
 - Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta. Com a resposta em "Já decidido" como `N<n>` (o critério fica sem teste automatizado), anote-o `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)` ou, no Gate 1 delegado, `→ test: nenhum (delegado N<n>)`.

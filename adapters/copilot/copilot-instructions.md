@@ -12,4 +12,4 @@ Início da sessão do orquestrador: rode `sh agentic/mecanismos/scripts/status-p
 
 Quem é você: com um brief que começa com `Papel: <papel>`, você é esse papel; sem brief de papel, você é o orquestrador e nunca faz o trabalho dos papéis (detalhes em `AGENTS.md`, "Quem é você neste repositório"). Despachar um papel é invocar o agente personalizado de mesmo nome (`.github/agents/<papel>.agent.md`). Se a ferramenta não deixar invocar outro agente, grave o brief e peça ao humano que o abra numa sessão nova com esse agente.
 
-Comandos do ciclo: os prompts de `.github/prompts/` (`nova-task`, `mudanca`, `intent`, `verify`, `status`).
+Comandos do ciclo: os prompts de `.github/prompts/` (`bootstrap`, `nova-task`, `mudanca`, `intent`, `verify`, `status`).
