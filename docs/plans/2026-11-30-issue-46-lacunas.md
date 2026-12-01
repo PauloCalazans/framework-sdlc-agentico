@@ -38,7 +38,7 @@ Média (B) e docs (C): incoerência de texto; cada uma é conferida com grep dos
 
 ## Decisões
 
-- **Itens 1 e 2 — gramática do vínculo:** `→ test: <arq>::<nome>[; …]` (como hoje) | `→ test: nenhum (<fonte>)`, fonte `(humano:AAAA-MM-DD|delegado) N<n>`; Ruling não serve, porque não contradiz task aprovada | `→ test (existente): <arq>::<nome>[; …]`, arquivo na base e em HEAD; que passa, a etapa `stack` prova. `nenhum` misturado a arquivo bloqueia. O separador aceita `;` com ou sem espaço e cada item exige `::<nome>` (A7).
+- **Itens 1 e 2 — gramática do vínculo:** `→ test: <arq>::<nome>[; …]` (como hoje) | `→ test: nenhum (<fonte>)`, fonte `(humano:AAAA-MM-DD|delegado) N<n>`; Ruling não serve, porque não contradiz task aprovada | `→ test (existente): <arq>::<nome>[; …]`, arquivo em HEAD e na base ou criado por commit `test:` de caracterização (dono, 2026-11-30); que passa, a etapa `stack` prova. `nenhum` aceita o trecho entre aspas depois da `N<n>`; as duas formas na mesma linha bloqueiam; task só com `nenhum`/`existente` não exige RED. `nenhum` misturado a arquivo bloqueia. O separador aceita `;` com ou sem espaço e cada item exige `::<nome>` (A7).
 - **Item 3 — o `verify` julga a branch:** o `auto-mode` só é lido quando a branch tem commit de Gate 1 delegado, reconhecido pelo assunto exato `docs(spec|mudanca): <nome> aprovada (Gate 1 delegado[, D<n>])` (A8). A checagem global do `plano:` sai: o grupo C (corpo do registro com `plano:` em HEAD) já cobre a delegação onde ela existe, versionada, em todo clone. O formato do `gate1:` continua bloqueando, mas só quando há delegação a julgar.
 - **Item 4:** sem modo pós-Gate 1 nem alvo `task`. O script acha `docs(spec|mudanca): <nome> aprovada (Gate 1[ delegado])` em HEAD e sai 0 dizendo que não verificou; o `brief.md:94` ganha "antes do Gate 1".
 - **Item 5:** 127 = não encontrado; 126 = nada foi provado.
@@ -90,7 +90,7 @@ Depois: grep dos dois lados de cada regra, `git fetch && git merge origin/main`,
 ## Casos de borda cobertos por teste
 
 - `nenhum` sem fonte, com `(R-2)`, com espaço extra, misturado a arquivo; task só com `nenhum` ou só com `existente` não cai no aviso "sem anotação".
-- `existente` com arquivo criado na branch bloqueia.
+- `existente` com arquivo criado na branch por `test(red):` ou produção bloqueia; criado por `test:` passa.
 - Vínculo com `;` sem espaço; item sem `::<nome>` bloqueia.
 - `auto-mode` de outra spec sem plano em HEAD, branch sem delegação: verde.
 - Gate 1 de spec com nome prefixo (`pedidos-v2`) não libera `pedidos`.
