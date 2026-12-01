@@ -322,4 +322,50 @@ sub 's/^| R2 | .*/&\n| R3 | sem CA | humano:2026-11-15 | confirmada |/' $S/spec.
 tl_espera 1 "acumula as falhas antes de sair" roda spec $S
 tl_contem "BLOQUEADO (2 falha(s))" "conta as falhas"
 
+# Artefato já registrado no Gate 1 (#46, item 4): o script sai 0 dizendo que não verificou.
+r=$(prepara_spec); sub 's/^\*\*Status:\*\* draft/**Status:** aprovado/' $S/spec.md
+tl_espera 1 "spec aprovada sem registro do Gate 1 segue bloqueando" roda spec $S
+git -C "$r" add -A; git -C "$r" commit -q -m "docs(spec): pedidos aprovada (Gate 1)"
+tl_espera 0 "spec registrada no Gate 1 não é verificada" roda spec $S
+tl_contem "não verificado" "registrada: diz que não verificou"
+tl_contem "docs(spec): pedidos aprovada (Gate 1)" "registrada: cita o registro"
+tl_espera 0 "design de spec registrada no Gate 1 não é verificado" roda design $S
+r=$(prepara_spec); git -C "$r" add -A; git -C "$r" commit -q -m "docs(spec): pedidos aprovada (Gate 1 delegado)"
+sub 's/^\*\*Status:\*\* draft/**Status:** aprovado/' $S/design.md
+tl_espera 0 "registro do Gate 1 delegado também vale" roda design $S
+r=$(prepara_spec); sub 's/^\*\*Status:\*\* draft/**Status:** aprovado/' $S/spec.md
+git -C "$r" add -A; git -C "$r" commit -q -m "docs(spec): pedidos-v2 aprovada (Gate 1)"
+tl_espera 1 "registro de spec com nome prefixo (pedidos-v2) não vale para pedidos" roda spec $S
+r=$(prepara_spec); sub 's/^\*\*Status:\*\* draft/**Status:** aprovado/' $S/spec.md
+git -C "$r" add -A; git -C "$r" commit -q -m "docs: cita docs(spec): pedidos aprovada (Gate 1)"
+tl_espera 1 "registro só citado no assunto não vale" roda spec $S
+r=$(prepara_mudanca); sub 's/^\*\*Status:\*\* pendente/**Status:** aprovado/' $M
+git -C "$r" add -A; git -C "$r" commit -q -m "docs(mudanca): ajuste aprovada (Gate 1)"
+tl_espera 0 "mudança registrada no Gate 1 não é verificada" roda mudanca $M
+tl_contem "não verificado" "mudança registrada: diz que não verificou"
+
+# Auditoria (média): URL e tipo MIME entre crases não são caminho do repositório.
+r=$(prepara_spec)
+sub 's|^## Impacto$|&\n- Resposta em `application/json` e `application/vnd.api+json`; doc em `https://exemplo.invalid/a/b`.|' $S/design.md
+tl_espera 0 "design: URL e tipo MIME não são caminho" roda design $S
+r=$(prepara_spec)
+sub 's|^## Impacto$|&\n- Ícone em `image/logo.png`.|' $S/design.md
+tl_espera 0 "design: a linha nova está no Impacto" grep -q 'image/logo.png' "$r/$S/design.md"
+tl_espera 1 "design: caminho com cara de MIME e extensão de arquivo continua conferido" roda design $S
+tl_contem "image/logo.png" "design: nomeia o caminho"
+
+# Auditoria (média): spec sem regra e regra confirmada sem Fonte bloqueiam.
+r=$(prepara_spec)
+sub '/^| R[12] |/d' $S/spec.md; sub 's/^- CA[12] (R[12]).*//' $S/spec.md
+tl_espera 1 "spec: zero regras bloqueia" roda spec $S
+tl_contem "nenhuma regra" "spec sem regra: explica"
+r=$(prepara_spec)
+sub 's/^| R2 | Pedido tem dono | humano:2026-11-15 | confirmada |/| R2 | Pedido tem dono |  | confirmada |/' $S/spec.md
+tl_espera 1 "spec: regra confirmada sem Fonte bloqueia" roda spec $S
+tl_contem "R2 confirmada sem Fonte" "spec: nomeia a regra sem Fonte"
+r=$(prepara_mudanca)
+sub 's/^| R1 | regra | humano:2026-11-15 |/| R1 | regra |  |/' $M
+tl_espera 1 "mudança: regra sem Fonte bloqueia" roda mudanca $M
+tl_contem "R1 sem Fonte" "mudança: nomeia a regra sem Fonte"
+
 tl_fim

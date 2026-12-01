@@ -638,6 +638,9 @@ tl_espera 0 "scripts: task da branch num lugar só" nenhum 'grep -l .*Branch' me
 tl_espera 0 "verify: prova leva mensagens e auto-mode" tem mecanismos/scripts/verify.sh '"msgs:$p_msgs" "auto-mode:$p_auto"'
 tl_espera 0 "ciclo: prova do completo com mensagens e auto-mode" tem core/processo/ciclo.md 'mensagens dos commits da branch e `agentic/auto-mode` da árvore principal'
 tl_espera 0 "verify: githooks exigem a pasta, como o status" tem mecanismos/scripts/verify.sh 'agentic/mecanismos/githooks não existe nesta árvore'
+tl_espera 0 "ciclo: artefato registrado no Gate 1 não é verificado" tem core/processo/ciclo.md 'Artefato já registrado no Gate 1'
+tl_espera 0 "brief: verifica-artefato antes do Gate 1" tem core/templates/brief.md 'antes do Gate 1 e do revisor de spec, design ou mudanca'
+tl_espera 0 "verifica-artefato: reconhece o registro" tem mecanismos/scripts/verifica-artefato.sh 'já registrado no Gate 1'
 tl_espera 0 "kit: auto-mode sem plano: julgado contra HEAD" nenhum 'preenchido com `plano:`|sem `plano:` com arquivo existente em HEAD' core README.md adapters bootstrap
 tl_espera 0 "verifica-decisoes: mesma exigência do corpo que o ciclo" tem mecanismos/scripts/verifica-decisoes.sh 'sem gate1:/plano: no corpo (copie-os do agentic/auto-mode)'
 tl_espera 0 "verifica-decisoes: auto-mode da árvore principal" tem mecanismos/scripts/verifica-decisoes.sh 'lido da árvore principal do'
