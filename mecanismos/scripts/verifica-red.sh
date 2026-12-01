@@ -63,8 +63,22 @@ else
     done
   fi
 fi
-# ref_registrada <rev> <ref>: a referência aparece numa linha acrescentada sob agentic/projeto/ entre a base e <rev>.
+# ref_valida <ref>: R-<n>, D<n>, D:<slug> ou Emenda <n>. Só referência válida chega à ref_registrada, que a usa numa ERE.
+ref_valida() {
+  case "$1" in
+    R-[0-9]*) rv_num=${1#R-} ;;
+    D[0-9]*) rv_num=${1#D} ;;
+    "Emenda "[0-9]*) rv_num=${1#Emenda } ;;
+    D:*) printf '%s' "${1#D:}" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; return ;;
+    *) return 1 ;;
+  esac
+  case "$rv_num" in ""|*[!0-9]*) return 1 ;; esac
+  return 0
+}
+# ref_registrada <rev> <ref>: a referência (válida, ref_valida) aparece numa linha acrescentada sob agentic/projeto/
+# entre a base e <rev>.
 ref_registrada() {
+  ref_valida "$2" || return 1
   case "$2" in
     D:*) # arquivo de decisão acrescentado entre a base e <rev>, ou a referência numa linha acrescentada
       rr_slug=${2#D:}
@@ -185,9 +199,15 @@ if [ -z "$reds" ]; then
     gr_remocao=""; gr_green=""
     for c in $gr_commits; do
       # Remoção só vale com a referência registrada sob agentic/projeto/ antes do commit (ciclo, "Remoção de comportamento").
-      for gr_ref in $(git log -1 --format='%(trailers:key=Assercoes-removidas,valueonly)' "$c" | sed -n 's/.*(\([^)]*\)).*/\1/p'); do
+      # Uma referência por linha de trailer, sem divisão por espaço ("Emenda 1") nem expansão de glob.
+      gr_refs=$(git log -1 --format='%(trailers:key=Assercoes-removidas,valueonly,unfold)' "$c" | tr -d '\r' \
+        | sed -n 's/^.*(\([^)]*\))[[:space:]]*$/\1/p')
+      while IFS= read -r gr_ref; do
+        [ -n "$gr_ref" ] || continue
         ref_registrada "$c^" "$gr_ref" && gr_remocao=1
-      done
+      done <<EOT
+$gr_refs
+EOT
       gr_s=$(git log -1 --format=%s "$c")
       case "$gr_s" in
         chore:*|chore\(*) continue ;; # contrato executável: o esqueleto é conferido pelo revisor (limite declarado)
@@ -266,14 +286,9 @@ removidas_autorizadas() {
     ra_n=${ra_resto##* }
     [ "${ra_resto% *}" = "$2" ] || continue # outro arquivo com o mesmo prefixo
     case "$ra_n" in ""|*[!0-9]*) ignora_trailer "$ra_portador" "número inválido" "$ra_l"; continue ;; esac
-    case "$ra_ref" in
-      R-[0-9]*) ra_num=${ra_ref#R-} ;;
-      D[0-9]*) ra_num=${ra_ref#D} ;;
-      "Emenda "[0-9]*) ra_num=${ra_ref#Emenda } ;;
-      D:*) if printf '%s' "${ra_ref#D:}" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then ra_num=0; else ra_num=x; fi ;;
-      *) ra_num=x ;;
-    esac
-    case "$ra_num" in *[!0-9]*) ignora_trailer "$ra_portador" "referência não é R-n, D<n>, D:<slug> nem Emenda n" "$ra_l"; continue ;; esac
+    if ! ref_valida "$ra_ref"; then
+      ignora_trailer "$ra_portador" "referência não é R-n, D<n>, D:<slug> nem Emenda n" "$ra_l"; continue
+    fi
     if ! ra_xc=$(git rev-parse --verify -q "$ra_x^{commit}"); then
       ignora_trailer "$ra_portador" "commit $ra_x inexistente" "$ra_l"; continue
     fi
@@ -395,8 +410,13 @@ avalia_rc() {
     0)
       echo "agentic: BLOQUEADO — os testes PASSAVAM no RED $curto ($2): não é evidência de RED."
       status=1; return 1 ;;
-    126|127)
-      echo "agentic: BLOQUEADO — comando de teste não encontrado/não executável no RED $curto (código $1): $3"
+    127)
+      echo "agentic: BLOQUEADO — comando de teste não encontrado no RED $curto (código 127): $3"
+      status=1; return 1 ;;
+    126)
+      # 126: a ajuda (red-junit.sh, red-saida.sh) não achou caso que falhe (nada rodou: compilação, zero casos), ou o
+      # comando não é executável. Nos dois, não há evidência.
+      echo "agentic: BLOQUEADO — nada foi provado no RED $curto ($2, código 126): o executor não rodou caso que falhe, ou o comando não é executável: $3"
       status=1; return 1 ;;
   esac
   if [ -n "${5:-}" ] && [ "$1" -ne "$5" ]; then
@@ -433,6 +453,14 @@ nl='
 lista=$(mktemp) || agentic_falha "mktemp falhou"
 pend=$(mktemp) || { rm -f "$lista"; agentic_falha "mktemp falhou"; }
 saida_ex=$(mktemp) || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "mktemp falhou"; }
+# Interrompido (INT/TERM): remove o worktree do RED em curso e os temporários; não deixa worktree órfão.
+wt=""
+limpa_interrompido() {
+  [ -z "$wt" ] || git worktree remove --force "$wt" >/dev/null 2>&1 || git worktree prune >/dev/null 2>&1
+  rm -f "$lista" "$pend" "$saida_ex"
+}
+trap 'limpa_interrompido; exit 130' INT
+trap 'limpa_interrompido; exit 143' TERM
 for c in $reds; do
   curto=$(git rev-parse --short "$c")
 
@@ -444,7 +472,8 @@ for c in $reds; do
     dentro=1
     teste=1
     # Documentação não é código de produção: os scripts só leem agentic/projeto/specs/*/tasks/*.md e agentic/projeto/intent/.
-    case "$f" in docs/*|agentic/projeto/*) dentro=0 ;; esac
+    # Isentos antes do agentic_e_teste: um padrão de executor amplo (*.md) não transforma documentação em teste.
+    case "$f" in docs/*|agentic/projeto/*) continue ;; esac
     if agentic_e_teste "$f"; then dentro=0; teste=0; fi
     if [ "$dentro" -ne 0 ]; then
       echo "agentic: BLOQUEADO — RED $curto toca arquivo fora dos diretórios de teste (código de produção): $f"
@@ -547,6 +576,7 @@ EOT
       done < "$pend"
     fi
     git worktree remove --force "$wt"
+    wt=""
   fi
 
   while IFS= read -r f; do

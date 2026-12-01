@@ -106,7 +106,8 @@ r=$(prepara); teste_red "$r"
 git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 echo 'CMD_TESTE="./tests"' >> "$r/agentic/config" # diretório: exit 126 em qualquer plataforma
 tl_espera 1 "CMD_TESTE não executável (126) bloqueia" sh -c "cd '$r' && sh '$dir/verifica-red.sh'"
-tl_contem "não encontrado/não executável" "explica o comando não executável"
+tl_contem "nada foi provado no RED" "126: diz que nada foi provado (#46)"
+tl_nao_contem "não encontrado" "126: não diz que o comando não foi encontrado"
 
 # Contagem de asserções fail-closed.
 r=$(prepara); teste_red "$r"
@@ -189,7 +190,7 @@ tl_contem "nenhum arquivo de teste com asserção" "por arquivo: explica a ausê
 r=$(prepara_multi); config_extra "$r" 'CMD_TESTE_ARQUIVO="comando-que-nao-existe-xyz {}"'; teste_soma "$r"
 git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 tl_espera 1 "por arquivo: CMD_TESTE_ARQUIVO inexistente bloqueia" sh -c "cd '$r' && sh '$dir/verifica-red.sh'"
-tl_contem "não encontrado/não executável" "por arquivo: explica o comando ausente"
+tl_contem "comando de teste não encontrado" "por arquivo: explica o comando ausente (127)"
 
 r=$(prepara_multi); modo_arquivo "$r"; teste_soma "$r"
 mv "$r/tests/t_soma.sh" "$r/tests/t_it's soma.sh"
@@ -742,6 +743,36 @@ tl_espera 1 "sem RED: trailer com referência não registrada não libera" vv "$
 semred
 echo 'soma() { echo 6; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "docs(task): ajuste"
 tl_espera 1 "sem RED: docs que toca produção conta como GREEN" vv "$r"
+
+# Auditoria A7: a referência do trailer é texto, não regex, e não é dividida por espaço.
+semred
+echo 'soma() { echo 7; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "feat(green): x" -m "Assercoes-removidas: tests/x.sh 0 (a.*)"
+tl_espera 1 "sem RED: referência (a.*) não vira regex nem libera a branch" vv "$r"
+semred
+printf '\n## Rulings\n- Emenda 2 (spec y): outra emenda\n' >> "$r/agentic/projeto/specs/x/tasks/001-x.md"
+git -C "$r" add -A; git -C "$r" commit -q -m "docs(task): Emenda 2"
+echo 'soma() { echo 8; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "feat(green): x" -m "Assercoes-removidas: tests/x.sh 0 (Emenda 1)"
+tl_espera 1 "sem RED: (Emenda 1) não casa com Emenda 2 registrada" vv "$r"
+semred
+printf '\n## Rulings\n- Emenda 1 (spec y): tira x\n' >> "$r/agentic/projeto/specs/x/tasks/001-x.md"
+git -C "$r" add -A; git -C "$r" commit -q -m "docs(task): Emenda 1"
+echo 'soma() { echo 8; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "refactor: tira x" -m "Assercoes-removidas: tests/x.sh 0 (Emenda 1)"
+tl_espera 0 "sem RED: (Emenda 1) registrada libera" vv "$r"
+
+# Auditoria A7: docs/ e agentic/projeto/ são isentos mesmo quando um TESTE_<n>_PADROES casa com eles.
+r=$(prepara); config_extra "$r" 'TESTE_1_PADROES="*.md tests/*"
+TESTE_1_COMANDO="sh {}"'; teste_red "$r"
+mkdir -p "$r/docs"; printf 'assert_igual\nexit 1\n' > "$r/docs/nota.md"
+git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma e nota"
+tl_espera 0 "docs/: isento mesmo com padrão de executor que casa" vrc "$r"
+tl_nao_contem "docs/nota.md" "docs/: não roda o .md como teste"
+
+# Auditoria A7: interrompido (TERM), o verifica-red remove o worktree do RED.
+r=$(prepara); teste_red "$r"
+git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
+echo 'CMD_TESTE="kill -TERM $$; sleep 1; exit 1"' >> "$r/agentic/config"
+tl_espera 143 "TERM: sai com 143" vrc "$r"
+tl_espera 0 "TERM: nenhum worktree sobra" sh -c "[ \"\$(git -C '$r' worktree list | wc -l)\" -eq 1 ]"
 
 # --- Teste colocalizado (TESTE_<n>_PADROES): arquivo de teste ao lado da produção.
 # spec_soma <repo>: grava src/soma.spec.sh, que falha enquanto soma devolve 0.
