@@ -14,7 +14,7 @@ for f in AGENTS.md CLAUDE.md agentic/processo/ciclo.md agentic/processo/modelos.
 done
 # Na raiz só entra o que as ferramentas exigem lá; o resto do kit vive em agentic/.
 tl_espera 0 "raiz recebe só AGENTS.md, CLAUDE.md, .claude/, agentic/, .gitignore e .gitattributes" sh -c \
-  "[ \"\$(ls -A '$r' | grep -vx '.git' | sort | tr '\n' ' ')\" = '.claude .gitattributes .gitignore AGENTS.md CLAUDE.md agentic ' ]"
+  "[ \"\$(ls -A '$r' | grep -vx '.git' | LC_ALL=C sort | tr '\n' ' ')\" = '.claude .gitattributes .gitignore AGENTS.md CLAUDE.md agentic ' ]"
 tl_espera 0 "revisor do Claude Code com Write (só o parecer)" grep -qE '^tools: .*Write' "$r/.claude/agents/revisor.md"
 tl_espera 1 "revisor do Claude Code sem Edit" grep -qE '^tools: .*Edit' "$r/.claude/agents/revisor.md"
 tl_espera 1 "não instala settings.json direto (ação humana)" test -f "$r/.claude/settings.json"
