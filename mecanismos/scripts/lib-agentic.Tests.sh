@@ -66,4 +66,46 @@ tl_espera 1 "auto_ligado: enabled: true_foo não liga" lib 'agentic_auto_ligado'
 rm -f "$r/agentic/auto-mode"
 tl_espera 1 "auto_ligado: sem auto-mode, desligado" lib 'agentic_auto_ligado'
 tl_espera 0 "auto_chave: sem auto-mode, vazio" lib '[ -z "$(agentic_auto_chave gate1)" ]'
+
+# agentic_base / agentic_base_task: origin/<principal> já integrada na branch vence a principal local desatualizada
+# (evidência 2026-12-01 executar-report-variante, achado 6); principal local à frente (ff-only) segue valendo.
+cfg 'DIRS_TESTE="tests/"'
+base_a=$(git -C "$r" rev-parse main)
+git -C "$r" checkout -q -b feat/trabalho
+git -C "$r" commit -q --allow-empty -m "trabalho na branch"
+git -C "$r" checkout -q -b tmp-remota main
+git -C "$r" commit -q --allow-empty -m "outro PR na origin/main"
+base_b=$(git -C "$r" rev-parse HEAD)
+git -C "$r" update-ref refs/remotes/origin/main "$base_b"
+git -C "$r" checkout -q feat/trabalho
+git -C "$r" branch -q -D tmp-remota
+tl_espera 0 "agentic_base: origin/main à frente sem merge na branch mantém o ponto de saída" lib "[ \"\$(agentic_base)\" = '$base_a' ]"
+git -C "$r" merge -q --no-edit origin/main
+tl_espera 0 "agentic_base: após merge de origin/main com main local atrasada, usa merge-base de origin/main" lib "[ \"\$(agentic_base)\" = '$base_b' ]"
+# Fluxo local ff-only: main local à frente de origin/main continua prevalecendo.
+git -C "$r" checkout -q main
+git -C "$r" merge -q --ff-only origin/main
+git -C "$r" commit -q --allow-empty -m "integração local ff-only"
+base_c=$(git -C "$r" rev-parse main)
+git -C "$r" checkout -q feat/trabalho
+git -C "$r" merge -q --no-edit main
+tl_espera 0 "agentic_base: main local à frente de origin/main prevalece" lib "[ \"\$(agentic_base)\" = '$base_c' ]"
+# Branch empilhada cuja **Base:** já foi integrada em origin/main (main local ainda atrás): volta para a principal.
+cfg 'DIRS_TESTE="tests/"'
+mkdir -p "$r/agentic/projeto/specs/x/tasks"
+printf '# T1\n**Branch:** x/001\n' > "$r/agentic/projeto/specs/x/tasks/001-a.md"
+printf '# T2\n**Branch:** x/002\n**Base:** x/001\n' > "$r/agentic/projeto/specs/x/tasks/002-b.md"
+git -C "$r" add -A; git -C "$r" commit -q -m tasks
+git -C "$r" checkout -q -b x/001
+git -C "$r" commit -q --allow-empty -m "commit da 001"
+git -C "$r" checkout -q -b x/002
+git -C "$r" commit -q --allow-empty -m "commit da 002"
+git -C "$r" checkout -q -b tmp-rem x/001
+git -C "$r" commit -q --allow-empty -m "outro PR após a 001 na origin/main"
+git -C "$r" update-ref refs/remotes/origin/main HEAD
+git -C "$r" checkout -q x/002
+git -C "$r" branch -q -D tmp-rem
+git -C "$r" merge -q --no-edit origin/main
+tl_espera 0 "base_task: **Base:** já integrada em origin/main (main local atrás) devolve vazio" lib '[ -z "$(agentic_base_task)" ]'
+tl_espera 0 "agentic_base: empilhada cuja base foi para origin/main e trouxe origin/main compara contra origin/main" lib "[ \"\$(agentic_base)\" = \"\$(git rev-parse origin/main)\" ]"
 tl_fim

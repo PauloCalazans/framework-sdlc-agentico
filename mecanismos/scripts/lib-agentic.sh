@@ -78,7 +78,7 @@ agentic_auto_chave() {
 agentic_auto_ligado() { [ "$(agentic_auto_chave enabled)" = true ]; }
 
 # agentic_base_task: imprime a ref da **Base:** da task da branch atual (branch empilhada) enquanto ela
-# não estiver integrada na principal; senão, nada (quem chama cai para a principal). Nunca falha.
+# não estiver integrada na principal (local ou origin/); senão, nada (quem chama cai para a principal). Nunca falha.
 # Com $1 (caminho de uma task), usa essa task em vez de procurar pela branch.
 agentic_base_task() {
   agentic_t=${1:-}
@@ -88,10 +88,10 @@ agentic_base_task() {
   [ -n "$agentic_bt" ] || return 0
   for agentic_c in "$agentic_bt" "origin/$agentic_bt"; do
     if git rev-parse --verify -q "$agentic_c^{commit}" >/dev/null; then
-      agentic_pr=$(agentic_principal_ref)
-      if [ -n "$agentic_pr" ] && git merge-base --is-ancestor "$agentic_c" "$agentic_pr"; then
-        return 0
-      fi
+      for agentic_pr in "$BRANCH_PRINCIPAL" "origin/$BRANCH_PRINCIPAL"; do
+        git rev-parse --verify -q "$agentic_pr^{commit}" >/dev/null 2>&1 || continue
+        git merge-base --is-ancestor "$agentic_c" "$agentic_pr" && return 0
+      done
       printf '%s\n' "$agentic_c"
       return 0
     fi
@@ -100,7 +100,9 @@ agentic_base_task() {
 }
 
 # agentic_base: ponto de divergência entre HEAD e a base de comparação. Ordem: AGENTIC_BASE, a **Base:**
-# da task (branch empilhada ainda não integrada) e a principal (local ou, em clone de CI, origin/).
+# da task (branch empilhada ainda não integrada) e a principal (local ou origin/). Quando ambas existem e
+# HEAD já integrou uma origin/<principal> estritamente à frente da principal local, prefere o merge-base
+# com origin/<principal> (evita acusar arquivos de outro PR já integrado quando a principal local está atrás).
 agentic_base() {
   agentic_ref=${AGENTIC_BASE:-}
   [ -n "$agentic_ref" ] || agentic_ref=$(agentic_base_task)
@@ -108,7 +110,19 @@ agentic_base() {
     git merge-base HEAD "$agentic_ref" 2>/dev/null
     return
   fi
-  git merge-base HEAD "$BRANCH_PRINCIPAL" 2>/dev/null || git merge-base HEAD "origin/$BRANCH_PRINCIPAL" 2>/dev/null
+  agentic_ml=$(git merge-base HEAD "$BRANCH_PRINCIPAL" 2>/dev/null)
+  agentic_mr=$(git merge-base HEAD "origin/$BRANCH_PRINCIPAL" 2>/dev/null)
+  if [ -n "$agentic_ml" ] && [ -n "$agentic_mr" ]; then
+    if [ "$agentic_ml" != "$agentic_mr" ] && git merge-base --is-ancestor "$agentic_ml" "$agentic_mr" 2>/dev/null; then
+      printf '%s\n' "$agentic_mr"
+    else
+      printf '%s\n' "$agentic_ml"
+    fi
+  elif [ -n "$agentic_ml" ]; then
+    printf '%s\n' "$agentic_ml"
+  elif [ -n "$agentic_mr" ]; then
+    printf '%s\n' "$agentic_mr"
+  fi
 }
 
 # --- Executores por caminho: blocos TESTE_<n>_* do agentic/config (n = 1, 2, …), com os campos
