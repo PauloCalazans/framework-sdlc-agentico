@@ -900,6 +900,17 @@ TESTE_1_RC_RED=\"1\""
 soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): red-junit relativo"
 tl_espera 0 "red-junit: caminho relativo funciona em RED sem red-junit.sh no commit" vrc "$r"
 
+# Auditoria A1: dois arquivos no mesmo RED, pelo red-junit no mesmo worktree; o XML vermelho do primeiro não prova o
+# segundo, que passa.
+prepara_exec; config_extra "$r" "TESTE_1_COMANDO=\"sh {kit}/red-junit.sh 'out/*.xml' -- sh {}\"
+TESTE_1_RC_RED=\"1\""
+printf 'mkdir -p out; printf "<testsuite><testcase><failure/></testcase></testsuite>" > out/A.xml # assert_igual\n' > "$r/tests/a_1.sh"
+printf 'mkdir -p out; printf "<testsuite><testcase/></testsuite>" > out/B.xml # assert_igual\n' > "$r/tests/a_2.sh"
+git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a_1 vermelho, a_2 verde"
+tl_espera 1 "red-junit: o XML do primeiro arquivo não prova o segundo" vrc "$r"
+tl_contem "PASSAVAM no RED" "red-junit: o segundo passava"
+tl_contem "tests/a_2.sh" "red-junit: nomeia o segundo arquivo"
+
 # red-saida.sh pelo verifica-red: ERE com aspas, \[ e | passa pelo eval; o mesmo vale para RED anterior ao kit.
 prepara_exec; config_extra "$r" "TESTE_1_COMANDO=\"sh {kit}/red-saida.sh 'Executed [1-9][0-9]* of [0-9]+.*FAILED' 'error TS[0-9]+|\\[ERROR\\]|Executed 0 of 0' -- sh -c 'echo \\\"Executed 1 of 1 (1 FAILED)\\\"; exit 1'\"
 TESTE_1_RC_RED=\"1\""
