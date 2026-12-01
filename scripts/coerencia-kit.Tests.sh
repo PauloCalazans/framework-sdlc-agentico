@@ -487,7 +487,7 @@ tl_espera 0 "nenhuma resposta gravada no artefato" nenhum 'Resposta \((humano|Ga
 
 tl_espera 0 "dominio: spec sem histórico no Pronto" tem core/papeis/dominio.md 'a spec não tem histórico de rodadas, e o Questionário só tem perguntas em aberto'
 tl_espera 0 "revisor spec: confere N<n> no progress.md" tem core/papeis/revisor.md 'entrada `N<n>` do `progress.md`'
-tl_espera 0 "revisor diff: N<n> no corpo do commit, nas duas trilhas" tem core/papeis/revisor.md 'que o corpo do commit do Gate 1 não registra, nas duas trilhas'
+tl_espera 0 "revisor diff: N<n> no corpo do commit, nas duas trilhas" tem core/papeis/revisor.md 'que o corpo do commit do Gate 1 (ou o de uma Emenda) não registra, nas duas trilhas'
 tl_espera 1 "revisor: fim do texto antigo" tem core/papeis/revisor.md 'resposta do questionário que o corpo desse commit não registra'
 tl_espera 0 "README: nota sobre a fala do humano" tem README.md 'deixa de ser gravada no Questionário'
 
@@ -641,6 +641,11 @@ tl_espera 0 "verify: githooks exigem a pasta, como o status" tem mecanismos/scri
 tl_espera 0 "ciclo: artefato registrado no Gate 1 não é verificado" tem core/processo/ciclo.md 'Artefato já registrado no Gate 1'
 tl_espera 0 "brief: verifica-artefato antes do Gate 1" tem core/templates/brief.md 'antes do Gate 1 e do revisor de spec, design ou mudanca'
 tl_espera 0 "verifica-artefato: reconhece o registro" tem mecanismos/scripts/verifica-artefato.sh 'já registrado no Gate 1'
+# Issue #46, item 6: N<n> posterior ao Gate 1, nas mesmas palavras no ciclo, no revisor e no README.
+for f in core/processo/ciclo.md core/papeis/revisor.md README.md; do
+  tl_espera 0 "$f: N<n> posterior ao Gate 1 em commit vazio" tem $f 'commit vazio `docs: N<n> (humano:<AAAA-MM-DD>)`'
+done
+tl_espera 0 "revisor: sem a regra antiga de toda N<n> no Gate 1" nenhum 'N<n>` citada nos artefatos que o corpo do commit do Gate 1 não registra' core adapters README.md
 tl_espera 0 "kit: auto-mode sem plano: julgado contra HEAD" nenhum 'preenchido com `plano:`|sem `plano:` com arquivo existente em HEAD' core README.md adapters bootstrap
 tl_espera 0 "verifica-decisoes: mesma exigência do corpo que o ciclo" tem mecanismos/scripts/verifica-decisoes.sh 'sem gate1:/plano: no corpo (copie-os do agentic/auto-mode)'
 tl_espera 0 "verifica-decisoes: auto-mode da árvore principal" tem mecanismos/scripts/verifica-decisoes.sh 'lido da árvore principal do'
