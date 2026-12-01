@@ -663,6 +663,20 @@ tl_espera 0 "entrevista: gh pr merge só no deny" nenhum 'gh pr view`/`gh pr mer
 tl_espera 0 "testes: arquivo de teste inclui TESTE_<n>_PADROES" tem core/papeis/testes.md 'casam um `TESTE_<n>_PADROES`'
 tl_espera 0 "adaptadores: testes sem 'só em diretórios de teste'" nenhum 'código só em diretórios de teste' adapters core
 tl_espera 0 "antigravity: inicio.sh sem \t de GNU sed" nenhum "s/.t/ /g" adapters/antigravity/hooks/inicio.sh
+# Auditoria (docs): site, exemplos de brief e respostas dos exemplos no formato atual.
+tl_espera 0 "site: decisão como D:<slug>" nenhum 'decisões <code>D&lt;n&gt;</code>' site
+tl_espera 0 "site: verify da instância" nenhum '\$ sh scripts/verify\.sh' site
+tl_espera 0 "exemplos de brief: CA<n> sem hífen" nenhum 'CA-[0-9]' docs/exemplos-brief
+tl_espera 0 "exemplos de brief: testes prova o RED" tem docs/exemplos-brief/03-testes-brief.md 'a prova do RED é sua'
+tl_espera 0 "exemplos de brief: dev no laço usa --rapido" tem docs/exemplos-brief/04-dev-brief.md 'verify.sh --rapido'
+tl_espera 0 "exemplos de brief: parecer com a coluna Causa" tem docs/exemplos-brief/07-revisor-diff-parecer.md '| ID | Classe | Causa | Onde | Problema | Evidência |'
+for e in python-cli-novo node-servico-existente; do
+  for k in CMD_TESTE_ARQUIVO CMD_VERIFY_RAPIDO CMD_VALIDA_CONTRATO CAMINHOS_N3 'Time:'; do
+    tl_espera 0 "exemplo $e: respostas com $k" tem exemplos/$e/agentic/projeto/bootstrap-respostas.md "$k"
+  done
+done
+tl_espera 0 "evidências: isenção de agentic/projeto/" tem docs/evidencias.md 'isenta `docs/` e `agentic/projeto/`'
+tl_espera 0 "avaliação normativa: registro de época" tem docs/avaliacao-normativa-swebok-iso.md 'registro de época'
 tl_espera 0 "kit: auto-mode sem plano: julgado contra HEAD" nenhum 'preenchido com `plano:`|sem `plano:` com arquivo existente em HEAD' core README.md adapters bootstrap
 tl_espera 0 "verifica-decisoes: mesma exigência do corpo que o ciclo" tem mecanismos/scripts/verifica-decisoes.sh 'sem gate1:/plano: no corpo (copie-os do agentic/auto-mode)'
 tl_espera 0 "verifica-decisoes: auto-mode da árvore principal" tem mecanismos/scripts/verifica-decisoes.sh 'lido da árvore principal do'

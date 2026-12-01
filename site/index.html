@@ -49,7 +49,7 @@
   </div>
   <figure class="terminal" aria-label="Exemplo: o kit barrando o agente">
     <div class="terminal-barra"><span></span><span></span><span></span><b>agente · branch feat/desconto</b></div>
-<pre><code><span class="m">$ git commit -m "feat(green): faixa de desconto"</span>
+<pre><code><span class="m">$ sh agentic/mecanismos/scripts/verify.sh</span>
 <span class="x">✗ verifica-red: asserção removida em
   test/desconto.test.js depois do RED</span>
 <span class="m">  remoção sem trailer nem decisão registrada</span>
@@ -57,7 +57,7 @@
 <span class="m">$ git push origin main</span>
 <span class="x">✗ pre-push: push na branch protegida</span>
 
-<span class="m">$ sh scripts/verify.sh</span>
+<span class="m">$ sh agentic/mecanismos/scripts/verify.sh</span>
 <span class="ok">✓ VERIFY: OK</span></code></pre>
   </figure>
 </section>
@@ -131,7 +131,7 @@
     </header>
     <div class="citacoes">
       <figure class="destaque"><blockquote class="citacao"><p>Test-first programming (also known as TDD - Test-Driven Development) is a popular development style in which test cases are written before any code. These test cases, when applied to the current code base, will fail. Code is then written that will allow the test cases to pass.</p></blockquote><figcaption><cite>SWEBOK v4.0a · Software Construction, 4.16</cite><span>→ no kit: o commit <code>test(red):</code> prova a falha antes do código, e o <code>verifica-red.sh</code> barra quem mexe no teste depois.</span></figcaption></figure>
-      <figure><blockquote class="citacao"><p>Design rationale captures why a design decision was made. This includes prior assumptions made, alternatives considered, and trade-offs and criteria analyzed to select one approach and reject others.</p></blockquote><figcaption><cite>SWEBOK v4.0a · Software Design, 4.6</cite><span>→ no kit: decisões <code>D&lt;n&gt;</code> registradas com justificativa e alternativa descartada.</span></figcaption></figure>
+      <figure><blockquote class="citacao"><p>Design rationale captures why a design decision was made. This includes prior assumptions made, alternatives considered, and trade-offs and criteria analyzed to select one approach and reject others.</p></blockquote><figcaption><cite>SWEBOK v4.0a · Software Design, 4.6</cite><span>→ no kit: cada decisão num arquivo <code>D:&lt;slug&gt;</code>, com o porquê e a consequência; a alternativa descartada fica na Ruling.</span></figcaption></figure>
       <figure><blockquote class="citacao"><p>Design reviews can be conducted by the design team, by an independent third party or other stakeholder.</p></blockquote><figcaption><cite>SWEBOK v4.0a · Software Design, 6.1</cite><span>→ no kit: o <code>revisor</code>, em contexto limpo, revisa spec e design antes do Gate 1.</span></figcaption></figure>
       <figure><blockquote class="citacao"><p>the focus is on the outcomes of the practices rather than on the tools</p></blockquote><figcaption><cite>NIST SP 800-218 (SSDF) v1.1</cite><span>→ no kit: cada controle vale pelo resultado, seja o executor uma pessoa ou um agente.</span></figcaption></figure>
       <figure><blockquote class="citacao"><p>Have the code owner review and approve all changes</p></blockquote><figcaption><cite>NIST SP 800-218 (SSDF) · PS.1.1</cite><span>→ no kit: Gate 2, o merge é sempre humano.</span></figcaption></figure>
