@@ -1,7 +1,7 @@
 # PR por intent — Design
 
 **Data:** 2026-12-01
-**Status:** proposta
+**Status:** aprovado (2026-12-01)
 **Autor:** mantenedor do framework (decisões) · Claude (redação e análise)
 **Origem:** pedido do dono em 2026-12-01: "Ajustar formato de PR do framework para ser configurável permitindo ser por intent ou por task, hoje está apenas por tasks."
 
