@@ -130,8 +130,7 @@ cita_caminhos() {
     # rota (/api/...), chave ({id}) e <placeholder> não são caminhos do repositório
     # URL e tipo MIME (application/json, application/vnd.api+json) também não; image/logo.png segue conferido.
     case "$c" in "<"*|"/"*|*" "*|*"{"*|*"}"*|*"://"*) continue ;; */*) ;; *) continue ;; esac
-    printf '%s
-' "$c" | grep -qE '^(application|text|image|audio|video|multipart|font|model|message)/([a-z0-9-]+|(vnd|x|prs)[.-][a-z0-9.+-]+|[a-z0-9.-]+[+][a-z0-9]+)$' && continue
+    printf '%s\n' "$c" | grep -qE '^(application|text|image|audio|video|multipart|font|model|message)/([a-z0-9-]+|(vnd|x|prs)[.-][a-z0-9.+-]+|[a-z0-9.-]+[+][a-z0-9]+)$' && continue
     # tira ::teste, #âncora e :linha[-linha]
     printf '%s\n' "$c" | sed 's/::.*$//; s/#.*$//; s/:[0-9][0-9]*\(-[0-9][0-9]*\)\{0,1\}$//'
   done | sort -u > "$T/cit"
