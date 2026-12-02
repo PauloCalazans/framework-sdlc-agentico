@@ -376,6 +376,22 @@ tl_espera 0 "auto-mode novo: a stack rodou nos dois" contagem "$r" 6
 printf 'enabled: true\ngate1: x\n' > "$r/agentic/auto-mode"
 tl_espera 0 "y revogada: x/001 roda de novo e segue verde" refaz "$r"
 tl_espera 0 "y revogada: y/001 (sem registro de delegação) roda de novo e segue verde" refaz "$wy"
+# Auditoria A2 (borda): auto-mode ausente (categoria N, passa) vs. arquivo vazio de 0 bytes (categoria F, bloqueia)
+# não podem gerar a mesma assinatura de prova.
+r=$(prova)
+printf 'agentic/.estado/\nagentic/auto-mode\n' > "$r/.gitignore"
+mkdir -p "$r/agentic/projeto/planos"; printf '# plano\n' > "$r/agentic/projeto/planos/x.md"
+echo "- agentic/projeto/planos/*" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
+git -C "$r" add -A
+git -C "$r" commit -q -m "docs(spec): x aprovada (Gate 1 delegado)" -m "gate1: x
+plano: agentic/projeto/planos/x.md"
+tl_espera 0 "auto-mode ausente: 1º completo passa (delegação não verificável)" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_espera 0 "auto-mode ausente: 2º completo reaproveita a prova" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "já provado nesta árvore" "auto-mode ausente: prova reaproveitada"
+: > "$r/agentic/auto-mode"
+tl_espera 1 "auto-mode vazio (0 bytes): invalida a prova e bloqueia na etapa decisoes" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_nao_contem "já provado nesta árvore" "auto-mode vazio: não reaproveitou a prova do ausente"
+tl_contem "sem delegação vigente" "auto-mode vazio: bloqueado pelo verifica-decisoes"
 
 # Auditoria A5: hooksPath certo e a pasta ausente na árvore é etapa hooks vermelha, como no status-projeto.
 r=$(prepara); git -C "$r" rm -q -r agentic/mecanismos/githooks; git -C "$r" commit -q -m "sem a pasta dos githooks"

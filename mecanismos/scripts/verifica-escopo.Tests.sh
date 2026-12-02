@@ -108,4 +108,16 @@ r=$(prepara)
 mkdir -p "$r/agentic/.estado"; echo l > "$r/agentic/.estado/verifica-red.log"
 tl_espera 0 "ignora o log do verifica-red (agentic/.estado/verifica-red.log)" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' agentic/projeto/specs/pedidos/tasks/001-criar.md"
 
+# Evidência 2026-12-01 (executar-report-variante, achado 6): merge de origin/main na branch com main local atrasada
+# não pode acusar arquivos do outro PR como fora do escopo.
+r=$(prepara)
+echo x > "$r/src/pedidos/criar.py"; git -C "$r" add -A; git -C "$r" commit -q -m "impl"
+git -C "$r" checkout -q -b tmp-outro main
+mkdir -p "$r/src/outro"; echo o > "$r/src/outro/rap.py"; git -C "$r" add -A; git -C "$r" commit -q -m "outro PR na origin/main"
+git -C "$r" update-ref refs/remotes/origin/main HEAD
+git -C "$r" checkout -q pedidos/001
+git -C "$r" branch -q -D tmp-outro
+git -C "$r" merge -q --no-edit origin/main
+tl_espera 0 "merge de origin/main com main local atrasada não acusa arquivos do outro PR" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' agentic/projeto/specs/pedidos/tasks/001-criar.md"
+
 tl_fim

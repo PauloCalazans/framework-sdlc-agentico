@@ -161,4 +161,24 @@ tl_contem "skip: 0 pulado(s)" "<skippedTests>: zero pulados"
 r=$(prepara); junit "$r" '<testcase name="b"><skipped message="x"></skipped></testcase>'
 tl_espera 1 "<skipped message=...> conta" sh -c "cd '$r' && sh '$dir/verifica-skip.sh'"
 
+# Auditoria A9 (borda): no ramo com executores, falha de git diff --name-only ou de git diff via xargs bloqueia
+# (não pode ser mascarada pelo exit 0 do awk no fim do pipe).
+colocal 'TESTE_1_PADROES="src/*.spec.py"'
+printf 'def test_ok(): pass\n' > "$r/src/a.spec.py"
+git -C "$r" add -A; git -C "$r" commit -q -m "teste colocalizado"
+printf 'def test_ok(): pass # edit\n' > "$r/src/a.spec.py"
+git_real=$(command -v git)
+fb=$(mktemp -d)
+cat > "$fb/git" <<EOF
+#!/bin/sh
+case " \$* " in *"\$FALHA_GIT"*) exit 128 ;; esac
+exec "$git_real" "\$@"
+EOF
+chmod +x "$fb/git"
+tl_espera 1 "com executores: falha de git diff --name-only bloqueia" sh -c "cd '$r' && FALHA_GIT='diff --name-only' PATH='$fb:$PATH' sh '$dir/verifica-skip.sh'"
+tl_contem "git diff falhou" "git diff --name-only: explica a falha"
+tl_espera 1 "com executores: falha de git diff via xargs bloqueia" sh -c "cd '$r' && FALHA_GIT=' -U0 ' PATH='$fb:$PATH' sh '$dir/verifica-skip.sh'"
+tl_contem "git diff falhou" "git diff via xargs: explica a falha"
+rm -rf "$fb"
+
 tl_fim

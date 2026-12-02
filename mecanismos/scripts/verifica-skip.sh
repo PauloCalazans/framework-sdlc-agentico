@@ -101,10 +101,14 @@ if [ -n "$MARCADOR_DESABILITADO" ]; then
     for n in $executores; do
       todos_padroes="$todos_padroes $(agentic_executor_campo "$n" PADROES)"
     done
-    lista_tmp=$(mktemp) || agentic_falha "mktemp falhou"
-    git -c core.quotepath=off diff --name-only -z "$base" | tr '\0' '\n' \
+    nomes_tmp=$(mktemp) || agentic_falha "mktemp falhou"
+    lista_tmp=$(mktemp) || { rm -f "$nomes_tmp"; agentic_falha "mktemp falhou"; }
+    git -c core.quotepath=off diff --name-only -z "$base" > "$nomes_tmp" \
+      || { rm -f "$nomes_tmp" "$lista_tmp"; agentic_falha "git diff falhou contra a base $base"; }
+    tr '\0' '\n' < "$nomes_tmp" \
       | VS_DIRS="$DIRS_TESTE" VS_PADS="$todos_padroes" VS_ISENTA=1 VS_MODO=pathspec awk "$awk_filtra" > "$lista_tmp" \
-      || { rm -f "$lista_tmp"; agentic_falha "git diff falhou contra a base $base"; }
+      || { rm -f "$nomes_tmp" "$lista_tmp"; agentic_falha "git diff falhou contra a base $base"; }
+    rm -f "$nomes_tmp"
     n_diff=0
     if [ -s "$lista_tmp" ]; then
       # O diff vai para um arquivo: falha do git ou do xargs bloqueia, em vez de virar zero linhas (auditoria A9).
