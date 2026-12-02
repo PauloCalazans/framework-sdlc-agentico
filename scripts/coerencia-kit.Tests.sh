@@ -314,6 +314,18 @@ tl_espera 0 "hook: barra o desvio dos githooks" tem adapters/claude-code/hooks/p
 
 tl_espera 0 "empilhamento só com plataforma de PR (README)" tem README.md 'Com plataforma de PR, quando a task anterior'
 tl_espera 0 "empilhamento só com plataforma de PR (task)" tem core/templates/task.md 'só com plataforma de PR'
+tl_espera 0 "PR por intent: chave no config, padrão task" tem bootstrap/config.padrao 'PR_POR="task"'
+tl_espera 0 "PR por intent: regra no ciclo" tem core/processo/ciclo.md '**PR por intent:**'
+tl_espera 0 "PR por intent: série contra a principal (ciclo)" tem core/processo/ciclo.md 'união dos `## Arquivos` da série'
+tl_espera 0 "PR por intent: fase 6 da tabela" tem core/processo/ciclo.md 'com `PR_POR=intent`, um PR por série'
+tl_espera 0 "PR por intent: só com plataforma (ciclo)" tem core/processo/ciclo.md '`PR_POR=intent` só com plataforma de PR'
+tl_espera 0 "PR por intent: AGENTS.md" tem core/templates/AGENTS.md 'PR_POR'
+tl_espera 0 "PR por intent: template de PR" tem core/templates/pr.md 'PR_POR=intent'
+tl_espera 0 "PR por intent: Base na task" tem core/templates/task.md 'PR_POR=intent'
+tl_espera 0 "PR por intent: entrevista pergunta" tem bootstrap/entrevista.md 'PR_POR'
+tl_espera 0 "PR por intent: /nova-task" tem adapters/claude-code/commands/nova-task.md 'PR_POR=intent'
+tl_espera 0 "PR por intent: README" tem README.md 'PR_POR=intent'
+tl_espera 0 "PR por intent: checa-instancia avisa sem plataforma" tem bootstrap/checa-instancia.sh 'PR_POR=intent'
 tl_espera 0 "ampliação de escopo nunca é do papel (verifica-escopo)" tem mecanismos/scripts/verifica-escopo.sh 'decisão do orquestrador'
 tl_espera 0 "Ruling depois do último commit de papel vai ao Gate 2" tem core/processo/ciclo.md 'quem a confere é o humano, no Gate 2'
 tl_espera 0 "dominio não entrevista o humano" nenhum 'a partir da entrevista|conduz.{0,4} a entrevista' core adapters

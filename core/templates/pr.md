@@ -1,13 +1,15 @@
+<!-- Um PR por task (PR_POR=task, o padrão) ou um PR por série (PR_POR=intent: todas as tasks da spec, aberto na
+     última; agentic/processo/ciclo.md, "PR por intent"). Na série, as linhas marcadas "por task" se repetem, uma
+     por task, na ordem da série. -->
 ## Origem
 - Intent: <agentic/projeto/intent/NNN-nome.md>
-- Task: <agentic/projeto/specs/<nome>/tasks/NNN-nome.md>
+- Task: <agentic/projeto/specs/<nome>/tasks/NNN-nome.md> <!-- por task -->
 - Gate 1: <humano | delegado>
-- Empilhado sobre: <nenhum | PR anterior — integre nesta ordem>
+- Empilhado sobre: <nenhum | PR anterior — integre nesta ordem> <!-- só com PR_POR=task -->
 
 ## Evidência
-- RED: <sha> — saída mostrando a falha (resumo)
-- GREEN: <sha>
-- `verify.sh`:
+- <task NNN>: RED <sha> — saída mostrando a falha (resumo) · GREEN <sha> <!-- por task -->
+- `verify.sh` (com PR_POR=intent, o da última branch, que confere a série inteira):
 ```
 <últimas linhas da saída, incluindo VERIFY: OK e, se houver, a seção "fora do git" logo antes dela>
 ```
@@ -18,13 +20,13 @@
 - Supressões novas (`agentic:permitir-segredo`, skips no baseline…): <nenhuma | lista com justificativa>
 
 ## Decisões do orquestrador
-<!-- Rulings da seção "## Rulings" da task. No último PR de uma série empilhada, inclua as das tasks anteriores da mesma spec. -->
+<!-- Rulings da seção "## Rulings" da task. No último PR de uma série empilhada (e no PR da série, com PR_POR=intent), inclua as das tasks anteriores da mesma spec. -->
 - R-<n> (<fase>): <o quê> — por quê: <…> — descartado: <…> <!-- promovida: D:<slug> -->
 <!-- ou: - Nenhuma. -->
 
 ## Parecer do revisor
 - Veredito: <APROVADO>
-- Rodadas: <uma por rodada de todos os modos da task: r<k> <modo>: <veredito> · C n I n M n · causas: <valor>=<n> …>
+- Rodadas: <task NNN: uma por rodada de todos os modos da task: r<k> <modo>: <veredito> · C n I n M n · causas: <valor>=<n> …> <!-- por task -->
 - Achados menores registrados: <lista ou nenhum>
 - Parecer: <local, em agentic/.estado/execucao/ | sem plataforma de PR: agentic/projeto/specs/<nome>/pareceres/<NNN>-diff.md>
 
