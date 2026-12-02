@@ -146,7 +146,12 @@ if [ -n "$prova_arq" ]; then
   # dois, e nenhum muda a árvore (mensagem emendada, commit vazio docs: N<n>, gate1: revogado) (auditoria A2).
   p_msgs=""
   [ "$p_base" = - ] || p_msgs=$(git log --format='%B%x1e' "$p_base..HEAD" 2>/dev/null | git hash-object --stdin)
-  p_auto=$(cat "$(agentic_auto_mode)" 2>/dev/null | git hash-object --stdin)
+  p_am=$(agentic_auto_mode)
+  if [ -f "$p_am" ]; then
+    p_auto=$(git hash-object --stdin < "$p_am" 2>/dev/null)
+  else
+    p_auto=ausente
+  fi
   p_sig=$(printf '%s\n' "$CMD_PREPARAR_TESTE" "$CMD_TESTE" "$CMD_TESTE_ARQUIVO" "$CMD_VERIFY_STACK" \
     "$RELATORIO_TESTES" "$MARCADOR_DESABILITADO" "$MARCADOR_ASSERCAO" "$DIRS_TESTE" "$CAMINHOS_N3" \
     "$BRANCH_PRINCIPAL" "$(git config core.hooksPath)" "$task" "msgs:$p_msgs" "auto-mode:$p_auto" \
