@@ -23,6 +23,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$CMD_VERIFY_STACK" ] || agentic_falha "CMD_VERIFY_STACK não configurado em agentic/config (rode /bootstrap)"
+pr_por=$(agentic_pr_por) || exit 1
 case "$CMD_VERIFY_RAPIDO" in "{{"*) CMD_VERIFY_RAPIDO="" ;; esac
 
 mkdir -p agentic/.estado
@@ -98,9 +99,17 @@ if [ -z "$task" ]; then
   branch=$(git symbolic-ref --short -q HEAD)
   [ -n "$branch" ] && task=$(agentic_task_da_branch "$branch")
 fi
+# PR por intent (PR_POR=intent): task com **Base:** confere a série inteira contra a principal (agentic_base_task não
+# devolve a **Base:** nesse modo), pelos arquivos de task, sem depender da ref da branch anterior.
+serie=""; unset AGENTIC_SERIE
 if [ -n "$task" ]; then
-  base_task=$(sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$task" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//')
-  if [ -n "$base_task" ]; then
+  base_task=$(agentic_base_da "$task")
+  if [ -n "$base_task" ] && [ "$pr_por" = intent ]; then
+    serie=$(agentic_serie "$task") || exit 1
+    s_n=$(printf '%s\n' "$serie" | wc -l | tr -d ' ')
+    diz ""; diz "série: $s_n tasks ($(printf '%s\n' "$serie" | head -n 1) … $task), base: principal"
+    AGENTIC_SERIE=$serie; export AGENTIC_SERIE
+  elif [ -n "$base_task" ]; then
     ref=$(agentic_base_task "$task")
     if [ -n "$ref" ]; then
       AGENTIC_BASE=$ref; export AGENTIC_BASE
@@ -141,7 +150,7 @@ if [ -n "$prova_arq" ]; then
   p_sig=$(printf '%s\n' "$CMD_PREPARAR_TESTE" "$CMD_TESTE" "$CMD_TESTE_ARQUIVO" "$CMD_VERIFY_STACK" \
     "$RELATORIO_TESTES" "$MARCADOR_DESABILITADO" "$MARCADOR_ASSERCAO" "$DIRS_TESTE" "$CAMINHOS_N3" \
     "$BRANCH_PRINCIPAL" "$(git config core.hooksPath)" "$task" "msgs:$p_msgs" "auto-mode:$p_auto" \
-    ${p_exec:+"$p_exec"} | git hash-object --stdin)
+    ${p_exec:+"$p_exec"} ${serie:+"serie:$serie"} | git hash-object --stdin)
   [ -n "$p_arvore" ] && [ -n "$p_sig" ] || prova_arq=""
 fi
 # mostra_fora: a configuração fora do git que muda o processo (#37). Não é etapa e não falha. Sai logo antes da linha
@@ -172,7 +181,12 @@ fi
 
 etapa hooks verifica_hooks
 if [ -n "$task" ]; then
-  etapa escopo sh "$dir/verifica-escopo.sh" "$task"
+  if [ -n "$serie" ]; then
+    # shellcheck disable=SC2086 # a série são caminhos de task, um por linha, sem espaço
+    etapa escopo sh "$dir/verifica-escopo.sh" $serie
+  else
+    etapa escopo sh "$dir/verifica-escopo.sh" "$task"
+  fi
 else
   if [ -n "$(ls agentic/projeto/specs/*/tasks/*.md 2>/dev/null | head -n 1)" ]; then
     diz ""; diz "aviso: nenhuma task com **Branch:** ${branch:-?} — escopo não verificado (trilha rápida?)"
