@@ -108,4 +108,23 @@ r=$(prepara)
 mkdir -p "$r/agentic/.estado"; echo l > "$r/agentic/.estado/verifica-red.log"
 tl_espera 0 "ignora o log do verifica-red (agentic/.estado/verifica-red.log)" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' agentic/projeto/specs/pedidos/tasks/001-criar.md"
 
+# Várias tasks (série do PR por intent): o escopo é a união dos ## Arquivos.
+r=$(prepara)
+t=agentic/projeto/specs/pedidos/tasks
+printf '# Task 002\n**Branch:** pedidos/002\n**Base:** pedidos/001\n\n## Arquivos\n- `src/itens/*`\n' > "$r/$t/002-itens.md"
+mkdir -p "$r/src/itens"; echo x > "$r/src/pedidos/criar.py"; echo y > "$r/src/itens/item.py"
+git -C "$r" add -A; git -C "$r" commit -q -m "série"
+tl_espera 0 "duas tasks: arquivo de cada uma está na união" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' $t/001-criar.md $t/002-itens.md"
+tl_contem "escopo: OK (série: $t/001-criar.md $t/002-itens.md)" "duas tasks: declara a série"
+tl_espera 0 "duas tasks com base explícita" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' $t/001-criar.md $t/002-itens.md main"
+tl_espera 1 "uma task só: o arquivo da outra fica fora" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' $t/002-itens.md"
+mkdir -p "$r/outro"; echo z > "$r/outro/c.txt"
+tl_espera 1 "duas tasks: arquivo fora da união" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' $t/001-criar.md $t/002-itens.md"
+tl_contem "outro/c.txt" "duas tasks: nomeia o arquivo fora"
+tl_contem "fora do escopo da série" "duas tasks: o bloqueio cita a série"
+rm -rf "$r/outro"
+mkdir -p "$r/agentic/projeto/specs/outra/tasks"; printf '# T\n**Branch:** outra/001\n\n## Arquivos\n- `src/*`\n' > "$r/agentic/projeto/specs/outra/tasks/001-o.md"
+tl_espera 2 "tasks de specs diferentes: uso" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' $t/001-criar.md agentic/projeto/specs/outra/tasks/001-o.md"
+tl_contem "mesma spec" "specs diferentes: diz por quê"
+
 tl_fim
