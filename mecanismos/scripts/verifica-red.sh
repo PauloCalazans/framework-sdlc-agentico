@@ -185,7 +185,9 @@ vinculo_confere() {
         "test(red)"*) ;;
         test:*|"test("*) continue ;;
       esac
-      echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria"
+      vinc_dica=""
+      case "$vinc_cria" in "test(red)"*) [ -z "${AGENTIC_SERIE:-}" ] || vinc_dica=" — teste do RED de uma task anterior: na série, use → test:" ;; esac
+      echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria$vinc_dica"
     done
   done
 }

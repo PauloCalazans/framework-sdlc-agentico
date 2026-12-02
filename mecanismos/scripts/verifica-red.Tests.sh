@@ -987,5 +987,11 @@ tl_espera 1 "série: CA da task 002 aponta teste que nenhum RED tocou" vs "$r"
 tl_contem "tests/z.sh" "série: nomeia o arquivo"
 tl_contem "002-y.md" "série: nomeia a task"
 tl_espera 0 "sem AGENTIC_SERIE: só a task da branch" vv "$r"
+# Teste criado pelo RED de uma task anterior da série: a task seguinte o cita com → test: (o RED da série o tocou).
+serie_vinc '- CA1 (R1): a de novo → test: tests/a.sh::um'
+tl_espera 0 "série: task seguinte cita com → test: o teste do RED da anterior" vs "$r"
+serie_vinc '- CA1 (R1): a de novo → test (existente): tests/a.sh::um'
+tl_espera 1 "série: existente para teste criado por RED da série bloqueia" vs "$r"
+tl_contem "na série, use → test:" "série: a mensagem aponta a forma certa"
 
 tl_fim

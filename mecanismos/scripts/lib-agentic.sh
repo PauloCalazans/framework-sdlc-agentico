@@ -75,11 +75,20 @@ agentic_base_da() {
   sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$1" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//'
 }
 
+# agentic_rel <caminho>: o caminho relativo à raiz, sem ./ no início (absoluto dentro da raiz vira relativo), como os
+# caminhos que agentic_task_da_branch devolve; comparar a spec de duas tasks é comparar texto.
+agentic_rel() {
+  agentic_rl=$1
+  case "$agentic_rl" in "$agentic_raiz"/*) agentic_rl=${agentic_rl#"$agentic_raiz"/} ;; esac
+  while :; do case "$agentic_rl" in ./*) agentic_rl=${agentic_rl#./} ;; *) break ;; esac; done
+  printf '%s\n' "$agentic_rl"
+}
+
 # agentic_serie <task.md>: os caminhos da série da task (PR por intent), um por linha, da primeira até ela. Segue a
 # **Base:** até a task cujo **Branch:** casa, só pelos arquivos de task (sem depender de ref local ou remota).
 # Retorna 1, com BLOQUEADO em stderr, quando uma **Base:** não tem task, aponta para outra spec ou fecha um ciclo.
 agentic_serie() {
-  agentic_s_t=$1; agentic_s_lista=$1
+  agentic_s_t=$(agentic_rel "$1"); agentic_s_lista=$agentic_s_t
   while :; do
     agentic_s_b=$(agentic_base_da "$agentic_s_t")
     [ -n "$agentic_s_b" ] || break

@@ -326,6 +326,10 @@ tl_espera 0 "PR por intent: entrevista pergunta" tem bootstrap/entrevista.md 'PR
 tl_espera 0 "PR por intent: /nova-task" tem adapters/claude-code/commands/nova-task.md 'PR_POR=intent'
 tl_espera 0 "PR por intent: README" tem README.md 'PR_POR=intent'
 tl_espera 0 "PR por intent: checa-instancia avisa sem plataforma" tem bootstrap/checa-instancia.sh 'PR_POR=intent'
+tl_espera 0 "PR por intent: Ao receber confere o escopo contra a **Base:**" tem core/templates/brief.md 'verifica-escopo.sh <task.md> <**Base:**>'
+tl_espera 0 "PR por intent: escopo é a união da série (Escopo)" tem core/processo/ciclo.md 'fora da lista (no PR por intent, da união da série)'
+tl_espera 0 "PR por intent: base da Verificação é a principal" tem core/processo/ciclo.md 'com `PR_POR=intent`, sempre a principal'
+tl_espera 0 "PR por intent: teste de task anterior da série é → test:" tem core/processo/ciclo.md 'teste criado pelo RED de uma task anterior da série é citado com `→ test:`'
 tl_espera 0 "ampliação de escopo nunca é do papel (verifica-escopo)" tem mecanismos/scripts/verifica-escopo.sh 'decisão do orquestrador'
 tl_espera 0 "Ruling depois do último commit de papel vai ao Gate 2" tem core/processo/ciclo.md 'quem a confere é o humano, no Gate 2'
 tl_espera 0 "dominio não entrevista o humano" nenhum 'a partir da entrevista|conduz.{0,4} a entrevista' core adapters
