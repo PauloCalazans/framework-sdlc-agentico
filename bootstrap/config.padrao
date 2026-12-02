@@ -2,6 +2,9 @@
 # Superfície de política: depois de ativadas as proteções, o agente não edita este arquivo.
 BRANCH_PRINCIPAL="main"
 BRANCHES_PROTEGIDAS="main master"
+# PR por task ou por intent: "task" = um PR por task; "intent" = um PR por spec, com as tasks numa série de branches
+# empilhadas, só com plataforma de PR (agentic/processo/ciclo.md, "PR por intent"). Ausente ou vazio = task.
+PR_POR="task"
 # Comando que roda build + lint + testes + arquitetura da stack (usado pelo verify.sh).
 CMD_VERIFY_STACK="{{CMD_VERIFY_STACK}}"
 # Opcional. Comando rápido do laço (lint e testes tocados). Vazio = o verify --rapido usa o CMD_VERIFY_STACK.

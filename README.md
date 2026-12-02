@@ -74,6 +74,8 @@ Regras completas: `core/processo/ciclo.md`.
 
 Com `enabled: true` em `agentic/auto-mode`, o orquestrador encadeia as tasks e publica os PRs sem pedir confirmação, e para na 3ª devolução de um artefato até o humano escolher a saída. Com plataforma de PR, quando a task anterior ainda não foi integrada, a seguinte sai da branch dela: a task declara `**Base:** <branch anterior>` e o `verify.sh` compara com essa branch até ela entrar na principal.
 
+Quando uma task sozinha não se sustenta, `PR_POR=intent` no `agentic/config` (só com plataforma de PR) junta a spec num PR: as tasks seguem em branches empilhadas, cada uma com o seu RED, GREEN e revisor, e só a última abre o PR, que o humano integra de uma vez. O `verify.sh` confere a série inteira contra a principal, pelos arquivos de task, com o mesmo resultado local e na CI. O padrão continua `PR_POR="task"`, um PR por task.
+
 O humano também pode delegar o Gate 1, por exemplo depois de escrever um plano longo. O orquestrador passa a aprovar intent, spec e design com base no plano e nos pareceres do `revisor`, e só chama o humano para o que a delegação não cobre. A delegação é local, do dev que a grava, e vale até ele esvaziar `gate1:`:
 
 1. o humano escreve o plano em `agentic/projeto/planos/` (versionado: é material do time); sem `agentic/auto-mode` no clone, copia o template (`cp agentic/processo/templates/auto-mode agentic/auto-mode`);

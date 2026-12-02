@@ -25,7 +25,8 @@
 #       ("provado antes pela suíte (assinatura anterior)"). AGENTIC_RED_SEM_CACHE=1 ignora a leitura. (1) e (3)
 #       rodam sempre.
 #   (5) vínculo CA → teste: cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
-#       task de **Branch:** igual à branch atual) tem uma anotação, numa destas formas:
+#       task de **Branch:** igual à branch atual; no PR por intent, cada task de AGENTIC_SERIE, com os CA dela) tem
+#       uma anotação, numa destas formas:
 #         → test: <arquivo>::<nome>[; …]           o arquivo é tocado por commit RED (";" com ou sem espaço);
 #         → test (existente): <arquivo>::<nome>[; …] não regressão: o arquivo existe em HEAD e na base, ou foi criado
 #                                                  por commit test: (caracterização); que passa, a etapa stack prova;
@@ -84,9 +85,10 @@ ref_registrada() {
     | grep -qE "(^|[^[:alnum:]])$2([^[:alnum:]]|$)"
 }
 
-# CAs da task (mesma definição para "GREEN sem RED" e para o vínculo).
-vinc_ca=""
-if [ -n "$vinc_task" ]; then
+# CAs da task (mesma definição para "GREEN sem RED" e para o vínculo). vinc_carrega <task>: põe a task em vinc_task
+# e os CA dela em vinc_ca.
+vinc_carrega() {
+  vinc_task=$1; vinc_ca=""
   # Seção "Critérios de pronto" (task) ou, sem ela, "Critérios de aceite" (mudança); sem \r, backticks e comentários HTML.
   vinc_secao=""
   for vinc_t in 'Critérios de pronto' 'Critérios de aceite'; do
@@ -106,7 +108,21 @@ if [ -n "$vinc_task" ]; then
     [ -z "$(printf '%s' "$vinc_secao" | grep -E 'CA[0-9]+')" ] || break
   done
   vinc_ca=$(printf '%s\n' "$vinc_secao" | grep -E '^[[:space:]]*[-*]?[[:space:]]*(\[[ xX]\][[:space:]]*)?CA[0-9]+')
-fi
+}
+# Tasks do vínculo: a série do PR por intent (AGENTIC_SERIE, exportada pelo verify.sh, uma por linha, da primeira à
+# atual) ou a task da branch. vinc_ca_todos junta os CA de todas, para o "GREEN sem RED"; vinc_task fica na atual.
+vinc_tasks=${AGENTIC_SERIE:-$vinc_task}
+vinc_nl='
+'
+vinc_ca_todos=""
+vinc_ifs=$IFS; IFS=$vinc_nl
+for vinc_tt in $vinc_tasks; do
+  [ -f "$vinc_tt" ] || continue
+  vinc_carrega "$vinc_tt"
+  [ -z "$vinc_ca" ] || vinc_ca_todos="$vinc_ca_todos${vinc_ca_todos:+$vinc_nl}$vinc_ca"
+done
+IFS=$vinc_ifs
+vinc_ca=$vinc_ca_todos
 vinc_exist='→ test (existente):'
 vinc_apara() { printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
 # vinc_e_nenhum <texto>: o texto começa pela palavra nenhum (e não por um arquivo chamado nenhum.sh).
@@ -169,8 +185,38 @@ vinculo_confere() {
         "test(red)"*) ;;
         test:*|"test("*) continue ;;
       esac
-      echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria"
+      vinc_dica=""
+      case "$vinc_cria" in "test(red)"*) [ -z "${AGENTIC_SERIE:-}" ] || vinc_dica=" — teste do RED de uma task anterior: na série, use → test:" ;; esac
+      echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria$vinc_dica"
     done
+  done
+}
+# vinculo_confere_todos: o vinculo_confere de cada task de vinc_tasks, com os CA dela (CA1 de uma task não se confunde
+# com o CA1 de outra). Task sem CA, ou sem nenhuma anotação (anterior a esta versão do kit), não é conferida.
+vinculo_confere_todos() {
+  printf '%s\n' "$vinc_tasks" | while IFS= read -r vinc_tt; do
+    [ -n "$vinc_tt" ] && [ -f "$vinc_tt" ] || continue
+    vinc_carrega "$vinc_tt"
+    [ -n "$vinc_ca" ] || continue
+    [ "$(printf '%s\n' "$vinc_ca" | grep -c -e '→ test:' -e "$vinc_exist")" -gt 0 ] || continue
+    # Na série, a linha que não cita a task ganha o caminho dela (CA1 existe em todas).
+    if [ -n "${AGENTIC_SERIE:-}" ]; then
+      vinculo_confere | while IFS= read -r vinc_lb; do
+        case "$vinc_lb" in *"$vinc_tt"*) echo "$vinc_lb" ;; *) echo "$vinc_lb (task $vinc_tt)" ;; esac
+      done
+    else
+      vinculo_confere
+    fi
+  done
+}
+# vinculo_avisos: avisa cada task com CA e sem nenhuma anotação.
+vinculo_avisos() {
+  printf '%s\n' "$vinc_tasks" | while IFS= read -r vinc_tt; do
+    [ -n "$vinc_tt" ] && [ -f "$vinc_tt" ] || continue
+    vinc_carrega "$vinc_tt"
+    [ -n "$vinc_ca" ] || continue
+    [ "$(printf '%s\n' "$vinc_ca" | grep -c -e '→ test:' -e "$vinc_exist")" -gt 0 ] && continue
+    echo "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado${AGENTIC_SERIE:+ ($vinc_tt)}"
   done
 }
 if [ -z "$reds" ]; then
@@ -181,7 +227,7 @@ if [ -z "$reds" ]; then
   if [ -n "$vinc_ca" ] && [ -z "$vinc_precisa_red" ]; then
     # Só CA sem teste (nenhum) ou de não regressão (existente): não há o que o RED provar, mas o vínculo vale.
     vinc_tocados=""
-    vinc_saida=$(vinculo_confere)
+    vinc_saida=$(vinculo_confere_todos)
     [ -z "$vinc_saida" ] || { printf '%s\n' "$vinc_saida"; exit 1; }
   elif [ -n "$vinc_ca" ]; then
     gr_nao=""
@@ -589,21 +635,15 @@ EOT
   done < "$lista"
 done
 
-# --- Vínculo CA -> teste (task da branch): cada CA da seção precisa de uma anotação do cabeçalho (5), conferida
-# pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit) só gera aviso; branch sem task
-# (trilha rápida) não é checada.
-# (vinc_task é resolvida antes da lista de commits RED.)
-if [ -n "$vinc_task" ]; then
-  if [ -n "$vinc_ca" ]; then
-    vinc_ann=$(printf '%s\n' "$vinc_ca" | grep -c -e '→ test:' -e "$vinc_exist")
-    if [ "$vinc_ann" -eq 0 ]; then
-      echo "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado"
-    else
-      vinc_tocados=$(for c in $reds; do git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
-      vinculo_confere > "$lista"
-      if [ -s "$lista" ]; then cat "$lista"; status=1; fi
-    fi
-  fi
+# --- Vínculo CA -> teste (task da branch, ou cada task da série do PR por intent): cada CA da seção precisa de uma
+# anotação do cabeçalho (5), conferida pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit)
+# só gera aviso; branch sem task (trilha rápida) não é checada.
+# (vinc_tasks é resolvida antes da lista de commits RED.)
+if [ -n "$vinc_tasks" ]; then
+  vinc_tocados=$(for c in $reds; do git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
+  vinculo_avisos
+  vinculo_confere_todos > "$lista"
+  if [ -s "$lista" ]; then cat "$lista"; status=1; fi
 fi
 rm -f "$lista" "$pend" "$saida_ex"
 exit $status

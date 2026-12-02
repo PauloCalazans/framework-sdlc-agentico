@@ -19,6 +19,7 @@ CMD_VERIFY_RAPIDO=""
 CMD_VALIDA_CONTRATO=""
 CAMINHOS_N3=""
 GITLEAKS_BIN="gitleaks"
+PR_POR="task"
 # Executores TESTE_<n>_* só valem do agentic/config (superfície protegida): os herdados do ambiente são apagados.
 for agentic_v in $(set | sed -nE 's/^(TESTE_[0-9]+_(PADROES|PREPARO|COMANDO|RC_RED))=.*/\1/p'); do
   unset "$agentic_v"
@@ -57,6 +58,59 @@ agentic_task_da_branch() {
   return 0
 }
 
+# agentic_pr_por: "task" (padrão; ausente ou vazio) ou "intent" (um PR por spec, tasks numa série de branches
+# empilhadas; ciclo, "PR por intent"). Tira \r e espaço nas pontas. Outro valor: BLOQUEADO em stderr e retorno 1
+# (sem exit: quem chama em $(…) decide).
+agentic_pr_por() {
+  agentic_pp=$(printf '%s' "${PR_POR:-}" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  case "$agentic_pp" in
+    ""|task) echo task ;;
+    intent) echo intent ;;
+    *) echo "agentic: BLOQUEADO — PR_POR inválido: '$agentic_pp' (aceitos: task, intent)" >&2; return 1 ;;
+  esac
+}
+
+# agentic_base_da <task.md>: a **Base:** declarada na task, sem crases, \r nem espaço nas pontas; vazio se não há.
+agentic_base_da() {
+  sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$1" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//'
+}
+
+# agentic_rel <caminho>: o caminho relativo à raiz, sem ./ no início (absoluto dentro da raiz vira relativo), como os
+# caminhos que agentic_task_da_branch devolve; comparar a spec de duas tasks é comparar texto.
+agentic_rel() {
+  agentic_rl=$1
+  case "$agentic_rl" in "$agentic_raiz"/*) agentic_rl=${agentic_rl#"$agentic_raiz"/} ;; esac
+  while :; do case "$agentic_rl" in ./*) agentic_rl=${agentic_rl#./} ;; *) break ;; esac; done
+  printf '%s\n' "$agentic_rl"
+}
+
+# agentic_serie <task.md>: os caminhos da série da task (PR por intent), um por linha, da primeira até ela. Segue a
+# **Base:** até a task cujo **Branch:** casa, só pelos arquivos de task (sem depender de ref local ou remota).
+# Retorna 1, com BLOQUEADO em stderr, quando uma **Base:** não tem task, aponta para outra spec ou fecha um ciclo.
+agentic_serie() {
+  agentic_s_t=$(agentic_rel "$1"); agentic_s_lista=$agentic_s_t
+  while :; do
+    agentic_s_b=$(agentic_base_da "$agentic_s_t")
+    [ -n "$agentic_s_b" ] || break
+    agentic_s_a=$(agentic_task_da_branch "$agentic_s_b")
+    if [ -z "$agentic_s_a" ]; then
+      echo "agentic: BLOQUEADO — série: **Base:** $agentic_s_b de $agentic_s_t sem task com esse **Branch:**" >&2
+      return 1
+    fi
+    if [ "$(dirname "$(dirname "$agentic_s_a")")" != "$(dirname "$(dirname "$agentic_s_t")")" ]; then
+      echo "agentic: BLOQUEADO — série: $agentic_s_t e $agentic_s_a são de specs diferentes" >&2
+      return 1
+    fi
+    if printf '%s\n' "$agentic_s_lista" | grep -qxF -- "$agentic_s_a"; then
+      echo "agentic: BLOQUEADO — série: ciclo em **Base:** a partir de $1" >&2
+      return 1
+    fi
+    agentic_s_lista=$(printf '%s\n%s' "$agentic_s_a" "$agentic_s_lista")
+    agentic_s_t=$agentic_s_a
+  done
+  printf '%s\n' "$agentic_s_lista"
+}
+
 # agentic_raiz_principal: a árvore principal do repositório (a primeira de git worktree list), também quando o script
 # roda num worktree; sem ela, a raiz atual.
 agentic_raiz_principal() {
@@ -79,8 +133,10 @@ agentic_auto_ligado() { [ "$(agentic_auto_chave enabled)" = true ]; }
 
 # agentic_base_task: imprime a ref da **Base:** da task da branch atual (branch empilhada) enquanto ela
 # não estiver integrada na principal (local ou origin/); senão, nada (quem chama cai para a principal). Nunca falha.
-# Com $1 (caminho de uma task), usa essa task em vez de procurar pela branch.
+# Com $1 (caminho de uma task), usa essa task em vez de procurar pela branch. Com PR_POR=intent, nada: a série
+# inteira é conferida contra a principal (ciclo, "PR por intent").
 agentic_base_task() {
+  [ "$(agentic_pr_por 2>/dev/null)" = intent ] && return 0
   agentic_t=${1:-}
   [ -n "$agentic_t" ] || agentic_t=$(agentic_task_da_branch)
   [ -n "$agentic_t" ] || return 0

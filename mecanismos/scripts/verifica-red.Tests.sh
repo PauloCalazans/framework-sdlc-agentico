@@ -970,4 +970,28 @@ tl_espera 1 "log: RED que passava bloqueia e repete o trecho" vrc "$r"
 tl_contem "últimas 40 linhas" "log: anuncia o trecho repetido"
 tl_contem "saida-do-teste-que-passava" "log: repete a saída da execução"
 
+# --- Série do PR por intent (AGENTIC_SERIE): o vínculo vale para cada task da série, com os CA de cada uma.
+# serie_vinc <linha-CA-da-task-002>: repo do vinculo (task 001, RED toca tests/a.sh e tests/b.sh) com a task 002.
+serie_vinc() {
+  vinculo '- CA1 (R1): a → test: tests/a.sh::um'
+  printf '# Task 002\n**Branch:** feat/soma-2\n**Base:** feat/soma\n\n## Critérios de pronto\n%s\n' "$1" \
+    > "$r/agentic/projeto/specs/x/tasks/002-y.md"
+  git -C "$r" add -A; git -C "$r" commit -q -m "docs: task 002"
+}
+vs() { sh -c "cd '$1' && AGENTIC_SERIE='agentic/projeto/specs/x/tasks/001-x.md
+agentic/projeto/specs/x/tasks/002-y.md' && export AGENTIC_SERIE && sh '$dir/verifica-red.sh'"; }
+serie_vinc '- CA1 (R1): b → test: tests/b.sh::dois'
+tl_espera 0 "série: CA1 de cada task anotado no próprio teste" vs "$r"
+serie_vinc '- CA1 (R1): z → test: tests/z.sh::z'
+tl_espera 1 "série: CA da task 002 aponta teste que nenhum RED tocou" vs "$r"
+tl_contem "tests/z.sh" "série: nomeia o arquivo"
+tl_contem "002-y.md" "série: nomeia a task"
+tl_espera 0 "sem AGENTIC_SERIE: só a task da branch" vv "$r"
+# Teste criado pelo RED de uma task anterior da série: a task seguinte o cita com → test: (o RED da série o tocou).
+serie_vinc '- CA1 (R1): a de novo → test: tests/a.sh::um'
+tl_espera 0 "série: task seguinte cita com → test: o teste do RED da anterior" vs "$r"
+serie_vinc '- CA1 (R1): a de novo → test (existente): tests/a.sh::um'
+tl_espera 1 "série: existente para teste criado por RED da série bloqueia" vs "$r"
+tl_contem "na série, use → test:" "série: a mensagem aponta a forma certa"
+
 tl_fim

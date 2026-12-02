@@ -1,12 +1,35 @@
 #!/bin/sh
-# verifica-escopo.sh <task.md> [base] — falha se a branch altera arquivo fora da seção "## Arquivos" da task.
+# verifica-escopo.sh <task.md>… [base] — falha se a branch altera arquivo fora da seção "## Arquivos" da task. Com
+# várias tasks (a série do PR por intent, todas da mesma spec), o escopo é a união das listas.
 # Ampliar o escopo é Ruling do orquestrador: ele atualiza a lista da task e o próximo commit do papel a inclui.
 . "$(dirname "$0")/lib-agentic.sh"
 cd "$agentic_raiz" || exit 1
-task=${1:-}
-[ -n "$task" ] && [ -f "$task" ] || { echo "uso: verifica-escopo.sh <task.md relativo à raiz> [base]" >&2; exit 2; }
-if [ -n "${2:-}" ]; then
-  base=$(git merge-base HEAD "$2") || agentic_falha "base inválida: $2"
+uso="uso: verifica-escopo.sh <task.md relativo à raiz>… [base]"
+tasks=""; base_arg=""
+for a in "$@"; do
+  if [ -z "$base_arg" ] && [ -f "$a" ] && case "$a" in *.md) true ;; *) false ;; esac; then
+    tasks="$tasks${tasks:+
+}$a"
+  elif [ -z "$base_arg" ] && [ -n "$a" ]; then
+    base_arg=$a
+  else
+    echo "$uso" >&2; exit 2
+  fi
+done
+[ -n "$tasks" ] || { echo "$uso" >&2; exit 2; }
+task=$(printf '%s\n' "$tasks" | head -n 1)
+dir_spec=$(dirname "$(dirname "$task")")
+printf '%s\n' "$tasks" | while IFS= read -r t; do
+  [ "$(dirname "$(dirname "$t")")" = "$dir_spec" ] || exit 1
+done || { echo "$uso — as tasks precisam ser da mesma spec" >&2; exit 2; }
+if [ "$(printf '%s\n' "$tasks" | wc -l)" -gt 1 ]; then
+  rotulo="série: $(printf '%s\n' "$tasks" | tr '\n' ' ' | sed 's/ $//')"
+  rotulo_fora="da série $(printf '%s\n' "$tasks" | tr '\n' ' ' | sed 's/ $//')"
+else
+  rotulo=$task; rotulo_fora="de $task"
+fi
+if [ -n "$base_arg" ]; then
+  base=$(git merge-base HEAD "$base_arg") || agentic_falha "base inválida: $base_arg"
 else
   base=$(agentic_base)
 fi
@@ -14,9 +37,9 @@ fi
 git rev-parse --verify -q "$base^{commit}" >/dev/null || agentic_falha "base inválida: $base"
 
 set -f  # padrões com glob não podem ser expandidos contra o disco
-padroes=$(sed -n '/^## Arquivos/,/^## /p' "$task" \
-  | sed -n 's/^[[:space:]]*-[[:space:]]*`\{0,1\}\([^` ]*\)`\{0,1\}.*/\1/p')
-dir_spec=$(dirname "$(dirname "$task")")
+padroes=$(printf '%s\n' "$tasks" | while IFS= read -r t; do
+  sed -n '/^## Arquivos/,/^## /p' "$t" | sed -n 's/^[[:space:]]*-[[:space:]]*`\{0,1\}\([^` ]*\)`\{0,1\}.*/\1/p'
+done)
 # Intent referenciado pela spec da task (só ele é isento, não todo agentic/projeto/intent/): o Gate 1 o commita na branch.
 intent_spec=
 if [ -f "$dir_spec/spec.md" ]; then
@@ -46,9 +69,9 @@ fora=$(
 )
 
 if [ -n "$fora" ]; then
-  echo "agentic: BLOQUEADO — arquivos fora do escopo de $task:"
+  echo "agentic: BLOQUEADO — arquivos fora do escopo $rotulo_fora:"
   printf '%s\n' "$fora"
   echo "Ampliar o escopo é decisão do orquestrador (Ruling): pare e pergunte; ele acrescenta o arquivo em '## Arquivos' da task."
   exit 1
 fi
-echo "escopo: OK ($task)"
+echo "escopo: OK ($rotulo)"

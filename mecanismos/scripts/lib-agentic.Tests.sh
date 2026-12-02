@@ -53,6 +53,41 @@ printf '# T\n**Branch:** `x/002`\n**Base:** `x/001`\n' > "$r/agentic/projeto/spe
 git -C "$r" add -A; git -C "$r" commit -q -m "task 003"
 git -C "$r" checkout -q -b x/002
 tl_espera 0 "base_task: **Branch:** e **Base:** entre crases" lib '[ "$(agentic_base_task)" = x/001 ]'
+printf 'DIRS_TESTE="tests/"\nPR_POR="intent"\n' > "$r/agentic/config"
+tl_espera 0 "base_task: PR_POR=intent ignora a **Base:** (compara com a principal)" lib '[ -z "$(agentic_base_task)" ]'
+
+# PR_POR (PR por intent): ausente = task; CRLF tolerado; valor fora da lista bloqueia.
+cfg 'DIRS_TESTE="tests/"'
+tl_espera 0 "pr_por: sem chave = task" lib '[ "$(agentic_pr_por)" = task ]'
+cfg 'PR_POR="intent"'
+tl_espera 0 "pr_por: intent" lib '[ "$(agentic_pr_por)" = intent ]'
+r=$(tl_repo); mkdir -p "$r/agentic"; printf 'PR_POR="intent"\r\n' > "$r/agentic/config"
+tl_espera 0 "pr_por: intent com CRLF no config" lib '[ "$(agentic_pr_por)" = intent ]'
+cfg 'PR_POR="pr"'
+tl_espera 1 "pr_por: valor inválido bloqueia" lib 'agentic_pr_por'
+tl_contem "PR_POR inválido: 'pr'" "pr_por: nomeia o valor inválido"
+
+# agentic_serie: da primeira task à dada, seguindo **Base:** → **Branch:**, só pelos arquivos de task.
+cfg 'DIRS_TESTE="tests/"'
+t=agentic/projeto/specs/x/tasks
+mkdir -p "$r/$t" "$r/agentic/projeto/specs/y/tasks"
+printf '# T\n**Branch:** x/001\n' > "$r/$t/001-a.md"
+printf '# T\n**Branch:** x/002\n**Base:** x/001\n' > "$r/$t/002-b.md"
+printf '# T\r\n**Branch:** x/003\r\n**Base:** `x/002` \r\n' > "$r/$t/003-c.md"
+tl_espera 0 "serie: três tasks encadeadas, Base com crases, espaço e CRLF" lib "[ \"\$(agentic_serie $t/003-c.md | tr '\n' ' ')\" = '$t/001-a.md $t/002-b.md $t/003-c.md ' ]"
+tl_espera 0 "serie: caminho com ./ (verify --task) é normalizado" lib "[ \"\$(agentic_serie ./$t/003-c.md | tr '\n' ' ')\" = '$t/001-a.md $t/002-b.md $t/003-c.md ' ]"
+tl_espera 0 "serie: caminho absoluto é normalizado" lib "[ \"\$(agentic_serie \"\$agentic_raiz/$t/002-b.md\" | tr '\n' ' ')\" = '$t/001-a.md $t/002-b.md ' ]"
+tl_espera 0 "serie: task sem Base = só ela" lib "[ \"\$(agentic_serie $t/001-a.md)\" = $t/001-a.md ]"
+printf '# T\n**Branch:** x/004\n**Base:** x/999\n' > "$r/$t/004-d.md"
+tl_espera 1 "serie: Base sem task bloqueia" lib "agentic_serie $t/004-d.md"
+tl_contem "sem task com esse **Branch:**" "serie: diz que a Base não tem task"
+printf '# T\n**Branch:** y/002\n**Base:** x/001\n' > "$r/agentic/projeto/specs/y/tasks/002-b.md"
+tl_espera 1 "serie: Base de outra spec bloqueia" lib "agentic_serie agentic/projeto/specs/y/tasks/002-b.md"
+tl_contem "specs diferentes" "serie: diz que as specs diferem"
+printf '# T\n**Branch:** x/005\n**Base:** x/006\n' > "$r/$t/005-e.md"
+printf '# T\n**Branch:** x/006\n**Base:** x/005\n' > "$r/$t/006-f.md"
+tl_espera 1 "serie: ciclo bloqueia" lib "agentic_serie $t/006-f.md"
+tl_contem "ciclo" "serie: diz que há ciclo"
 
 # agentic_auto_chave (auditoria A3): o auto-mode é o da árvore principal, também num worktree; o do worktree é ignorado.
 cfg 'DIRS_TESTE="tests/"'

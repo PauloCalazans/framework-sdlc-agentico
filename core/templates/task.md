@@ -4,7 +4,7 @@
 **Status:** pendente
 <!-- pendente | em-revisão | publicada  (em-andamento e integrada não são escritos: derivam do git) -->
 **Branch:** <spec>/<NNN>-<nome>
-<!-- Branch empilhada (modo automático, só com plataforma de PR, task anterior ainda não integrada): acrescente a linha **Base:** <branch da task anterior>. -->
+<!-- Branch empilhada (só com plataforma de PR: modo automático com a task anterior ainda não integrada, ou PR_POR=intent a partir da 2ª task da spec): acrescente a linha **Base:** <branch da task anterior>. -->
 
 ## Objetivo
 <uma frase>

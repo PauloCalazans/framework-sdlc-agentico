@@ -33,6 +33,16 @@ printf '# Registro de decisões\n' > "$r/agentic/projeto/decisoes.md"
 git -C "$r" add -A
 git -C "$r" add --chmod=+x agentic/mecanismos/githooks/pre-commit agentic/mecanismos/githooks/pre-merge-commit agentic/mecanismos/githooks/pre-push
 tl_espera 0 "instância completa passa" sh "$dir/checa-instancia.sh" "$r"
+# PR por intent só com plataforma de PR: sem plataforma, avisa (não bloqueia).
+cp "$r/agentic/config" "$r/.config"; cp "$r/AGENTS.md" "$r/.agents-md"
+printf 'PR_POR="intent"\n' >> "$r/agentic/config"
+sed -i 's/^- Plataforma de PR: .*/- Plataforma de PR: nenhuma/' "$r/AGENTS.md"
+tl_espera 0 "PR_POR=intent sem plataforma de PR: só aviso" sh "$dir/checa-instancia.sh" "$r"
+tl_contem "AVISO: PR_POR=intent" "PR_POR=intent sem plataforma: avisa"
+sed -i 's/^- Plataforma de PR: .*/- Plataforma de PR: GitHub/' "$r/AGENTS.md"
+tl_espera 0 "PR_POR=intent com plataforma de PR" sh "$dir/checa-instancia.sh" "$r"
+tl_nao_contem "AVISO: PR_POR=intent" "PR_POR=intent com plataforma: sem aviso"
+cp "$r/.config" "$r/agentic/config"; cp "$r/.agents-md" "$r/AGENTS.md"; rm "$r/.config" "$r/.agents-md"
 # Auditoria A12: agentic/config com CRLF põe \r nos valores (BRANCH_PRINCIPAL="main\r").
 cp "$r/agentic/config" "$r/.config"; sed -i 's/$/\r/' "$r/agentic/config"
 tl_espera 1 "agentic/config com CRLF é problema" sh "$dir/checa-instancia.sh" "$r"

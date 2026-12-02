@@ -17,6 +17,12 @@ done
   problema "decisões ausentes: crie agentic/projeto/decisoes/ (um arquivo <slug>.md por decisão) ou mantenha agentic/projeto/decisoes.md (instância antiga)"
 # auto-mode é local, por dev (fora do git): ausente só desliga o modo automático.
 [ -f agentic/auto-mode ] || aviso "agentic/auto-mode ausente (local, por dev; modo automático desligado): cp agentic/processo/templates/auto-mode agentic/auto-mode"
+# PR por intent só com plataforma de PR (ciclo, "PR por intent"); a plataforma está em prosa no AGENTS.md: só avisa.
+if [ -f agentic/config ] && [ -f AGENTS.md ] \
+  && [ "$(sed -n 's/^PR_POR=//p' agentic/config | tail -n 1 | tr -d '\r"'"'"' ')" = intent ] \
+  && tr -d '\r`' < AGENTS.md | grep -qiE '^- Plataforma de PR:[[:space:]]*nenhuma[[:space:]]*$'; then
+  aviso "PR_POR=intent no agentic/config com 'Plataforma de PR: nenhuma' no AGENTS.md: o PR por intent só vale com plataforma de PR (agentic/processo/ciclo.md, \"PR por intent\")"
+fi
 
 for p in dominio arquiteto testes dev revisor; do
   [ -f "agentic/processo/papeis/$p.md" ] && [ -f ".claude/agents/$p.md" ] || problema "papel incompleto: $p"

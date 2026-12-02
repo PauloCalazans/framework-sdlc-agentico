@@ -132,6 +132,44 @@ git -C "$r" branch -q -d x/001
 tl_espera 0 "**Base:** removida depois da integração: compara com a principal" sh -c "cd '$r' && sh '$dir/verify.sh'"
 tl_contem "escopo: OK" "base removida: escopo verificado"
 
+# PR por intent (PR_POR=intent): a série é conferida contra a principal, pelos arquivos de task, sem depender da ref
+# da branch anterior (o mesmo resultado local e na CI).
+prepara_intent() {
+  r=$(prepara)
+  git -C "$r" checkout -q main
+  printf '%s\n' "${1:-PR_POR=\"intent\"}" >> "$r/agentic/config"
+  printf '# T2\n**Status:** pendente\n**Branch:** x/002\n**Base:** x/001\n\n## Arquivos\n- src/*\n' > "$r/agentic/projeto/specs/x/tasks/002-t.md"
+  git -C "$r" add -A; git -C "$r" commit -q -m "config e tasks"
+  git -C "$r" branch -q -f x/001 main; git -C "$r" checkout -q x/001
+  printf 'a\n' > "$r/tests/a.txt"; git -C "$r" add -A; git -C "$r" commit -q -m "task 1"
+  git -C "$r" checkout -q -b x/002
+  mkdir -p "$r/src"; printf 'b\n' > "$r/src/b.txt"; git -C "$r" add -A; git -C "$r" commit -q -m "task 2"
+}
+prepara_intent
+tl_espera 0 "intent: série com a branch anterior presente" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "série: 2 tasks" "intent: declara a série"
+tl_contem "escopo: OK (série:" "intent: escopo pela união da série"
+tl_nao_contem "branch empilhada" "intent: não compara com a **Base:**"
+git -C "$r" checkout -q x/001; printf 'c\n' > "$r/tests/a2.txt"; git -C "$r" add -A; git -C "$r" commit -q -m "correção 1"
+git -C "$r" checkout -q x/002; git -C "$r" merge -q --no-edit x/001 >/dev/null 2>&1
+tl_espera 0 "intent: correção da anterior trazida por merge" sh -c "cd '$r' && sh '$dir/verify.sh'"
+git -C "$r" branch -q -D x/001
+tl_espera 0 "intent: série sem a branch anterior (CI)" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "série: 2 tasks" "intent sem a anterior: declara a série"
+tl_contem "escopo: OK (série:" "intent sem a anterior: mesmo escopo"
+mkdir -p "$r/outro"; printf 'c\n' > "$r/outro/c.txt"
+tl_espera 1 "intent: arquivo fora da união" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "outro/c.txt" "intent: nomeia o arquivo fora"
+prepara_intent; git -C "$r" checkout -q x/001
+tl_espera 0 "intent: primeira task (sem **Base:**) segue o caminho de hoje" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_nao_contem "série:" "intent: primeira task sem linha de série"
+git -C "$r" checkout -q -b sem-task
+tl_espera 0 "intent: branch sem task" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "escopo: nenhuma task associada" "intent sem task: escopo pulado como hoje"
+prepara_intent 'PR_POR="pr"'
+tl_espera 1 "PR_POR inválido bloqueia" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_contem "PR_POR inválido" "PR_POR inválido: diz por quê"
+
 # Etapas na ordem barata: hooks, escopo, decisões, red, stack, skip.
 r=$(prepara)
 tl_espera 0 "etapas na ordem barata" sh -c "cd '$r' && sh '$dir/verify.sh'"

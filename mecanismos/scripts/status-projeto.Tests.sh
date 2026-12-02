@@ -149,6 +149,14 @@ git -C "$r5" checkout -q main
 tl_espera 0 "status com um commit além do Gate 1" sh -c "cd '$r5' && sh '$dir/status-projeto.sh'"
 tl_contem "002-b.md: em-andamento (derivado do git)" "um commit além do Gate 1 na empilhada: em andamento"
 tl_contem "001-a.md: pendente" "a base continua pendente"
+# PR por intent: a última branch da série publica todas as tasks num commit; o merge sem squash as integra.
+git -C "$r5" checkout -q pedidos/002
+sed -i.bak 's/^\*\*Status:\*\* pendente$/**Status:** publicada/' "$r5/$t/001-a.md" "$r5/$t/002-b.md"; rm -f "$r5/$t"/*.bak
+git -C "$r5" add -A; git -C "$r5" commit -q -m "docs(task): pedidos publicada"
+git -C "$r5" checkout -q main; git -C "$r5" merge -q --no-ff pedidos/002 -m "integra a série" >/dev/null 2>&1
+tl_espera 0 "intent: série publicada num commit e integrada" sh -c "cd '$r5' && sh '$dir/status-projeto.sh'"
+tl_contem "001-a.md: integrada (derivado do git)" "intent: a primeira task da série integrada"
+tl_contem "002-b.md: integrada (derivado do git)" "intent: a última task da série integrada"
 
 # A principal local é comparada com a remota (último fetch, sem rede): branch já integrada no remoto não aparece
 # à frente, principal atrasada é avisada e branch com a remota apagada é apontada.
