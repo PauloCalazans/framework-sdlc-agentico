@@ -318,6 +318,9 @@ tl_espera 0 "PR por intent: chave no config, padrão task" tem bootstrap/config.
 tl_espera 0 "PR por intent: regra no ciclo" tem core/processo/ciclo.md '**PR por intent:**'
 tl_espera 0 "PR por intent: série contra a principal (ciclo)" tem core/processo/ciclo.md 'união dos `## Arquivos` da série'
 tl_espera 0 "PR por intent: fase 6 da tabela" tem core/processo/ciclo.md 'com `PR_POR=intent`, um PR por série'
+tl_espera 0 "PR por intent: task intermediária sem push (ciclo)" tem core/processo/ciclo.md 'fica `em-revisão`, sem push nem PR'
+tl_espera 0 "PR por intent: task intermediária sem push (/nova-task)" tem adapters/claude-code/commands/nova-task.md 'fica `em-revisão`, sem push nem PR'
+tl_espera 0 "PR por intent: push da série nenhum antes da última" nenhum 'em-revisão. e a branch vai por push' core adapters bootstrap
 tl_espera 0 "PR por intent: só com plataforma (ciclo)" tem core/processo/ciclo.md '`PR_POR=intent` só com plataforma de PR'
 tl_espera 0 "PR por intent: AGENTS.md" tem core/templates/AGENTS.md 'PR_POR'
 tl_espera 0 "PR por intent: template de PR" tem core/templates/pr.md 'PR_POR=intent'
