@@ -184,3 +184,17 @@ VERIFY_REVISOR="completo"
 - [ ] **Passo 1:** `git fetch origin` e `git log --oneline HEAD..origin/main` — se houver commit novo, `git merge origin/main` (sem rebase) e repetir os testes das tasks 1 e 2.
 - [ ] **Passo 2:** `sh scripts/verify.sh > /tmp/verify-final.txt 2>&1; tail -5 /tmp/verify-final.txt` (leva mais de 10 min; rode em primeiro plano, com tempo limite de 30 min) — esperado: última linha `verify: OK`.
 - [ ] **Passo 3:** relatório final ao coordenador: SHAs dos commits, `git diff --stat origin/main...HEAD`, as últimas 5 linhas do `scripts/verify.sh` e qualquer passo deste plano que não deu como esperado (com a saída).
+
+---
+
+## Ajustes da revisão de 2026-12-16 (mesma branch)
+
+**Fonte:** duas notas do vault vindas da instância que vai validar a branch: o completo antes do PR da série (2026-12-15, 125 min, um defeito da série achado só no fim) e a revisão desta branch contra a mesma série (2026-12-16).
+
+1. **O rápido confere os marcadores novos do `skip`.** `verifica-skip.sh --marcadores` roda só a varredura de marcadores; o relatório JUnit, que só a stack completa produz, fica para o completo. O `--rapido` (laço do `dev` e revisor no rápido) ganha a etapa `skip-marcadores`.
+   *Por quê:* o único defeito da série era uma linha nova de teste desabilitado. Ela passou por três revisões `diff` no rápido e só o completo do fim a achou, 3 dias depois.
+2. **`VERIFY_REVISOR=rapido` exige recorte pelo diff.** O verify exporta `AGENTIC_ALTERADOS` para os comandos da stack: um arquivo com os caminhos alterados contra a base (commits, árvore e não rastreados), um por linha. Com `rapido`, o `verify.sh --revisor` bloqueia se o `CMD_VERIFY_RAPIDO` não cita `AGENTIC_ALTERADOS`.
+   *Por quê:* a condição estava só num comentário, e na instância o rápido é fixo (`--only=contratos,scripts`): o revisor aprovaria sem testar a mudança.
+3. **PR por intent: a falha do completo que vem de uma task anterior volta à última task.** A correção entra na branch da última task, que leva a série ao PR, e conta para a 3ª devolução dela. O escopo é a união dos `## Arquivos` da série, e o orquestrador confere com `verifica-escopo.sh` sobre as tasks da série.
+   *Por quê:* o texto não dizia qual task recebe a devolução, em que branch entra a correção nem em que contagem.
+4. **Fora do kit:** acrescentar a chave ao `agentic/config` da instância é ação humana (o agente não grava o arquivo).
