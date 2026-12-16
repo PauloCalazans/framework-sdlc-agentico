@@ -5,7 +5,7 @@ Leia `AGENTS.md`, na raiz, antes de qualquer trabalho: é a fonte de verdade des
 Regras que valem sempre:
 - Nunca faça merge na branch principal nem altere permissões do agente, `agentic/config`, `agentic/auto-mode` ou `agentic/mecanismos/`.
 - Só o orquestrador cria branch: uma por task, com o nome exato do `**Branch:**` da task (trilha rápida: uma por mudança). Nenhum papel cria branch, faz push ou abre PR.
-- Nunca afirme sucesso sem ter visto a saída da verificação do seu passo: `VERIFY: OK` do `sh agentic/mecanismos/scripts/verify.sh` (revisor `diff` e orquestrador antes do PR), `VERIFY RÁPIDO: OK` do `verify.sh --rapido` (`dev`, no laço) ou o `verifica-red.sh` verde (`testes`, depois do RED) — `agentic/processo/ciclo.md`, "Verificação". Numa branch com nome imposto pela ferramenta (ex.: `copilot/…`), rode `sh agentic/mecanismos/scripts/verify.sh --task <caminho da task>`.
+- Nunca afirme sucesso sem ter visto a saída da verificação do seu passo: `VERIFY: OK` do `sh agentic/mecanismos/scripts/verify.sh` (orquestrador antes do PR; o revisor `diff` roda `verify.sh --revisor` e vê a linha do nível que rodou), `VERIFY RÁPIDO: OK` do `verify.sh --rapido` (`dev`, no laço) ou o `verifica-red.sh` verde (`testes`, depois do RED) — `agentic/processo/ciclo.md`, "Verificação". Numa branch com nome imposto pela ferramenta (ex.: `copilot/…`), rode `sh agentic/mecanismos/scripts/verify.sh --task <caminho da task>`.
 - Nunca altere nem desabilite testes de um commit `test(red):` (única exceção: a remoção autorizada pelo `testes`, `agentic/processo/ciclo.md`, "Remoção de comportamento").
 
 Início da sessão do orquestrador: rode `sh agentic/mecanismos/scripts/status-projeto.sh` antes de escolher a task (no Copilot nenhum hook o injeta).

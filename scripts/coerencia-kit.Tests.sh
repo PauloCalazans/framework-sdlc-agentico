@@ -222,8 +222,17 @@ tl_espera 0 "coerência: Ao receber pede o rápido no laço" tem core/templates/
 tl_espera 0 "coerência: Ao receber pede o completo uma vez antes do PR" tem core/templates/brief.md 'verify.sh` completo, uma vez'
 tl_espera 1 "coerência: Ao receber não pede o completo antes de despachar o revisor diff" tem core/templates/brief.md 'antes de despachar o revisor `diff`'
 tl_espera 0 "coerência: Ao receber manda verifica-red depois do RED" tem core/templates/brief.md 'depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`'
-tl_espera 0 "coerência: ciclo descreve os níveis (completo só no revisor diff e antes do PR)" tem core/processo/ciclo.md 'o completo roda só no revisor `diff` (ele mesmo, nunca `--rapido`) e uma vez, pelo orquestrador, antes do PR'
-tl_espera 0 "coerência: revisor roda o verify completo, nunca --rapido" tem core/papeis/revisor.md 'Rode o `verify.sh` completo você mesmo — nunca `--rapido`'
+tl_espera 0 "coerência: ciclo descreve os níveis (revisor diff usa verify.sh --revisor)" tem core/processo/ciclo.md 'o revisor `diff` roda `verify.sh --revisor`'
+tl_espera 0 "coerência: revisor roda verify.sh --revisor" tem core/papeis/revisor.md 'Rode `verify.sh --revisor` você mesmo'
+tl_espera 0 "coerência: config.padrao tem VERIFY_REVISOR" tem bootstrap/config.padrao 'VERIFY_REVISOR="completo"'
+tl_espera 0 "coerência: entrevista pergunta o nível do revisor" tem bootstrap/entrevista.md 'VERIFY_REVISOR'
+tl_espera 0 "coerência: ninguém manda o revisor ao completo com nunca --rapido" nenhum 'nunca `--rapido`' core adapters bootstrap docs/exemplos-brief
+tl_espera 0 "coerência: brief do revisor diff roda --revisor" tem core/templates/brief.md 'verify.sh --revisor'
+tl_espera 0 "coerência: dev cita o nível do revisor" tem core/papeis/dev.md 'verify.sh --revisor'
+tl_espera 0 "coerência: /verify do claude aceita --revisor" tem adapters/claude-code/commands/verify.md '--revisor'
+tl_espera 0 "coerência: /verify do copilot aceita --revisor" tem adapters/copilot/prompts/verify.prompt.md '--revisor'
+tl_espera 0 "coerência: exemplo 05-revisor-diff-brief roda --revisor" tem docs/exemplos-brief/05-revisor-diff-brief.md 'verify.sh --revisor'
+tl_espera 0 "coerência: exemplo 07-revisor-diff-brief roda --revisor" tem docs/exemplos-brief/07-revisor-diff-brief.md 'verify.sh --revisor'
 tl_espera 1 "coerência: dev não exige o completo antes de devolver" tem core/papeis/dev.md 'antes de devolver'
 tl_espera 0 "coerência: testes prova o RED com verifica-red, sem verify completo" tem core/papeis/testes.md 'verifica-red.sh` verde; o verify completo não é exigido de você'
 tl_espera 0 "coerência: verifica-artefato na árvore do autor (brief)" tem core/templates/brief.md '`cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh'
@@ -690,7 +699,7 @@ tl_espera 0 "exemplos de brief: testes prova o RED" tem docs/exemplos-brief/03-t
 tl_espera 0 "exemplos de brief: dev no laço usa --rapido" tem docs/exemplos-brief/04-dev-brief.md 'verify.sh --rapido'
 tl_espera 0 "exemplos de brief: parecer com a coluna Causa" tem docs/exemplos-brief/07-revisor-diff-parecer.md '| ID | Classe | Causa | Onde | Problema | Evidência |'
 for e in python-cli-novo node-servico-existente; do
-  for k in CMD_TESTE_ARQUIVO CMD_VERIFY_RAPIDO CMD_VALIDA_CONTRATO CAMINHOS_N3 'Time:'; do
+  for k in CMD_TESTE_ARQUIVO CMD_VERIFY_RAPIDO VERIFY_REVISOR CMD_VALIDA_CONTRATO CAMINHOS_N3 'Time:'; do
     tl_espera 0 "exemplo $e: respostas com $k" tem exemplos/$e/agentic/projeto/bootstrap-respostas.md "$k"
   done
 done

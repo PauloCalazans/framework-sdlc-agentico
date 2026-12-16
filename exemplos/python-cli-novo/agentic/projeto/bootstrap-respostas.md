@@ -12,6 +12,7 @@
 - Operação: branch principal `main`; sem plataforma de PR (integração local com `git merge --ff-only`); sem CI; Gate 1 e Gate 2 aprovados pelo mantenedor; modo automático desligado.
 - CMD_TESTE_ARQUIVO = `python -m unittest {}` (um arquivo de teste por caminho).
 - CMD_VERIFY_RAPIDO = `python -m unittest discover -s tests -q` (o laço do `dev`, sem o compileall).
+- VERIFY_REVISOR = `completo` (o completo do exemplo leva poucos segundos).
 - CMD_VALIDA_CONTRATO = `python -m compileall -q src` (o contrato executável compila).
 - CAMINHOS_N3 = (vazio: nenhum caminho do projeto dispara N3 além dos gatilhos genéricos).
 - Branches protegidas: `main`.
