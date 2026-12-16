@@ -70,6 +70,16 @@ agentic_pr_por() {
   esac
 }
 
+# agentic_verify_revisor: "completo" (padrão; ausente ou vazio) ou "rapido" — nível do revisor diff (verify.sh --revisor).
+agentic_verify_revisor() {
+  agentic_vr=$(printf '%s' "${VERIFY_REVISOR:-}" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  case "$agentic_vr" in
+    ""|completo) echo completo ;;
+    rapido) echo rapido ;;
+    *) echo "agentic: BLOQUEADO — VERIFY_REVISOR inválido: '$agentic_vr' (aceitos: completo, rapido)" >&2; return 1 ;;
+  esac
+}
+
 # agentic_base_da <task.md>: a **Base:** declarada na task, sem crases, \r nem espaço nas pontas; vazio se não há.
 agentic_base_da() {
   sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$1" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//'

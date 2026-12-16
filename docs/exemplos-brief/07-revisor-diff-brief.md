@@ -28,7 +28,7 @@ escreve o parecer, fora do worktree. Não corrige e não comita.
 - Nenhum (só arquivos novos): `## Impacto` do design aprovado, sem linha para a task 001.
 
 ## Comandos
-- `sh agentic/mecanismos/scripts/verify.sh 2>&1 | tail -20`, em primeiro plano: a verificação é sua.
+- `sh agentic/mecanismos/scripts/verify.sh --revisor 2>&1 | tail -20`, em primeiro plano: a verificação é sua.
 - Proibido: alterar qualquer arquivo além do parecer, git commit, git push, ler código de dependência.
 
 ## Teto

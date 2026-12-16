@@ -12,6 +12,7 @@
 - Operação: branch principal `main`; sem plataforma de PR (integração local); sem CI; Gates aprovados pelo mantenedor; modo automático desligado.
 - CMD_TESTE_ARQUIVO = `node --test {}` (um arquivo de teste por caminho).
 - CMD_VERIFY_RAPIDO = `node --test` (o laço do `dev`, sem o relatório JUnit).
+- VERIFY_REVISOR = `completo` (o completo do exemplo leva poucos segundos).
 - CMD_VALIDA_CONTRATO = `for f in src/*.js; do node --check "$f" || exit 1; done` (o contrato executável é JavaScript válido).
 - CAMINHOS_N3 = `legado/*` (mudança no legado é decisão do humano).
 - Branches protegidas: `main`.

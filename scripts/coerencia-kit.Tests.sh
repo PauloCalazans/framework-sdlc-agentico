@@ -222,8 +222,27 @@ tl_espera 0 "coerência: Ao receber pede o rápido no laço" tem core/templates/
 tl_espera 0 "coerência: Ao receber pede o completo uma vez antes do PR" tem core/templates/brief.md 'verify.sh` completo, uma vez'
 tl_espera 1 "coerência: Ao receber não pede o completo antes de despachar o revisor diff" tem core/templates/brief.md 'antes de despachar o revisor `diff`'
 tl_espera 0 "coerência: Ao receber manda verifica-red depois do RED" tem core/templates/brief.md 'depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`'
-tl_espera 0 "coerência: ciclo descreve os níveis (completo só no revisor diff e antes do PR)" tem core/processo/ciclo.md 'o completo roda só no revisor `diff` (ele mesmo, nunca `--rapido`) e uma vez, pelo orquestrador, antes do PR'
-tl_espera 0 "coerência: revisor roda o verify completo, nunca --rapido" tem core/papeis/revisor.md 'Rode o `verify.sh` completo você mesmo — nunca `--rapido`'
+tl_espera 0 "coerência: ciclo descreve os níveis (revisor diff usa verify.sh --revisor)" tem core/processo/ciclo.md 'o revisor `diff` roda `verify.sh --revisor`'
+tl_espera 0 "coerência: revisor roda verify.sh --revisor" tem core/papeis/revisor.md 'Rode `verify.sh --revisor` você mesmo'
+tl_espera 0 "coerência: config.padrao tem VERIFY_REVISOR" tem bootstrap/config.padrao 'VERIFY_REVISOR="completo"'
+tl_espera 0 "coerência: entrevista pergunta o nível do revisor" tem bootstrap/entrevista.md 'VERIFY_REVISOR'
+# VERIFY_REVISOR=rapido só com um rápido que recorta pelo diff (AGENTIC_ALTERADOS): o mesmo nome no verify, no ciclo,
+# no config e na entrevista.
+for f in mecanismos/scripts/verify.sh core/processo/ciclo.md bootstrap/config.padrao bootstrap/entrevista.md; do
+  tl_espera 0 "coerência: $f cita AGENTIC_ALTERADOS" tem "$f" 'AGENTIC_ALTERADOS'
+done
+tl_espera 0 "coerência: ciclo diz que o revisor rápido exige recorte pelo diff" tem core/processo/ciclo.md 'só com um `CMD_VERIFY_RAPIDO` que recorta pelo diff'
+# PR por intent: a falha do completo que vem de uma task anterior volta à última task (a branch dela leva a série ao PR),
+# e o orquestrador confere o escopo da série inteira.
+tl_espera 0 "coerência: ciclo diz para qual task volta a falha da série" tem core/processo/ciclo.md 'volta ao `dev` da última task'
+tl_espera 0 "coerência: brief confere o escopo da série na correção" tem core/templates/brief.md 'verifica-escopo.sh <tasks da série, da primeira à última>'
+tl_espera 0 "coerência: ninguém manda o revisor ao completo com nunca --rapido" nenhum 'nunca `--rapido`' core adapters bootstrap docs/exemplos-brief
+tl_espera 0 "coerência: brief do revisor diff roda --revisor" tem core/templates/brief.md 'verify.sh --revisor'
+tl_espera 0 "coerência: dev cita o nível do revisor" tem core/papeis/dev.md 'verify.sh --revisor'
+tl_espera 0 "coerência: /verify do claude aceita --revisor" tem adapters/claude-code/commands/verify.md '--revisor'
+tl_espera 0 "coerência: /verify do copilot aceita --revisor" tem adapters/copilot/prompts/verify.prompt.md '--revisor'
+tl_espera 0 "coerência: exemplo 05-revisor-diff-brief roda --revisor" tem docs/exemplos-brief/05-revisor-diff-brief.md 'verify.sh --revisor'
+tl_espera 0 "coerência: exemplo 07-revisor-diff-brief roda --revisor" tem docs/exemplos-brief/07-revisor-diff-brief.md 'verify.sh --revisor'
 tl_espera 1 "coerência: dev não exige o completo antes de devolver" tem core/papeis/dev.md 'antes de devolver'
 tl_espera 0 "coerência: testes prova o RED com verifica-red, sem verify completo" tem core/papeis/testes.md 'verifica-red.sh` verde; o verify completo não é exigido de você'
 tl_espera 0 "coerência: verifica-artefato na árvore do autor (brief)" tem core/templates/brief.md '`cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh'
@@ -236,6 +255,11 @@ tl_espera 0 "coerência: config.padrao tem CMD_VERIFY_RAPIDO" tem bootstrap/conf
 tl_espera 0 "coerência: entrevista pergunta o comando rápido" tem bootstrap/entrevista.md 'CMD_VERIFY_RAPIDO'
 tl_espera 0 "coerência: dev usa o rápido no laço" tem core/papeis/dev.md 'verify.sh --rapido'
 tl_espera 0 "coerência: /verify do claude aceita --rapido" tem adapters/claude-code/commands/verify.md '--rapido'
+# O rápido confere os marcadores novos do skip (um marcador passou por três revisões diff no rápido e só o completo
+# do fim da série o achou, numa instância, 2026-12-15).
+tl_espera 0 "coerência: ciclo diz que o rápido confere os marcadores do skip" tem core/processo/ciclo.md 'do `skip`, só os marcadores novos'
+tl_espera 0 "coerência: /verify do claude diz que o rápido confere os marcadores" tem adapters/claude-code/commands/verify.md 'do `skip`, só os marcadores novos'
+tl_espera 0 "coerência: verify roda os marcadores no rápido" tem mecanismos/scripts/verify.sh 'etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores'
 tl_espera 0 "coerência: /verify do copilot aceita --rapido" tem adapters/copilot/prompts/verify.prompt.md '--rapido'
 
 # --- Revisão que converge, Task 8: Ruling e em-andamento sem commit próprio; caracterização antes do RED
@@ -690,7 +714,7 @@ tl_espera 0 "exemplos de brief: testes prova o RED" tem docs/exemplos-brief/03-t
 tl_espera 0 "exemplos de brief: dev no laço usa --rapido" tem docs/exemplos-brief/04-dev-brief.md 'verify.sh --rapido'
 tl_espera 0 "exemplos de brief: parecer com a coluna Causa" tem docs/exemplos-brief/07-revisor-diff-parecer.md '| ID | Classe | Causa | Onde | Problema | Evidência |'
 for e in python-cli-novo node-servico-existente; do
-  for k in CMD_TESTE_ARQUIVO CMD_VERIFY_RAPIDO CMD_VALIDA_CONTRATO CAMINHOS_N3 'Time:'; do
+  for k in CMD_TESTE_ARQUIVO CMD_VERIFY_RAPIDO VERIFY_REVISOR CMD_VALIDA_CONTRATO CAMINHOS_N3 'Time:'; do
     tl_espera 0 "exemplo $e: respostas com $k" tem exemplos/$e/agentic/projeto/bootstrap-respostas.md "$k"
   done
 done

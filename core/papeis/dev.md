@@ -33,7 +33,7 @@ O orquestrador cola no brief as linhas que valem para a rodada.
 
 ## Pronto para revisão
 Confira antes de entregar; o revisor confere a mesma lista.
-- `verify.sh --rapido` verde no laço, depois de cada GREEN e REFACTOR; o verify completo roda no revisor `diff` e uma vez antes do PR, não aqui;
+- `verify.sh --rapido` verde no laço, depois de cada GREEN e REFACTOR; o revisor `diff` roda o nível dele (`verify.sh --revisor`) e o completo roda uma vez antes do PR, não aqui;
 - nada feito para casar com o teste (estado estático, valor mágico, resposta fabricada);
 - a forma do perfil é respeitada (camadas, regra fora da apresentação);
 - nada fora do design; divergência é pergunta.

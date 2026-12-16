@@ -47,7 +47,7 @@ projeto" do perfil que se aplicam. Em forma de ação: "PARE e diga", nunca um l
 ## Comandos
 - <comando exato, com saída limitada e em primeiro plano>
 - Quem roda cada verificação longa: <você | o orquestrador>. Exceção: o brief nunca tira do `revisor` modo `diff` o
-  `sh agentic/mecanismos/scripts/verify.sh` completo; ele o roda, em primeiro plano (nos modos `spec`, `design` e `mudanca` não há verify).
+  `sh agentic/mecanismos/scripts/verify.sh --revisor` nem escolhe o nível dele; ele o roda, em primeiro plano (nos modos `spec`, `design` e `mudanca` não há verify).
   Falha do verify atribuída à base, ao ambiente ou a intermitência só com a saída da mesma etapa na base, colada;
   sem ela, o brief não classifica a falha, e quem roda julga a saída que viu.
 - Proibido: <ex.: push, leitura de código de dependência, verificação que é do orquestrador>.
@@ -92,9 +92,9 @@ e IDs dos achados) e o que mudou; o autor atualiza o Impacto e a autoconferênci
 
 Ao receber (antes de passar a entrega adiante):
 - [ ] antes do Gate 1 e do revisor de spec, design ou mudanca, sempre (também quando o revisor é opcional na trilha enxuta), na árvore onde o autor escreveu (trilha enxuta: o worktree; trilha padrão: a principal): `cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh <spec|design|mudanca> <caminho>` verde; com falha, o trabalho volta ao autor sem despachar o revisor;
-- [ ] `sh agentic/mecanismos/scripts/verifica-escopo.sh <task.md>` na branch do papel (task com `**Base:**` e `PR_POR=intent`: `verifica-escopo.sh <task.md> <**Base:**>`, o escopo só desta task; o verify confere a série contra a principal);
+- [ ] `sh agentic/mecanismos/scripts/verifica-escopo.sh <task.md>` na branch do papel (task com `**Base:**` e `PR_POR=intent`: `verifica-escopo.sh <task.md> <**Base:**>`, o escopo só desta task; o verify confere a série contra a principal; na correção de uma falha do completo que vem de task anterior da série, `verifica-escopo.sh <tasks da série, da primeira à última>`, o escopo da série contra a principal);
 - [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`; depois de cada GREEN no laço: `sh agentic/mecanismos/scripts/verify.sh --rapido`;
-- [ ] antes do PR (o revisor `diff` roda o seu próprio): `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez;
+- [ ] antes do PR: `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez (com `VERIFY_REVISOR=rapido` é o único completo e roda as etapas);
 - [ ] revisor, modo diff: `git rev-parse HEAD` no worktree igual ao SHA final do intervalo do brief (o revisor não
   comita) e `git status --porcelain` vazio;
 - [ ] revisor, modos spec, design e mudanca (nada commitado): `git status --porcelain` e

@@ -8,7 +8,14 @@ PR_POR="task"
 # Comando que roda build + lint + testes + arquitetura da stack (usado pelo verify.sh).
 CMD_VERIFY_STACK="{{CMD_VERIFY_STACK}}"
 # Opcional. Comando rápido do laço (lint e testes tocados). Vazio = o verify --rapido usa o CMD_VERIFY_STACK.
+# O verify passa aos comandos da stack, em $AGENTIC_ALTERADOS, um arquivo com os caminhos alterados contra a base,
+# um por linha, para o comando recortar pelo diff. O comando vai entre aspas simples, para o $ chegar a ele
+# (ex.: CMD_VERIFY_RAPIDO='npx jest --findRelatedTests $(cat "$AGENTIC_ALTERADOS")').
 CMD_VERIFY_RAPIDO="{{CMD_VERIFY_RAPIDO}}"
+# Nível do verify do revisor diff (verify.sh --revisor): completo ou rapido. Ausente ou vazio = completo.
+# rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff: o verify --revisor bloqueia se o comando não cita
+# AGENTIC_ALTERADOS. O completo continua uma vez antes do PR (agentic/processo/ciclo.md, "Verificação").
+VERIFY_REVISOR="completo"
 # Comando que roda só os testes (usado pelo verifica-red.sh no commit RED).
 CMD_TESTE="{{CMD_TESTE}}"
 # Opcional: comando que roda só UM arquivo/classe de teste; {} é trocado pelo caminho relativo do arquivo

@@ -1,10 +1,14 @@
 #!/bin/sh
-# verify.sh [--rapido] [--task <task.md>] — ponto único de verificação do projeto. Só reporta; nunca conserta.
+# verify.sh [--rapido | --revisor] [--task <task.md>] — ponto único de verificação do projeto. Só reporta; nunca conserta.
 # Task com **Base:** <branch> (branch empilhada): enquanto essa branch não estiver na principal, as etapas
 # comparam com ela; depois, com a principal.
 # Etapas (as baratas primeiro): hooks → escopo → decisões → red → stack → skip (skip lê os JUnit que a stack produz).
-# --rapido (o laço): troca a stack por CMD_VERIFY_RAPIDO (vazio = CMD_VERIFY_STACK, com aviso), não roda skip e fecha com
-# "VERIFY RÁPIDO: …". O completo roda antes do PR e no revisor diff.
+# --rapido (o laço): do skip roda só os marcadores novos, antes da stack (verifica-skip.sh --marcadores; o relatório
+# JUnit fica para o completo), troca a stack por CMD_VERIFY_RAPIDO (vazio = CMD_VERIFY_STACK, com aviso) e fecha com
+# "VERIFY RÁPIDO: …".
+# --revisor (o revisor diff): o nível vem de VERIFY_REVISOR no agentic/config (ausente = completo); rapido exige um
+# CMD_VERIFY_RAPIDO que cite AGENTIC_ALTERADOS. O completo roda uma vez antes do PR.
+# Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
 # (rápido: verify-rapido.log); a etapa que falhou é repetida no fim (últimas linhas), logo antes da linha VERIFY.
 # Prova do completo: um VERIFY: OK numa árvore limpa é guardado em <git-common-dir>/agentic/verify-provados
@@ -14,17 +18,28 @@ dir=$(cd "$(dirname "$0")" && pwd)
 . "$dir/lib-agentic.sh"
 cd "$agentic_raiz" || exit 1
 
-task=""; modo=completo
+task=""; modo=completo; revisor=0; rapido=0
+uso() { echo "uso: verify.sh [--rapido | --revisor] [--task <task.md>]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case $1 in
-    --rapido) modo=rapido; shift ;;
+    --rapido) rapido=1; modo=rapido; shift ;;
+    --revisor) revisor=1; shift ;;
     --task) task=${2:-}; shift; [ $# -gt 0 ] && shift ;;
-    *) echo "uso: verify.sh [--rapido] [--task <task.md>]" >&2; exit 2 ;;
+    *) uso ;;
   esac
 done
+[ "$rapido" -eq 1 ] && [ "$revisor" -eq 1 ] && uso
 [ -n "$CMD_VERIFY_STACK" ] || agentic_falha "CMD_VERIFY_STACK não configurado em agentic/config (rode /bootstrap)"
 pr_por=$(agentic_pr_por) || exit 1
+[ "$revisor" -eq 1 ] && { modo=$(agentic_verify_revisor) || exit 1; }
 case "$CMD_VERIFY_RAPIDO" in "{{"*) CMD_VERIFY_RAPIDO="" ;; esac
+# O revisor no rápido só vale com um rápido que recorta pelo diff: com um rápido fixo, aprovaria sem testar a mudança.
+if [ "$revisor" -eq 1 ] && [ "$modo" = rapido ]; then
+  case "$CMD_VERIFY_RAPIDO" in
+    *AGENTIC_ALTERADOS*) ;;
+    *) agentic_falha "VERIFY_REVISOR=rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff: o comando precisa receber \$AGENTIC_ALTERADOS (no agentic/config, entre aspas simples). Sem recorte, use VERIFY_REVISOR=completo." ;;
+  esac
+fi
 
 mkdir -p agentic/.estado
 lock="agentic/.estado/verify.lock"
@@ -44,6 +59,13 @@ log="agentic/.estado/verify.log"; [ "$modo" = rapido ] && log="agentic/.estado/v
 : > "$log"
 # diz <texto>: imprime e grava no log.
 diz() { printf '%s\n' "$*"; printf '%s\n' "$*" >> "$log"; }
+if [ "$revisor" -eq 1 ]; then
+  if [ "$modo" = rapido ]; then
+    diz "nível do revisor: rápido (VERIFY_REVISOR=rapido); o completo roda uma vez antes do PR"
+  else
+    diz "nível do revisor: completo (VERIFY_REVISOR)"
+  fi
+fi
 # INT/TERM: o sh só atende o sinal quando a etapa em primeiro plano volta; até lá o lock fica preso. Depois disso
 # nenhuma etapa seguinte roda e a saída é 128 + sinal (o trap de EXIT solta o lock). Um trap que só apagasse o lock
 # deixaria o verify seguir sem ele até o fim.
@@ -184,6 +206,15 @@ if [ -n "$prova_arq" ] && [ "${AGENTIC_VERIFY_SEM_CACHE:-}" != 1 ] && [ -f "$pro
   fi
 fi
 
+# Lista dos alterados contra a base (commits, árvore e não rastreados; sem o estado do kit), um caminho por linha, para
+# o comando da stack recortar pelo diff. Sem base, só os não rastreados. Some com o lock, no fim.
+AGENTIC_ALTERADOS="$agentic_raiz/$lock/alterados"; export AGENTIC_ALTERADOS
+a_base=$(agentic_base)
+{
+  [ -z "$a_base" ] || git -c core.quotepath=off diff --name-only "$a_base" -- . ':(exclude)agentic/.estado'
+  git -c core.quotepath=off ls-files --others --exclude-standard -- . ':(exclude)agentic/.estado'
+} 2>/dev/null | sort -u > "$AGENTIC_ALTERADOS"
+
 etapa hooks verifica_hooks
 if [ -n "$task" ]; then
   if [ -n "$serie" ]; then
@@ -205,6 +236,8 @@ if [ "$modo" = rapido ]; then
     diz ""; diz "aviso: CMD_VERIFY_RAPIDO não configurado — usando CMD_VERIFY_STACK"
     CMD_VERIFY_RAPIDO=$CMD_VERIFY_STACK
   fi
+  # os marcadores não leem JUnit: a etapa barata vem antes da stack rápida
+  etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores
   etapa stack-rapido sh -c "$CMD_VERIFY_RAPIDO"
   rotulo="VERIFY RÁPIDO"
 else
