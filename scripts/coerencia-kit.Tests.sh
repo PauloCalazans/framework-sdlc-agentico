@@ -232,6 +232,10 @@ for f in mecanismos/scripts/verify.sh core/processo/ciclo.md bootstrap/config.pa
   tl_espera 0 "coerência: $f cita AGENTIC_ALTERADOS" tem "$f" 'AGENTIC_ALTERADOS'
 done
 tl_espera 0 "coerência: ciclo diz que o revisor rápido exige recorte pelo diff" tem core/processo/ciclo.md 'só com um `CMD_VERIFY_RAPIDO` que recorta pelo diff'
+# PR por intent: a falha do completo que vem de uma task anterior volta à última task (a branch dela leva a série ao PR),
+# e o orquestrador confere o escopo da série inteira.
+tl_espera 0 "coerência: ciclo diz para qual task volta a falha da série" tem core/processo/ciclo.md 'volta ao `dev` da última task'
+tl_espera 0 "coerência: brief confere o escopo da série na correção" tem core/templates/brief.md 'verifica-escopo.sh <tasks da série, da primeira à última>'
 tl_espera 0 "coerência: ninguém manda o revisor ao completo com nunca --rapido" nenhum 'nunca `--rapido`' core adapters bootstrap docs/exemplos-brief
 tl_espera 0 "coerência: brief do revisor diff roda --revisor" tem core/templates/brief.md 'verify.sh --revisor'
 tl_espera 0 "coerência: dev cita o nível do revisor" tem core/papeis/dev.md 'verify.sh --revisor'
