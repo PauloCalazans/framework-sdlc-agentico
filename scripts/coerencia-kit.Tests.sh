@@ -226,6 +226,12 @@ tl_espera 0 "coerência: ciclo descreve os níveis (revisor diff usa verify.sh -
 tl_espera 0 "coerência: revisor roda verify.sh --revisor" tem core/papeis/revisor.md 'Rode `verify.sh --revisor` você mesmo'
 tl_espera 0 "coerência: config.padrao tem VERIFY_REVISOR" tem bootstrap/config.padrao 'VERIFY_REVISOR="completo"'
 tl_espera 0 "coerência: entrevista pergunta o nível do revisor" tem bootstrap/entrevista.md 'VERIFY_REVISOR'
+# VERIFY_REVISOR=rapido só com um rápido que recorta pelo diff (AGENTIC_ALTERADOS): o mesmo nome no verify, no ciclo,
+# no config e na entrevista.
+for f in mecanismos/scripts/verify.sh core/processo/ciclo.md bootstrap/config.padrao bootstrap/entrevista.md; do
+  tl_espera 0 "coerência: $f cita AGENTIC_ALTERADOS" tem "$f" 'AGENTIC_ALTERADOS'
+done
+tl_espera 0 "coerência: ciclo diz que o revisor rápido exige recorte pelo diff" tem core/processo/ciclo.md 'só com um `CMD_VERIFY_RAPIDO` que recorta pelo diff'
 tl_espera 0 "coerência: ninguém manda o revisor ao completo com nunca --rapido" nenhum 'nunca `--rapido`' core adapters bootstrap docs/exemplos-brief
 tl_espera 0 "coerência: brief do revisor diff roda --revisor" tem core/templates/brief.md 'verify.sh --revisor'
 tl_espera 0 "coerência: dev cita o nível do revisor" tem core/papeis/dev.md 'verify.sh --revisor'

@@ -245,12 +245,31 @@ tl_espera 0 "revisor sem a chave roda o completo" sh -c "cd '$r' && sh '$dir/ver
 tl_contem "nível do revisor: completo" "revisor: imprime o nível completo"
 tl_contem "STACK_COMPLETA" "revisor sem a chave: stack completa"
 tl_contem "VERIFY: OK" "revisor sem a chave: VERIFY: OK"
+# Rápido fixo (não recorta pelo diff): o revisor aprovaria sem testar a mudança. O --revisor bloqueia.
 printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rapido"\n' > "$r/agentic/config"
-tl_espera 0 "revisor com VERIFY_REVISOR=rapido roda o rápido" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
+tl_espera 1 "revisor rápido com rápido fixo bloqueia" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
+tl_contem "VERIFY_REVISOR=rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff" "revisor rápido fixo: explica a exigência"
+tl_nao_contem "STACK_RAPIDA" "revisor rápido fixo: nenhuma etapa roda"
+# Aspas duplas no config expandem o $AGENTIC_ALTERADOS ao ler o arquivo (vazio): o comando chega sem ele e bloqueia.
+printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA $AGENTIC_ALTERADOS"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rapido"\n' > "$r/agentic/config"
+tl_espera 1 "revisor rápido com o recorte entre aspas duplas bloqueia" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
+tl_contem "entre aspas simples" "revisor rápido, aspas duplas: diz como escrever"
+cat > "$r/agentic/config" <<'EOT'
+CMD_VERIFY_STACK="echo STACK_COMPLETA"
+CMD_VERIFY_RAPIDO='echo STACK_RAPIDA; sed "s/^/ALTERADO: /" "$AGENTIC_ALTERADOS"'
+CMD_TESTE="sh tests/stack.sh"
+DIRS_TESTE="tests/"
+VERIFY_REVISOR="rapido"
+EOT
+printf 'novo\n' > "$r/tests/alterado-agora.sh"
+tl_espera 0 "revisor com VERIFY_REVISOR=rapido e recorte pelo diff roda o rápido" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
 tl_contem "nível do revisor: rápido (VERIFY_REVISOR=rapido); o completo roda uma vez antes do PR" "revisor: imprime o nível rápido"
 tl_contem "STACK_RAPIDA" "revisor rápido: comando rápido"
+tl_contem "ALTERADO: tests/alterado-agora.sh" "revisor rápido: o comando recebe a lista dos alterados"
+tl_nao_contem "ALTERADO: agentic/.estado" "lista dos alterados: sem o estado do kit"
 tl_contem "VERIFY RÁPIDO: OK" "revisor rápido: rótulo rápido"
 tl_nao_contem "STACK_COMPLETA" "revisor rápido: sem a stack completa"
+rm "$r/tests/alterado-agora.sh"
 tl_espera 0 "--revisor e --task em qualquer ordem" sh -c "cd '$r' && sh '$dir/verify.sh' --task agentic/projeto/specs/x/tasks/001-t.md --revisor"
 tl_contem "VERIFY RÁPIDO: OK" "--task --revisor: nível da config"
 printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rápido"\n' > "$r/agentic/config"
@@ -364,7 +383,8 @@ tl_espera 0 "AGENTIC_VERIFY_SEM_CACHE=1 roda de novo" env AGENTIC_VERIFY_SEM_CAC
 tl_espera 0 "sem cache: a stack rodou" contagem "$r" 2
 tl_espera 0 "rápido nunca usa a prova" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_espera 0 "rápido: a stack rodou" contagem "$r" 3
-printf 'VERIFY_REVISOR="rapido"\n' >> "$r/agentic/config"; git -C "$r" add -A; git -C "$r" commit -q -m "revisor rápido"
+printf '%s\n' 'VERIFY_REVISOR="rapido"' "CMD_VERIFY_RAPIDO='sh tests/conta.sh \"\$AGENTIC_ALTERADOS\"'" >> "$r/agentic/config"
+git -C "$r" add -A; git -C "$r" commit -q -m "revisor rápido"
 tl_espera 0 "revisor rápido roda" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
 tl_espera 0 "completo depois do revisor rápido" sh -c "cd '$r' && sh '$dir/verify.sh'"
 tl_nao_contem "já provado nesta árvore" "revisor rápido não deixa prova para o completo"
