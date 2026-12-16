@@ -245,6 +245,11 @@ tl_espera 0 "coerência: config.padrao tem CMD_VERIFY_RAPIDO" tem bootstrap/conf
 tl_espera 0 "coerência: entrevista pergunta o comando rápido" tem bootstrap/entrevista.md 'CMD_VERIFY_RAPIDO'
 tl_espera 0 "coerência: dev usa o rápido no laço" tem core/papeis/dev.md 'verify.sh --rapido'
 tl_espera 0 "coerência: /verify do claude aceita --rapido" tem adapters/claude-code/commands/verify.md '--rapido'
+# O rápido confere os marcadores novos do skip (um marcador passou por três revisões diff no rápido e só o completo
+# do fim da série o achou, numa instância, 2026-12-15).
+tl_espera 0 "coerência: ciclo diz que o rápido confere os marcadores do skip" tem core/processo/ciclo.md 'do `skip`, só os marcadores novos'
+tl_espera 0 "coerência: /verify do claude diz que o rápido confere os marcadores" tem adapters/claude-code/commands/verify.md 'do `skip`, só os marcadores novos'
+tl_espera 0 "coerência: verify roda os marcadores no rápido" tem mecanismos/scripts/verify.sh 'etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores'
 tl_espera 0 "coerência: /verify do copilot aceita --rapido" tem adapters/copilot/prompts/verify.prompt.md '--rapido'
 
 # --- Revisão que converge, Task 8: Ruling e em-andamento sem commit próprio; caracterização antes do RED

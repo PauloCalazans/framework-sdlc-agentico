@@ -3,8 +3,8 @@
 # Task com **Base:** <branch> (branch empilhada): enquanto essa branch não estiver na principal, as etapas
 # comparam com ela; depois, com a principal.
 # Etapas (as baratas primeiro): hooks → escopo → decisões → red → stack → skip (skip lê os JUnit que a stack produz).
-# --rapido (o laço): troca a stack por CMD_VERIFY_RAPIDO (vazio = CMD_VERIFY_STACK, com aviso), não roda skip e fecha com
-# "VERIFY RÁPIDO: …". --revisor (o revisor diff): o nível vem de VERIFY_REVISOR no agentic/config (ausente = completo).
+# --rapido (o laço): troca a stack por CMD_VERIFY_RAPIDO (vazio = CMD_VERIFY_STACK, com aviso), do skip roda só os
+# marcadores novos (verifica-skip.sh --marcadores; o relatório JUnit fica para o completo) e fecha com "VERIFY RÁPIDO: …". --revisor (o revisor diff): o nível vem de VERIFY_REVISOR no agentic/config (ausente = completo).
 # O completo roda uma vez antes do PR.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
 # (rápido: verify-rapido.log); a etapa que falhou é repetida no fim (últimas linhas), logo antes da linha VERIFY.
@@ -218,6 +218,7 @@ if [ "$modo" = rapido ]; then
     CMD_VERIFY_RAPIDO=$CMD_VERIFY_STACK
   fi
   etapa stack-rapido sh -c "$CMD_VERIFY_RAPIDO"
+  etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores
   rotulo="VERIFY RÁPIDO"
 else
   etapa stack sh -c "$CMD_VERIFY_STACK"

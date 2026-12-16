@@ -1,11 +1,15 @@
 #!/bin/sh
-# verifica-skip.sh [base] — falha se a branch desabilita testes ou se o relatório real mostra skips novos.
+# verifica-skip.sh [--marcadores] [base] — falha se a branch desabilita testes ou se o relatório real mostra skips novos.
 # Lê o relatório JUnit real (não confia no exit code). Sem configuração, declara-se degradado.
+# --marcadores (o verify --rapido): só a varredura de marcadores; o relatório JUnit, que a stack completa produz, fica
+# para o completo.
 # A varredura de marcador considera só arquivos de teste, porque documentação e scripts podem citar o padrão: sem
 # executor, os sob DIRS_TESTE (pathspec, como antes); com executores, os do agentic_e_teste (prefixo de DIRS_TESTE
 # ou padrão de TESTE_<n>_PADROES; docs/ e agentic/projeto/ isentos).
 . "$(dirname "$0")/lib-agentic.sh"
 cd "$agentic_raiz" || exit 1
+so_marcadores=0
+[ "${1:-}" = --marcadores ] && { so_marcadores=1; shift; }
 if [ -n "${1:-}" ]; then
   base=$(git merge-base HEAD "$1") || agentic_falha "base inválida: $1"
 else
@@ -132,7 +136,9 @@ else
   echo "degradado: MARCADOR_DESABILITADO não configurado — marcadores novos não são verificados."
 fi
 
-if [ -n "$RELATORIO_TESTES" ]; then
+if [ "$so_marcadores" -eq 1 ]; then
+  echo "skip: relatório de testes não conferido (--marcadores; o completo confere)"
+elif [ -n "$RELATORIO_TESTES" ]; then
   encontrados=0
   pulados=0
   set +f

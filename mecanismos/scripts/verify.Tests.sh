@@ -203,7 +203,7 @@ tl_contem "base: principal" "Base integrada e apagada: declara a principal"
 tl_contem "VERIFY: OK" "Base integrada e apagada: verify ok"
 
 
-# --- Nível rápido: hooks → escopo → decisões → red → stack-rapido; sem skip; rótulo próprio.
+# --- Nível rápido: hooks → escopo → decisões → red → stack-rapido → skip-marcadores (sem o JUnit); rótulo próprio.
 r=$(prepara)
 # o config é reescrito a cada cenário: entra no escopo da task deste repositório de teste
 echo "- agentic/config" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
@@ -213,7 +213,8 @@ tl_contem "STACK_RAPIDA" "roda o comando rápido"
 tl_contem "VERIFY RÁPIDO: OK" "linha final própria"
 copia=$(mktemp); cp "$TL_SAIDA" "$copia"
 tl_espera 1 "rápido não imprime VERIFY: OK" grep -q "^VERIFY: OK" "$copia"
-tl_espera 1 "rápido não roda skip" grep -q "== skip" "$copia"
+tl_espera 0 "rápido confere os marcadores do skip" grep -q "^== skip-marcadores$" "$copia"
+tl_espera 1 "rápido não roda o skip do completo" grep -q "^== skip$" "$copia"
 tl_espera 1 "rápido não roda a stack completa" grep -q "STACK_COMPLETA" "$copia"
 tl_espera 0 "completo continua com o rótulo de sempre" sh -c "cd '$r' && sh '$dir/verify.sh'"
 tl_contem "VERIFY: OK" "completo: VERIFY: OK"
@@ -228,6 +229,12 @@ tl_contem "STACK_COMPLETA" "usou o stack completo"
 printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="{{CMD_VERIFY_RAPIDO}}"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 0 "rápido com placeholder não preenchido conta como não configurado" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_contem "aviso: CMD_VERIFY_RAPIDO" "avisa com placeholder"
+# Marcador novo de teste desabilitado: o rápido barra na hora (a etapa skip do completo achava só no fim da série).
+printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nMARCADOR_DESABILITADO="skip_test"\n' > "$r/agentic/config"
+printf 'skip_test caso_novo\n' > "$r/tests/marcado.sh"
+tl_espera 1 "rápido barra marcador novo de teste desabilitado" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
+tl_contem "VERIFY RÁPIDO: FALHOU em: skip-marcadores" "rápido: nomeia a etapa skip-marcadores"
+rm "$r/tests/marcado.sh"
 tl_espera 0 "--task e --rapido em qualquer ordem (1)" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido --task agentic/projeto/specs/x/tasks/001-t.md"
 tl_contem "escopo: OK" "--rapido --task: escopo verificado"
 tl_espera 0 "--task e --rapido em qualquer ordem (2)" sh -c "cd '$r' && sh '$dir/verify.sh' --task agentic/projeto/specs/x/tasks/001-t.md --rapido"

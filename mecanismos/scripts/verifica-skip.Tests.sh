@@ -181,4 +181,15 @@ tl_espera 1 "com executores: falha de git diff via xargs bloqueia" sh -c "cd '$r
 tl_contem "git diff falhou" "git diff via xargs: explica a falha"
 rm -rf "$fb"
 
+# --marcadores (o verify --rapido): só a varredura de marcadores; o relatório JUnit fica para o completo.
+r=$(prepara)
+echo "def test_a(): pass" > "$r/tests/test_a.py"
+tl_espera 0 "--marcadores não exige o relatório JUnit" sh -c "cd '$r' && sh '$dir/verifica-skip.sh' --marcadores"
+tl_contem "relatório de testes não conferido (--marcadores; o completo confere)" "--marcadores: diz que o JUnit fica para o completo"
+printf '@unittest.skip("depois")\ndef test_b(): pass\n' > "$r/tests/test_b.py"
+tl_espera 1 "--marcadores barra marcador novo" sh -c "cd '$r' && sh '$dir/verifica-skip.sh' --marcadores"
+tl_contem "desabilitado" "--marcadores: explica o motivo"
+git -C "$r" add -A; git -C "$r" commit -q -m "skip commitado"
+tl_espera 1 "--marcadores com base explícita barra marcador commitado" sh -c "cd '$r' && sh '$dir/verifica-skip.sh' --marcadores main"
+
 tl_fim
