@@ -67,6 +67,19 @@ cfg 'PR_POR="pr"'
 tl_espera 1 "pr_por: valor inválido bloqueia" lib 'agentic_pr_por'
 tl_contem "PR_POR inválido: 'pr'" "pr_por: nomeia o valor inválido"
 
+# VERIFY_REVISOR (nível do revisor diff): ausente = completo; CRLF tolerado; valor fora da lista bloqueia.
+cfg 'DIRS_TESTE="tests/"'
+tl_espera 0 "verify_revisor: sem chave = completo" lib '[ "$(agentic_verify_revisor)" = completo ]'
+cfg 'VERIFY_REVISOR="completo"'
+tl_espera 0 "verify_revisor: completo" lib '[ "$(agentic_verify_revisor)" = completo ]'
+cfg 'VERIFY_REVISOR="rapido"'
+tl_espera 0 "verify_revisor: rapido" lib '[ "$(agentic_verify_revisor)" = rapido ]'
+r=$(tl_repo); mkdir -p "$r/agentic"; printf 'VERIFY_REVISOR="rapido"\r\n' > "$r/agentic/config"
+tl_espera 0 "verify_revisor: rapido com CRLF no config" lib '[ "$(agentic_verify_revisor)" = rapido ]'
+cfg 'VERIFY_REVISOR="rápido"'
+tl_espera 1 "verify_revisor: valor com acento bloqueia" lib 'agentic_verify_revisor'
+tl_contem "VERIFY_REVISOR inválido: 'rápido'" "verify_revisor: nomeia o valor inválido"
+
 # agentic_serie: da primeira task à dada, seguindo **Base:** → **Branch:**, só pelos arquivos de task.
 cfg 'DIRS_TESTE="tests/"'
 t=agentic/projeto/specs/x/tasks

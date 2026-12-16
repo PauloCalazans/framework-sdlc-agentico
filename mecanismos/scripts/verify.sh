@@ -1,10 +1,11 @@
 #!/bin/sh
-# verify.sh [--rapido] [--task <task.md>] — ponto único de verificação do projeto. Só reporta; nunca conserta.
+# verify.sh [--rapido | --revisor] [--task <task.md>] — ponto único de verificação do projeto. Só reporta; nunca conserta.
 # Task com **Base:** <branch> (branch empilhada): enquanto essa branch não estiver na principal, as etapas
 # comparam com ela; depois, com a principal.
 # Etapas (as baratas primeiro): hooks → escopo → decisões → red → stack → skip (skip lê os JUnit que a stack produz).
 # --rapido (o laço): troca a stack por CMD_VERIFY_RAPIDO (vazio = CMD_VERIFY_STACK, com aviso), não roda skip e fecha com
-# "VERIFY RÁPIDO: …". O completo roda antes do PR e no revisor diff.
+# "VERIFY RÁPIDO: …". --revisor (o revisor diff): o nível vem de VERIFY_REVISOR no agentic/config (ausente = completo).
+# O completo roda uma vez antes do PR.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
 # (rápido: verify-rapido.log); a etapa que falhou é repetida no fim (últimas linhas), logo antes da linha VERIFY.
 # Prova do completo: um VERIFY: OK numa árvore limpa é guardado em <git-common-dir>/agentic/verify-provados
@@ -14,16 +15,20 @@ dir=$(cd "$(dirname "$0")" && pwd)
 . "$dir/lib-agentic.sh"
 cd "$agentic_raiz" || exit 1
 
-task=""; modo=completo
+task=""; modo=completo; revisor=0; rapido=0
+uso() { echo "uso: verify.sh [--rapido | --revisor] [--task <task.md>]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case $1 in
-    --rapido) modo=rapido; shift ;;
+    --rapido) rapido=1; modo=rapido; shift ;;
+    --revisor) revisor=1; shift ;;
     --task) task=${2:-}; shift; [ $# -gt 0 ] && shift ;;
-    *) echo "uso: verify.sh [--rapido] [--task <task.md>]" >&2; exit 2 ;;
+    *) uso ;;
   esac
 done
+[ "$rapido" -eq 1 ] && [ "$revisor" -eq 1 ] && uso
 [ -n "$CMD_VERIFY_STACK" ] || agentic_falha "CMD_VERIFY_STACK não configurado em agentic/config (rode /bootstrap)"
 pr_por=$(agentic_pr_por) || exit 1
+[ "$revisor" -eq 1 ] && { modo=$(agentic_verify_revisor) || exit 1; }
 case "$CMD_VERIFY_RAPIDO" in "{{"*) CMD_VERIFY_RAPIDO="" ;; esac
 
 mkdir -p agentic/.estado
@@ -44,6 +49,13 @@ log="agentic/.estado/verify.log"; [ "$modo" = rapido ] && log="agentic/.estado/v
 : > "$log"
 # diz <texto>: imprime e grava no log.
 diz() { printf '%s\n' "$*"; printf '%s\n' "$*" >> "$log"; }
+if [ "$revisor" -eq 1 ]; then
+  if [ "$modo" = rapido ]; then
+    diz "nível do revisor: rápido (VERIFY_REVISOR=rapido); o completo roda uma vez antes do PR"
+  else
+    diz "nível do revisor: completo (VERIFY_REVISOR)"
+  fi
+fi
 # INT/TERM: o sh só atende o sinal quando a etapa em primeiro plano volta; até lá o lock fica preso. Depois disso
 # nenhuma etapa seguinte roda e a saída é 128 + sinal (o trap de EXIT solta o lock). Um trap que só apagasse o lock
 # deixaria o verify seguir sem ele até o fim.

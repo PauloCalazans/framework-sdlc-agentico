@@ -232,8 +232,29 @@ tl_espera 0 "--task e --rapido em qualquer ordem (1)" sh -c "cd '$r' && sh '$dir
 tl_contem "escopo: OK" "--rapido --task: escopo verificado"
 tl_espera 0 "--task e --rapido em qualquer ordem (2)" sh -c "cd '$r' && sh '$dir/verify.sh' --task agentic/projeto/specs/x/tasks/001-t.md --rapido"
 tl_contem "VERIFY RÁPIDO: OK" "--task --rapido: rótulo rápido"
+# --- Nível do revisor: --revisor lê VERIFY_REVISOR; ausente = completo.
+printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+tl_espera 0 "revisor sem a chave roda o completo" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
+tl_contem "nível do revisor: completo" "revisor: imprime o nível completo"
+tl_contem "STACK_COMPLETA" "revisor sem a chave: stack completa"
+tl_contem "VERIFY: OK" "revisor sem a chave: VERIFY: OK"
+printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rapido"\n' > "$r/agentic/config"
+tl_espera 0 "revisor com VERIFY_REVISOR=rapido roda o rápido" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
+tl_contem "nível do revisor: rápido (VERIFY_REVISOR=rapido); o completo roda uma vez antes do PR" "revisor: imprime o nível rápido"
+tl_contem "STACK_RAPIDA" "revisor rápido: comando rápido"
+tl_contem "VERIFY RÁPIDO: OK" "revisor rápido: rótulo rápido"
+tl_nao_contem "STACK_COMPLETA" "revisor rápido: sem a stack completa"
+tl_espera 0 "--revisor e --task em qualquer ordem" sh -c "cd '$r' && sh '$dir/verify.sh' --task agentic/projeto/specs/x/tasks/001-t.md --revisor"
+tl_contem "VERIFY RÁPIDO: OK" "--task --revisor: nível da config"
+printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rápido"\n' > "$r/agentic/config"
+tl_espera 1 "revisor com valor inválido bloqueia" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
+tl_contem "VERIFY_REVISOR inválido: 'rápido'" "revisor: nomeia o valor inválido"
+tl_nao_contem "STACK_COMPLETA" "revisor inválido: nenhuma etapa roda"
+tl_espera 2 "--revisor com --rapido é erro de uso" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor --rapido"
+tl_contem "uso: verify.sh [--rapido | --revisor] [--task <task.md>]" "--revisor --rapido: mostra o uso"
+printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 2 "opção desconhecida é erro de uso" sh -c "cd '$r' && sh '$dir/verify.sh' --foo"
-tl_contem "uso: verify.sh [--rapido] [--task <task.md>]" "mostra o uso"
+tl_contem "uso: verify.sh [--rapido | --revisor] [--task <task.md>]" "mostra o uso"
 
 # --- Interrupção: TERM/INT não deixam o verify seguir para a etapa seguinte, nem soltar o lock com ele vivo.
 # interrompe <repo> <sinal>: sobe o verify, espera a etapa stack começar, manda o sinal e devolve o código de saída.
@@ -336,19 +357,23 @@ tl_espera 0 "AGENTIC_VERIFY_SEM_CACHE=1 roda de novo" env AGENTIC_VERIFY_SEM_CAC
 tl_espera 0 "sem cache: a stack rodou" contagem "$r" 2
 tl_espera 0 "rápido nunca usa a prova" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_espera 0 "rápido: a stack rodou" contagem "$r" 3
+printf 'VERIFY_REVISOR="rapido"\n' >> "$r/agentic/config"; git -C "$r" add -A; git -C "$r" commit -q -m "revisor rápido"
+tl_espera 0 "revisor rápido roda" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
+tl_espera 0 "completo depois do revisor rápido" sh -c "cd '$r' && sh '$dir/verify.sh'"
+tl_nao_contem "já provado nesta árvore" "revisor rápido não deixa prova para o completo"
 d=$(mktemp -d)/wt; git -C "$r" worktree add -q --detach "$d" x/001 2>/dev/null
 git -C "$d" config core.hooksPath agentic/mecanismos/githooks
 tl_espera 0 "outro worktree no mesmo commit reaproveita a prova" sh -c "cd '$d' && sh '$dir/verify.sh' --task agentic/projeto/specs/x/tasks/001-t.md"
 tl_contem "já provado nesta árvore" "worktree: prova reaproveitada"
-tl_espera 0 "worktree: a stack não rodou" contagem "$r" 3
+tl_espera 0 "worktree: a stack não rodou" contagem "$r" 5
 printf 'a\n' > "$r/tests/novo.txt"; git -C "$r" add -A; git -C "$r" commit -q -m "muda a árvore"
 tl_espera 0 "árvore nova roda de novo" sh -c "cd '$r' && sh '$dir/verify.sh'"
-tl_espera 0 "árvore nova: a stack rodou" contagem "$r" 4
+tl_espera 0 "árvore nova: a stack rodou" contagem "$r" 6
 printf 'b\n' > "$r/tests/solto.txt"
 tl_espera 0 "árvore suja roda" sh -c "cd '$r' && sh '$dir/verify.sh'"
-tl_espera 0 "árvore suja não usa a prova" contagem "$r" 5
+tl_espera 0 "árvore suja não usa a prova" contagem "$r" 7
 tl_espera 0 "árvore suja de novo" sh -c "cd '$r' && sh '$dir/verify.sh'"
-tl_espera 0 "árvore suja não guarda prova" contagem "$r" 6
+tl_espera 0 "árvore suja não guarda prova" contagem "$r" 8
 rm "$r/tests/solto.txt"
 
 r=$(prova)
