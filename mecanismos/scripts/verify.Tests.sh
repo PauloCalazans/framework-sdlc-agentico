@@ -203,7 +203,7 @@ tl_contem "base: principal" "Base integrada e apagada: declara a principal"
 tl_contem "VERIFY: OK" "Base integrada e apagada: verify ok"
 
 
-# --- Nível rápido: hooks → escopo → decisões → red → stack-rapido → skip-marcadores (sem o JUnit); rótulo próprio.
+# --- Nível rápido: hooks → escopo → decisões → red → skip-marcadores (sem o JUnit) → stack-rapido; rótulo próprio.
 r=$(prepara)
 # o config é reescrito a cada cenário: entra no escopo da task deste repositório de teste
 echo "- agentic/config" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
@@ -215,6 +215,8 @@ copia=$(mktemp); cp "$TL_SAIDA" "$copia"
 tl_espera 1 "rápido não imprime VERIFY: OK" grep -q "^VERIFY: OK" "$copia"
 tl_espera 0 "rápido confere os marcadores do skip" grep -q "^== skip-marcadores$" "$copia"
 tl_espera 1 "rápido não roda o skip do completo" grep -q "^== skip$" "$copia"
+# barata primeiro: um rápido cortado no meio da stack (limite de tempo do agente) já conferiu os marcadores
+tl_espera 0 "rápido confere os marcadores antes da stack rápida" awk '/^== skip-marcadores$/ { ok = 1; exit } /^== stack-rapido$/ { exit } END { exit !ok }' "$copia"
 tl_espera 1 "rápido não roda a stack completa" grep -q "STACK_COMPLETA" "$copia"
 tl_espera 0 "completo continua com o rótulo de sempre" sh -c "cd '$r' && sh '$dir/verify.sh'"
 tl_contem "VERIFY: OK" "completo: VERIFY: OK"

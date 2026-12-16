@@ -198,3 +198,12 @@ VERIFY_REVISOR="completo"
 3. **PR por intent: a falha do completo que vem de uma task anterior volta à última task.** A correção entra na branch da última task, que leva a série ao PR, e conta para a 3ª devolução dela. O escopo é a união dos `## Arquivos` da série, e o orquestrador confere com `verifica-escopo.sh` sobre as tasks da série.
    *Por quê:* o texto não dizia qual task recebe a devolução, em que branch entra a correção nem em que contagem.
 4. **Fora do kit:** acrescentar a chave ao `agentic/config` da instância é ação humana (o agente não grava o arquivo).
+
+### Reteste da instância (2026-12-16, sobre `bd2d086`)
+
+As suítes passaram, e o `verifica-skip.sh --marcadores` barrou a linha da task 004 em 2,5 s, contra 125 min no completo. Dos dois pontos menores:
+
+5. **No rápido, `skip-marcadores` roda antes de `stack-rapido`.** As etapas rodam todas mesmo depois de uma falha, então o veredito não muda. Muda o que já rodou quando o rápido é cortado no meio da stack, e o orquestrador da instância cortou uma rodada no limite de 10 min.
+6. **Sem mudança: a trava confere só que o comando cita `AGENTIC_ALTERADOS`.** O `agentic/config` é arquivo de proteção (os hooks de guarda negam a escrita ao agente). Um comando que cita a lista e a ignora só pode vir do humano, e a trava cobre o esquecimento.
+
+Os avisos `agentic/auto-mode: No such file or directory` (`lib-agentic.Tests.sh`) e `error: branch 'main' not found` (`verify.Tests.sh`) já existiam na principal e não derrubam caso: ficam fora desta branch.

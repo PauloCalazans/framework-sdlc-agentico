@@ -3,8 +3,9 @@
 # Task com **Base:** <branch> (branch empilhada): enquanto essa branch não estiver na principal, as etapas
 # comparam com ela; depois, com a principal.
 # Etapas (as baratas primeiro): hooks → escopo → decisões → red → stack → skip (skip lê os JUnit que a stack produz).
-# --rapido (o laço): troca a stack por CMD_VERIFY_RAPIDO (vazio = CMD_VERIFY_STACK, com aviso), do skip roda só os
-# marcadores novos (verifica-skip.sh --marcadores; o relatório JUnit fica para o completo) e fecha com "VERIFY RÁPIDO: …".
+# --rapido (o laço): do skip roda só os marcadores novos, antes da stack (verifica-skip.sh --marcadores; o relatório
+# JUnit fica para o completo), troca a stack por CMD_VERIFY_RAPIDO (vazio = CMD_VERIFY_STACK, com aviso) e fecha com
+# "VERIFY RÁPIDO: …".
 # --revisor (o revisor diff): o nível vem de VERIFY_REVISOR no agentic/config (ausente = completo); rapido exige um
 # CMD_VERIFY_RAPIDO que cite AGENTIC_ALTERADOS. O completo roda uma vez antes do PR.
 # Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
@@ -235,8 +236,9 @@ if [ "$modo" = rapido ]; then
     diz ""; diz "aviso: CMD_VERIFY_RAPIDO não configurado — usando CMD_VERIFY_STACK"
     CMD_VERIFY_RAPIDO=$CMD_VERIFY_STACK
   fi
-  etapa stack-rapido sh -c "$CMD_VERIFY_RAPIDO"
+  # os marcadores não leem JUnit: a etapa barata vem antes da stack rápida
   etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores
+  etapa stack-rapido sh -c "$CMD_VERIFY_RAPIDO"
   rotulo="VERIFY RÁPIDO"
 else
   etapa stack sh -c "$CMD_VERIFY_STACK"
