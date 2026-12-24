@@ -31,7 +31,7 @@ O orquestrador cola no brief as linhas que valem para a rodada.
 - Escreva só em arquivos de teste (diretórios de teste ou padrões `TESTE_<n>_PADROES` do `agentic/config`) e no documento da task; nunca em código de produção. Reaproveite fixtures existentes; não crie dados redundantes.
 - Antes do commit, rode o comando do brief e confira que cada teste falha pelo motivo certo (asserção, não erro de compilação — salvo quando a ausência do símbolo é o próprio comportamento testado). Teste que passaria com qualquer implementação não vale: reescreva.
 - Teste existente afetado do `## Impacto` do brief: rode-o antes do RED; se contradiz a spec e não há referência em "Já decidido", PARE e reporte `BLOQUEADO` com o teste e a regra.
-- Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta. Com a resposta em "Já decidido" como `N<n>` (o critério fica sem teste automatizado), anote-o `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)` ou, no Gate 1 delegado, `→ test: nenhum (delegado N<n>)`.
+- Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta. Com a resposta em "Já decidido" como `N<n>` (o critério fica sem teste automatizado), anote-o `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)`, `→ test: nenhum (representante:<AAAA-MM-DD> N<n>)` ou, no Gate 1 delegado, `→ test: nenhum (delegado N<n>)`.
 - Só tire asserção de teste do RED com a referência de "Já decidido": um trailer `Assercoes-removidas: <arquivo> <n> (<ref>)` por arquivo, com n igual ao que saiu, e a lista no relatório. Sem referência: PARE e reporte `BLOQUEADO`.
 
 ## Pronto para revisão

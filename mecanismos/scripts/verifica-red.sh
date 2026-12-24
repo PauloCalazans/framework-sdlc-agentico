@@ -31,7 +31,7 @@
 #         → test (existente): <arquivo>::<nome>[; …] não regressão: o arquivo existe em HEAD e na base, ou foi criado
 #                                                  por commit test: (caracterização); que passa, a etapa stack prova;
 #         → test: nenhum (humano:AAAA-MM-DD N<n>)  critério sem teste automatizado, decidido como N<n>; também
-#           ou nenhum (delegado N<n>)               com o trecho entre aspas depois da N<n>; misturado a teste, bloqueia.
+#           nenhum (representante:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>), com o trecho entre aspas depois da N<n>; misturado a teste, bloqueia.
 #       Task sem nenhuma anotação só avisa; sem task (trilha rápida), não checa. Task com CA que o RED precisa provar
 #       (→ test: com arquivo, ou sem anotação) e nenhum commit RED bloqueia quando a branch tem código além de docs
 #       só de documentação, chore e test: só de teste (GREEN sem RED), salvo task de remoção de comportamento
@@ -149,11 +149,11 @@ vinculo_confere() {
     vinc_resto=$(vinc_apara "$vinc_resto")
     if [ "$vinc_forma" = red ] && vinc_e_nenhum "$vinc_resto"; then
       printf '%s\n' "$vinc_resto" \
-        | grep -qE '^nenhum[[:space:]]*\([[:space:]]*(humano:[0-9]{4}-[0-9]{2}-[0-9]{2}|delegado)[[:space:]]+N[0-9]+([[:space:]]+"[^"]*")?[[:space:]]*\)$' \
+        | grep -qE '^nenhum[[:space:]]*\([[:space:]]*((humano|representante):[0-9]{4}-[0-9]{2}-[0-9]{2}|delegado)[[:space:]]+N[0-9]+([[:space:]]+"[^"]*")?[[:space:]]*\)$' \
         && continue
       case "$vinc_resto" in
         *";"*) echo "agentic: BLOQUEADO — $vinc_id mistura nenhum e teste no → test: da task $vinc_task" ;;
-        *) echo "agentic: BLOQUEADO — $vinc_id com → test: nenhum sem fonte: use nenhum (humano:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>) na task $vinc_task" ;;
+        *) echo "agentic: BLOQUEADO — $vinc_id com → test: nenhum sem fonte: use nenhum (humano:AAAA-MM-DD N<n>), nenhum (representante:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>) na task $vinc_task" ;;
       esac
       continue
     fi

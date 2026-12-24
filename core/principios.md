@@ -19,7 +19,7 @@ Toda afirmação sobre comportamento do sistema é marcada `medido` (há saída/
 **Verificado por:** `verify.sh` para o que é testável; revisão para o resto.
 
 ## 5. O agente nunca integra e nunca altera as próprias permissões
-Merge na branch principal e permissões do agente pertencem ao humano.
+Merge na branch principal e permissões do agente pertencem ao humano. O agente pessoal dele, o representante, pode fazer o merge com o ok dele; orquestrador e papéis, nunca.
 **Verificado por:** `deny` de `gh pr merge` e de edição de `.claude/settings*.json`, `.claude/hooks/**`, `agentic/config`, `agentic/auto-mode`, `agentic/baseline-skips`, `agentic/mecanismos/**`, `.git/agentic/**`, `.gitleaksignore` e, com o Codex ou o Antigravity, `.codex/hooks.json`, `.codex/hooks/**`, `.codex/rules/**`, `.codex/config.toml`, `.agents/hooks.json` e `.agents/hooks/**` (os hooks deles leem `caminhos-protegidos.txt`) (o `deny` cobre a edição; escrita por shell no `agentic/auto-mode` não deixa rastro no git, porque o arquivo é local: o rastro conferido da delegação é o corpo do commit "Gate 1 delegado", com `gate1:` e `plano:`, que o `verifica-decisoes.sh` confere e o humano vê no Gate 2); `pre-push` e `pre-merge-commit` bloqueiam a branch protegida; `verify.sh` falha se os githooks estiverem desligados no clone (`core.hooksPath`).
 
 ## 6. Memória enxuta

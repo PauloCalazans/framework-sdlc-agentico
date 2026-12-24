@@ -10,7 +10,7 @@ Este repositório é a **fonte do kit**. Ele não contém código de produto, n�
 
 - **5 papéis** com contrato fixo: `dominio`, `arquiteto`, `testes`, `dev` e `revisor`;
 - **artefatos** em Markdown: intent, spec, design, task, decisões;
-- **2 gates**: o humano aprova o que será feito (Gate 1, que ele pode delegar ao orquestrador) e faz o merge (Gate 2, sempre humano);
+- **2 gates**: o humano aprova o que será feito (Gate 1, que ele pode delegar ao orquestrador) e faz o merge (Gate 2), ou dá o ok para o agente pessoal dele fazer;
 - **mecanismos determinísticos**: githooks e scripts `sh` que dizem "não" quando o agente sai do processo.
 
 Serve para **qualquer stack** (Java, Python, Node, .NET, front-end…) e para projeto novo ou existente. A stack entra pela entrevista do `/bootstrap`, sem editar o núcleo do kit.
@@ -44,7 +44,7 @@ flowchart TB
         direction LR
         R["RED<br/>testes falhando<br/><i>testes</i>"] --> G["GREEN + refactor<br/><i>dev</i>"] --> V["Revisão<br/><i>revisor</i>"]
         V -- "Crítico ou<br/>Importante" --> G
-        V -- "aprovado" --> PR["PR<br/><i>orquestrador</i>"] --> G2{{"GATE 2<br/>humano faz o merge"}}
+        V -- "aprovado" --> PR["PR<br/><i>orquestrador</i>"] --> G2{{"GATE 2<br/>merge com o ok do humano"}}
     end
     E1 -- "aprovado no Gate 1" --> E2
 
@@ -84,7 +84,9 @@ O humano também pode delegar o Gate 1, por exemplo depois de escrever um plano 
 
 Toda decisão que o orquestrador toma fora da spec e do design é uma **Ruling**: fica na seção `## Rulings` da task (versionada na branch; a tomada depois do último commit de papel fica só no PR ou, sem plataforma de PR, no aviso ao humano), aparece no PR em "Decisões do orquestrador", é conferida pelo `revisor` (a tomada depois do último commit de papel, só pelo humano, no Gate 2) e é listada ao humano ao publicar. A que vale além da task vira decisão em `agentic/projeto/decisoes/<slug>.md`, citada como `D:<slug>`.
 
-Decisão é um arquivo por decisão em `agentic/projeto/decisoes/`, citado como `D:<slug>`; o arquivo nunca é apagado nem renomeado, e revogar é trocar o `**Status:**`. Em instância antiga, as `D<n>` do `agentic/projeto/decisoes.md` continuam valendo, mas o registro está congelado: nenhuma `### D<n>` nova. O `verifica-decisoes.sh` bloqueia referência `D:<slug>` ou `D<n>` sem a decisão, arquivo de decisão da base ausente ou com `**Status:**` fora do formato, `### D<n>` nova e commit de Gate 1 delegado fora da regra: em todo clone, também na CI, o commit exige no corpo `gate1:` cobrindo o `<nome>` e `plano:` com arquivo existente em HEAD (o formato antigo, com `D<n>` no assunto, não exige o corpo). O `agentic/auto-mode` é lido da árvore principal do repositório, também quando o verify roda num worktree; ele só é lido quando a branch tem commit de registro do Gate 1 delegado (sem registro, o `auto-mode` de outra spec ou de outra task não muda o resultado), e cada branch se prova pelo `plano:` do próprio registro, de modo que duas ou mais tasks delegadas na mesma máquina convivem com um só `auto-mode`; presente, o script bloqueia `gate1:` fora do formato e commit de Gate 1 delegado que o `gate1:` dele não cobre; sem o arquivo (clone de outro dev, CI), declara `delegação não verificável neste clone` e não bloqueia por isso. O Gate 2 nunca é delegado: o merge continua com o humano.
+Decisão é um arquivo por decisão em `agentic/projeto/decisoes/`, citado como `D:<slug>`; o arquivo nunca é apagado nem renomeado, e revogar é trocar o `**Status:**`. Em instância antiga, as `D<n>` do `agentic/projeto/decisoes.md` continuam valendo, mas o registro está congelado: nenhuma `### D<n>` nova. O `verifica-decisoes.sh` bloqueia referência `D:<slug>` ou `D<n>` sem a decisão, arquivo de decisão da base ausente ou com `**Status:**` fora do formato, `### D<n>` nova e commit de Gate 1 delegado fora da regra: em todo clone, também na CI, o commit exige no corpo `gate1:` cobrindo o `<nome>` e `plano:` com arquivo existente em HEAD (o formato antigo, com `D<n>` no assunto, não exige o corpo). O `agentic/auto-mode` é lido da árvore principal do repositório, também quando o verify roda num worktree; ele só é lido quando a branch tem commit de registro do Gate 1 delegado (sem registro, o `auto-mode` de outra spec ou de outra task não muda o resultado), e cada branch se prova pelo `plano:` do próprio registro, de modo que duas ou mais tasks delegadas na mesma máquina convivem com um só `auto-mode`; presente, o script bloqueia `gate1:` fora do formato e commit de Gate 1 delegado que o `gate1:` dele não cobre; sem o arquivo (clone de outro dev, CI), declara `delegação não verificável neste clone` e não bloqueia por isso. O Gate 2 nunca é delegado ao orquestrador.
+
+O humano também pode pôr o agente pessoal dele para conduzir o projeto. Esse **representante** lê só o guia `agentic/processo/representante.md`: traz a intent, sem precisar de plano, responde às perguntas, aprova o Gate 1 e faz o merge quando o humano dá o ok. Ele não muda o processo nem desfaz ordem do humano, e o que ele decide fica registrado como `representante:`, separado do que o humano disse (`humano:`).
 
 ## Exemplo real: serviço de preços em Node.js
 
@@ -133,7 +135,7 @@ O `arquiteto` recusa a trilha enxuta: "mudança em regra de desconto" é gatilho
    docs(task): ... publicada
    ```
 
-4. **Gate 2:** o humano integra. O agente não tem como fazer isso pela plataforma: `gh pr merge` é negado, e os githooks bloqueiam commit, push e merge com commit na `main` (sem plataforma de PR, o `deny` de `git merge` cobre o fast-forward local).
+4. **Gate 2:** o humano integra, ou dá o ok para o agente pessoal dele integrar. O orquestrador e os papéis não têm como fazer isso pela plataforma: `gh pr merge` é negado, e os githooks bloqueiam commit, push e merge com commit na `main` (sem plataforma de PR, o `deny` de `git merge` cobre o fast-forward local).
 
 Resultado medido: 84 linhas de código e teste, cerca de 80% menos documentação que a trilha padrão, e um defeito real pego pelo `revisor` antes do merge.
 
@@ -258,7 +260,7 @@ Instâncias antigas continuam funcionando: as variáveis novas de `agentic/confi
 - O parecer ganha a coluna "Causa" (defeito, contrato, não conferido, sem contrato, forma) e o PR, a linha "Rodadas", registro durável da revisão.
 - No laço roda `verify.sh --rapido`; o `verify.sh` completo roda uma vez antes do PR e no revisor `diff`. A prova do RED fica em cache por SHA (`AGENTIC_RED_SEM_CACHE=1` força nova prova).
 - `em-andamento` é derivado do git; a Ruling vai no próximo commit da task, sem commit próprio.
-- O commit RED anota `CA<n> … → test: <arquivo>::<nome>`, conferido por `verifica-red.sh`; task sem anotação passa com `aviso:`. CA de não regressão anota `→ test (existente): <arquivo>::<nome>`; CA sem teste automatizado, `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)` ou `(delegado N<n>)`. Cada teste anotado exige `::<nome>`.
+- O commit RED anota `CA<n> … → test: <arquivo>::<nome>`, conferido por `verifica-red.sh`; task sem anotação passa com `aviso:`. CA de não regressão anota `→ test (existente): <arquivo>::<nome>`; CA sem teste automatizado, `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)`, `(representante:<AAAA-MM-DD> N<n>)` ou `(delegado N<n>)`. Cada teste anotado exige `::<nome>`.
 - O brief ganha `## Impacto`: antes do Gate 1, o orquestrador roda as buscas (specs aprovadas que citam a regra; para o `arquiteto`, também quem usa o que muda e os testes que o exercitam) e cola a saída, com os trechos em "Leia só isto"; depois do Gate 1, cola as linhas do Impacto aprovado que tocam a task, e o `testes` roda cada teste existente afetado antes do RED. A meta de ~40 linhas não conta essa seção nem os trechos que ela acrescenta a "Leia só isto".
 - A rodada do parecer conta todos os pareceres do mesmo artefato, também os de ajuste reaberto por Ruling; a 3ª devolução do `ciclo.md` é o 3º `DEVOLVIDO` entre esses mesmos pareceres, e a contagem nunca recomeça. Nela o orquestrador para de verdade: grava a parada no `progress.md` e só despacha de novo quando o humano decide o ponto que reabre o artefato, reduz o escopo ou autoriza mais uma rodada.
 - A resposta do humano deixa de ser gravada no Questionário: fica no `progress.md` como `N<n>` e, no Gate 1, no corpo do commit de registro; a regra cita `humano:<AAAA-MM-DD> N<n> "<trecho>"` e a pergunta respondida sai do Questionário. Specs já aprovadas não mudam, e o `verifica-artefato.sh` não verifica artefato aprovado.
@@ -284,6 +286,7 @@ Instâncias antigas continuam funcionando: as variáveis novas de `agentic/confi
 - O Copilot ganha o prompt `bootstrap`. A entrevista pergunta `MARCADOR_ASSERCAO` e `BRANCHES_PROTEGIDAS`, manda commitar também as proteções do Codex e do Antigravity e aprovar os hooks do Codex em `/hooks`. O papel `testes` escreve em arquivos de teste, inclusive os colocalizados (`TESTE_<n>_PADROES`). Os princípios e a entrevista listam todos os caminhos protegidos.
 - Ajuda nova `red-saida.sh`, para executor sem JUnit XML (Karma sem reporter JUnit, Mocha, script próprio): `TESTE_<n>_COMANDO="sh {kit}/red-saida.sh '<ERE de RED>' '<ERE de nada rodou>' -- <comando>"` com `TESTE_<n>_RC_RED="1"` separa "um teste falhou" de "nada rodou" pela saída de texto, sem dependência nova na instância. As ERE saem das saídas reais do executor no projeto.
 - A composição do time sai do git: fica em `agentic/time.md`, local, na árvore principal e lido de lá por qualquer worktree, com a composição atual e as 5 anteriores ("voltar ao time anterior"). O instalador cria o arquivo e, se a decisão `composicao-do-time.md` ainda está vigente, pede a migração: o orquestrador copia a composição em vigor e propõe revogar a decisão. O `status-projeto.sh` mostra a data da composição.
+- Figura nova, o representante do humano (`agentic/processo/representante.md` e a seção de mesmo nome no `ciclo.md`): o `AGENTS.md` da instância precisa da entrada "É o agente pessoal do humano?", que chega pelo merge dos conflitos quando o arquivo foi editado. Regra nova de fonte: `representante:<AAAA-MM-DD> N<n>`.
 - Para medir: `grep` da coluna Causa nos pareceres de `agentic/.estado/execucao/` e das linhas "Rodadas" nos PRs.
 
 ## Estrutura do framework

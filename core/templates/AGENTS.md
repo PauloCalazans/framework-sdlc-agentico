@@ -35,7 +35,7 @@ Todo trabalho segue `agentic/processo/ciclo.md`. Princípios em `agentic/process
 No Windows, rode os comandos `sh ...` no Git Bash; dentro do Claude Code isso já é tratado. No PowerShell ou no cmd (Codex, Antigravity), `sh` não está no PATH e `bash` pode ser o do WSL: rode `git -c alias.agentic-sh=!sh agentic-sh agentic/mecanismos/scripts/<script>.sh`, que usa o `sh` do git e roda a partir da raiz do repositório.
 
 ## Regras invioláveis
-- Nunca faça merge na branch principal nem altere permissões do agente.
+- Nunca faça merge na branch principal nem altere permissões do agente. Única exceção: o agente pessoal do humano faz o merge com o ok dele (`agentic/processo/representante.md`).
 - Nunca afirme sucesso sem ter visto a saída da verificação do seu passo (`verify.sh`, `verify.sh --rapido` ou `verifica-red.sh` — `agentic/processo/ciclo.md`, "Verificação").
 - Nunca desabilite ou altere testes de um commit `test(red):`. Única exceção: a remoção autorizada de asserções, pelo `testes`, com referência e trailer (`agentic/processo/ciclo.md`, "Remoção de comportamento").
 - Só o orquestrador cria branch: uma por task, depois do Gate 1 (na trilha enxuta, antes dele, para o documento ser escrito no worktree), com o nome exato do `**Branch:**` da task (trilha rápida: uma por mudança). Nenhum papel cria branch, faz push ou abre PR. Se a ferramenta impõe o próprio nome de branch, rode o verify com `--task <caminho da task>`.

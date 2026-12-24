@@ -684,6 +684,15 @@ tl_espera 0 "ciclo: orquestrador nunca é o representante" tem $c 'O orquestrado
 tl_espera 0 "ciclo: Gate 1 com aprovado-por" tem $c '`aprovado-por: representante`'
 tl_espera 0 "ciclo: um revisor por artefato" tem $c 'Um revisor por artefato em cada rodada'
 tl_espera 0 "ciclo e kit: merge não é mais sempre humano" nenhum 'merge\)? é sempre humano|Gate 2, sempre humano|o merge continua com o humano' core adapters bootstrap README.md site
+for f in core/templates/spec.md core/templates/mudanca.md core/papeis/dominio.md core/papeis/arquiteto.md; do
+  tl_espera 0 "$f: Fonte do representante" tem "$f" 'representante:<AAAA-MM-DD> N<n>'
+done
+for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md README.md; do
+  tl_espera 0 "$f: nenhum (representante)" tem "$f" '(representante:<AAAA-MM-DD> N<n>)'
+done
+tl_espera 0 "revisor: confere a Fonte do representante" tem core/papeis/revisor.md '`Fonte: representante:… N<n>`'
+tl_espera 0 "/mudanca: resposta do representante" tem adapters/claude-code/commands/mudanca.md 'Representante do humano'
+tl_espera 0 "PR: quem aprovou o Gate 1" tem core/templates/pr.md 'Gate 1: <humano | representante | delegado>'
 tl_espera 0 "exemplos de brief: decisão lida pelo arquivo, não pelo registro congelado" nenhum 'agentic/projeto/decisoes\.md:' docs/exemplos-brief
 # Revisão final: auto-mode lido da árvore principal; corpo do commit delegado; limite do deny; Fonte delegado.
 for f in core/processo/ciclo.md README.md; do

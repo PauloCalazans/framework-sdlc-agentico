@@ -612,6 +612,12 @@ vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza manual → 
 tl_espera 0 "nenhum: fonte humano:<data> N<n> passa" vv "$r"
 vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (delegado N4)'
 tl_espera 0 "nenhum: fonte delegado N<n> passa" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (representante:2026-12-24 N5)'
+tl_espera 0 "nenhum: fonte representante:<data> N<n> passa" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (representante N5)'
+tl_espera 1 "nenhum: representante sem data bloqueia" vv "$r"
+vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (representante:2026-12-24)'
+tl_espera 1 "nenhum: representante sem N<n> bloqueia" vv "$r"
 vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test:  nenhum  ( humano:2026-11-30  N3 ) '
 tl_espera 0 "nenhum: espaço extra passa" vv "$r"
 vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza → test: nenhum (humano:2026-11-30 N3 "limpo à mão depois")'
