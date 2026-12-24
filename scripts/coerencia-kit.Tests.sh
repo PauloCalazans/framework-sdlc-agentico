@@ -554,7 +554,7 @@ tl_espera 0 "brief: delta do revisor nos modos sem commit" tem core/templates/br
 tl_espera 0 "brief: delta do revisor no modo diff" tem core/templates/brief.md 'git diff <SHA final revisado no parecer anterior>..HEAD'
 tl_espera 0 "ciclo: cópia do artefato revisado" tem core/processo/ciclo.md 'copia todo arquivo revisado para `NN-revisado/<caminho relativo>`'
 tl_espera 0 "ciclo: cópia fora do que o hash confere" tem core/processo/ciclo.md 'a cópia não entra no que o hash confere'
-tl_espera 0 "3ª devolução: saída do humano também com o Gate 1 delegado" tem core/processo/ciclo.md 'a saída é sempre do humano (`humano:`), nunca da delegação (`delegado N<n>`)'
+tl_espera 0 "3ª devolução: saída do humano também com o Gate 1 delegado" tem core/processo/ciclo.md 'a saída é sempre do humano ou do representante dele (`humano:` ou `representante:`), nunca da delegação (`delegado N<n>`)'
 tl_espera 0 "modo automático para na 3ª devolução" tem core/processo/ciclo.md 'Para na 3ª devolução até o humano escolher a saída'
 tl_espera 0 "README: modo automático para na 3ª devolução" tem README.md 'para na 3ª devolução de um artefato até o humano escolher a saída'
 tl_espera 0 "enxuta: DEVOLVIDO com a parada da 3ª devolução" tem core/processo/ciclo.md '`DEVOLVIDO` volta ao `arquiteto`, salvo na parada da 3ª devolução'
@@ -676,6 +676,14 @@ tl_espera 0 "guia: até 60 linhas" sh -c "[ \$(wc -l < '$raiz/$g') -le 60 ]"
 tl_espera 0 "guia: merge só com o ok do humano" tem $g 'só com o ok do humano'
 tl_espera 0 "guia: não contorna o bloqueio do merge" tem $g 'não contorne'
 tl_espera 1 "ciclo: não manda o orquestrador ler o guia" tem core/processo/ciclo.md 'representante.md'
+c=core/processo/ciclo.md
+tl_espera 0 "ciclo: seção do representante" linha $c '^## Representante do humano$'
+tl_espera 0 "ciclo: registro da resposta do representante" tem $c 'N<n> (representante:<AAAA-MM-DD>): <texto exato>'
+tl_espera 0 "ciclo: ordem do humano repassada" tem $c 'N<n> (humano:<AAAA-MM-DD>, via representante): <texto exato>'
+tl_espera 0 "ciclo: orquestrador nunca é o representante" tem $c 'O orquestrador nunca é o representante'
+tl_espera 0 "ciclo: Gate 1 com aprovado-por" tem $c '`aprovado-por: representante`'
+tl_espera 0 "ciclo: um revisor por artefato" tem $c 'Um revisor por artefato em cada rodada'
+tl_espera 0 "ciclo e kit: merge não é mais sempre humano" nenhum 'merge\)? é sempre humano|Gate 2, sempre humano|o merge continua com o humano' core adapters bootstrap README.md site
 tl_espera 0 "exemplos de brief: decisão lida pelo arquivo, não pelo registro congelado" nenhum 'agentic/projeto/decisoes\.md:' docs/exemplos-brief
 # Revisão final: auto-mode lido da árvore principal; corpo do commit delegado; limite do deny; Fonte delegado.
 for f in core/processo/ciclo.md README.md; do
