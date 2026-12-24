@@ -667,6 +667,15 @@ tl_espera 0 "time: voltar ao anterior" tem core/processo/modelos.md 'voltar ao t
 tl_espera 0 "time: só composição" tem core/processo/modelos.md 'regra de processo não entra'
 tl_espera 0 "time: template com Atual" linha core/templates/time.md '^## Atual — '
 tl_espera 0 "time: template com Anteriores" linha core/templates/time.md '^## Anteriores$'
+# Representante do humano (mesmo design): o guia é só dele, e o orquestrador continua sendo o padrão.
+g=core/processo/representante.md
+tl_espera 0 "AGENTS: entrada do agente pessoal" tem core/templates/AGENTS.md '**É o agente pessoal do humano?** Leia só `agentic/processo/representante.md`'
+tl_espera 0 "AGENTS: orquestrador é o padrão" tem core/templates/AGENTS.md '**Sem brief, sem ser oráculo nem o agente pessoal do humano?** Você é o orquestrador'
+tl_espera 0 "guia: avisa o orquestrador para fechar" tem $g 'Você é o orquestrador? Este arquivo não é seu'
+tl_espera 0 "guia: até 60 linhas" sh -c "[ \$(wc -l < '$raiz/$g') -le 60 ]"
+tl_espera 0 "guia: merge só com o ok do humano" tem $g 'só com o ok do humano'
+tl_espera 0 "guia: não contorna o bloqueio do merge" tem $g 'não contorne'
+tl_espera 1 "ciclo: não manda o orquestrador ler o guia" tem core/processo/ciclo.md 'representante.md'
 tl_espera 0 "exemplos de brief: decisão lida pelo arquivo, não pelo registro congelado" nenhum 'agentic/projeto/decisoes\.md:' docs/exemplos-brief
 # Revisão final: auto-mode lido da árvore principal; corpo do commit delegado; limite do deny; Fonte delegado.
 for f in core/processo/ciclo.md README.md; do
