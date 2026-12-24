@@ -141,6 +141,14 @@ agentic_auto_chave() {
 # agentic_auto_ligado: 0 quando o auto-mode da árvore principal tem enabled: true (exato; true_foo não liga).
 agentic_auto_ligado() { [ "$(agentic_auto_chave enabled)" = true ]; }
 
+# agentic_time_data: data (AAAA-MM-DD) da composição atual do time no agentic/time.md da árvore principal, local e fora
+# do git (modelos.md, "Onde fica o time"); vazio sem o arquivo ou com ele por preencher.
+agentic_time_data() {
+  agentic_tm=$(agentic_raiz_principal)/agentic/time.md
+  [ -f "$agentic_tm" ] || return 0
+  grep '^## Atual' "$agentic_tm" | head -n 1 | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -n 1
+}
+
 # agentic_base_task: imprime a ref da **Base:** da task da branch atual (branch empilhada) enquanto ela
 # não estiver integrada na principal (local ou origin/); senão, nada (quem chama cai para a principal). Nunca falha.
 # Com $1 (caminho de uma task), usa essa task em vez de procurar pela branch. Com PR_POR=intent, nada: a série

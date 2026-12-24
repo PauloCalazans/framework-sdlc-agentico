@@ -72,6 +72,9 @@ tl_espera 0 "auto-mode ausente não é problema" sh "$dir/checa-instancia.sh" "$
 tl_contem "AVISO" "auto-mode ausente é aviso"
 tl_contem "cp agentic/processo/templates/auto-mode agentic/auto-mode" "aviso traz o comando de restauração"
 mv "$r/.auto-mode" "$r/agentic/auto-mode"
+rm -f "$r/agentic/time.md"
+tl_espera 0 "time.md ausente não é problema" sh "$dir/checa-instancia.sh" "$r"
+tl_contem "cp agentic/processo/templates/time.md agentic/time.md" "time.md ausente é aviso com o comando"
 
 # Perfis dos papéis: obrigatórios, sem placeholder, e todo caminho citado entre crases existe.
 mv "$r/agentic/projeto/papeis/testes.md" "$r/.testes.md"

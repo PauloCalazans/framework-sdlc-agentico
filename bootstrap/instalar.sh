@@ -101,6 +101,8 @@ if [ ! -e "$alvo/agentic/auto-mode" ]; then
   mkdir -p "$alvo/agentic"
   cp "$fw/bootstrap/auto-mode.padrao" "$alvo/agentic/auto-mode"
 fi
+# agentic/time.md (composição do time) segue a mesma regra: local, criado só se ausente.
+[ -e "$alvo/agentic/time.md" ] || cp "$fw/core/templates/time.md" "$alvo/agentic/time.md"
 mkdir -p "$alvo/agentic/projeto/decisoes"
 if [ -n "$copilot" ]; then
   copia "$fw/adapters/copilot/copilot-instructions.md" .github/copilot-instructions.md
@@ -167,6 +169,7 @@ rm -f "$pend_novo"
 
 acrescenta .gitignore "agentic/.estado/"
 acrescenta .gitignore "agentic/auto-mode"
+acrescenta .gitignore "agentic/time.md"
 acrescenta .gitattributes "*.sh text eol=lf"
 acrescenta .gitattributes "agentic/mecanismos/githooks/* text eol=lf"
 # agentic/ inteiro em LF: agentic/config é lido com ".", e o CR no fim da linha entra no valor (core.autocrlf=true no Windows).
@@ -192,6 +195,10 @@ fi
 rm -f "$conflitos" "$atualizados"
 if git -C "$alvo" ls-files --error-unmatch agentic/auto-mode >/dev/null 2>&1; then
   echo "Ação humana: agentic/auto-mode agora é local, por dev; tire-o do git com git rm --cached agentic/auto-mode (o arquivo fica). Depois do pull que o tira do git, cada outro dev recria o seu com cp agentic/processo/templates/auto-mode agentic/auto-mode."
+fi
+time_antigo=agentic/projeto/decisoes/composicao-do-time.md
+if grep -q '^\*\*Status:\*\* vigente' "$alvo/$time_antigo" 2>/dev/null; then
+  echo "O time agora é local, em agentic/time.md: peça ao orquestrador para copiar a composição em vigor de $time_antigo e revogar a decisão (agentic/processo/modelos.md, \"Onde fica o time\")."
 fi
 echo "Kit instalado em $alvo."
 echo "Próximo passo: abra o Claude Code (ou o Antigravity) no projeto e rode /bootstrap; no Codex, \$bootstrap."

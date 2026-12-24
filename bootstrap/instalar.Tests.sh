@@ -68,6 +68,23 @@ tl_espera 0 "reinstala com auto-mode versionado" sh "$dir/instalar.sh" "$r2"
 tl_contem "git rm --cached agentic/auto-mode" "auto-mode versionado pede ação humana"
 tl_contem "cp agentic/processo/templates/auto-mode agentic/auto-mode" "auto-mode versionado: os outros devs recriam o seu do template"
 
+# time.md: a composição do time é local, na árvore principal, fora do manifesto e do git.
+r3=$(tl_repo)
+tl_espera 0 "instala para conferir o time.md" sh "$dir/instalar.sh" "$r3"
+tl_nao_contem "composicao-do-time" "sem decisão antiga de time, não pede migração"
+tl_espera 0 "instalação cria o template do time" test -f "$r3/agentic/processo/templates/time.md"
+tl_espera 0 "instalação cria o time.md local" test -f "$r3/agentic/time.md"
+tl_espera 0 "git ignora agentic/time.md" git -C "$r3" check-ignore -q agentic/time.md
+tl_espera 1 "manifesto não lista o time.md local" grep -q "  agentic/time.md$" "$r3/agentic/processo/.kit-manifesto"
+printf '# Time\n\n## Atual — 2026-12-24\n' > "$r3/agentic/time.md"
+printf '# Time\n\n**Status:** vigente\n' > "$r3/agentic/projeto/decisoes/composicao-do-time.md"
+tl_espera 0 "reinstala sobre time.md preenchido" sh "$dir/instalar.sh" "$r3"
+tl_contem "agentic/projeto/decisoes/composicao-do-time.md" "decisão antiga vigente: pede a migração para o time.md"
+tl_espera 0 "reinstalação não toca no time.md" grep -q "^## Atual — 2026-12-24" "$r3/agentic/time.md"
+printf '# Time\n\n**Status:** revogada em 2026-12-24: o time agora é local\n' > "$r3/agentic/projeto/decisoes/composicao-do-time.md"
+tl_espera 0 "reinstala com a decisão antiga revogada" sh "$dir/instalar.sh" "$r3"
+tl_nao_contem "composicao-do-time" "decisão antiga revogada não pede migração"
+
 r=$(tl_repo); echo "meu claude" > "$r/CLAUDE.md"
 tl_espera 0 "instala com arquivo pré-existente" sh "$dir/instalar.sh" "$r"
 tl_espera 0 "preserva o CLAUDE.md existente" grep -qx "meu claude" "$r/CLAUDE.md"
