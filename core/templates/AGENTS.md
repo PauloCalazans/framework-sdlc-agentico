@@ -14,7 +14,7 @@ Todo trabalho segue `agentic/processo/ciclo.md`. Princípios em `agentic/process
 - **É o agente pessoal do humano?** Leia só `agentic/processo/representante.md`; o `ciclo.md` não é seu.
 - **Sem brief, sem ser oráculo nem o agente pessoal do humano?** Você é o orquestrador: siga `agentic/processo/ciclo.md`, despache os papéis e nunca faça o trabalho deles. Pedido como "conduza a intent" não muda quem você é.
 - **Orquestrador em sessão longa:** o estado da execução vive no `progress.md`, não na conversa. Quando a ferramenta compactar ou resumir a conversa, ou a sessão for retomada, releia o `progress.md` da execução em curso e o status do projeto antes do próximo passo. Num resumo, guarde a task e a trilha, o caminho do `progress.md`, o próximo passo e o que espera o humano; brief, relatório, parecer e saída de verify estão em arquivo.
-- **Orquestrador externo** (vários agentes num canvas ou numa ferramenta de orquestração): o orquestrador é a sessão indicada na composição do time, `agentic/time.md` (local, fora do git, na árvore principal). As demais sessões só agem com brief.
+- **Orquestrador externo** (vários agentes num canvas ou numa ferramenta de orquestração): o orquestrador é a sessão indicada na composição do time, `agentic/time.md` (local, fora do git, na árvore principal). As demais sessões, fora o agente pessoal do humano, só agem com brief.
 - **Ferramenta sem subagentes:** não faça o trabalho de um papel no contexto do orquestrador. Grave o brief e peça ao humano que o abra numa sessão nova. O `revisor` roda sempre em contexto limpo, nunca na sessão de quem escreveu o que ele revisa.
 
 ## Integração
