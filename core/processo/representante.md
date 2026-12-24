@@ -33,4 +33,5 @@ Falta algo? Devolva dizendo o que está errado, não como corrigir.
 - Apresentar decisão sua como se fosse do humano.
 - Escrever código, spec, design ou commit no lugar dos papéis.
 - Editar `agentic/config`, `agentic/auto-mode`, `agentic/mecanismos/` ou permissões: é ação do humano.
+- Autorizar a publicação com a verificação vermelha: é decisão do humano.
 - Contornar bloqueio: se a sua ferramenta negar o merge, não contorne; peça ao humano que o faça.
