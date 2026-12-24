@@ -38,7 +38,7 @@ Regra que nenhum mecanismo garante aparece como "por revisão", nunca como garan
 flowchart TB
     subgraph E1 ["1. Especificar"]
         direction LR
-        P([Pedido]) --> I["Intent<br/><i>dominio</i>"] --> S["Spec<br/><i>dominio → revisor</i>"] --> D["Design + tasks<br/><i>arquiteto → revisor</i>"] --> G1{{"GATE 1<br/>humano aprova<br/>(ou orquestrador, se delegado)"}}
+        P([Pedido]) --> I["Intent<br/><i>dominio</i>"] --> S["Spec<br/><i>dominio → revisor</i>"] --> D["Design + tasks<br/><i>arquiteto → revisor</i>"] --> G1{{"GATE 1<br/>humano ou representante aprova<br/>(ou orquestrador, se delegado)"}}
     end
     subgraph E2 ["2. Executar cada task"]
         direction LR
@@ -106,7 +106,7 @@ O `arquiteto` recusa a trilha enxuta: "mudança em regra de desconto" é gatilho
 /mudanca formatar preço em reais (R$ 10,00) para exibição
 ```
 
-1. O orquestrador cria a branch e o worktree; o `arquiteto` escreve lá um único documento, sem commit (58 linhas na validação). Lacuna de regra vira pergunta na seção "Questionário", que só o humano responde. Trecho ilustrativo:
+1. O orquestrador cria a branch e o worktree; o `arquiteto` escreve lá um único documento, sem commit (58 linhas na validação). Lacuna de regra vira pergunta na seção "Questionário", que o humano, ou o representante dele, responde. Trecho ilustrativo:
 
    ```markdown
    # Mudança: formatar-preco
@@ -242,13 +242,14 @@ CLAUDE.md              ponte mínima para o Claude Code
 agentic/
   config               política da instância (só o humano edita)
   auto-mode            modo automático e Gate 1 delegado: local, por dev, fora do git (só o humano edita)
+  time.md              composição do time, com as 5 anteriores: local, fora do git (o orquestrador escreve)
   processo/            do kit: princípios, ciclo, entrevista, contratos dos papéis, templates, .kit-manifesto
   mecanismos/          do kit: githooks/ (core.hooksPath) e scripts/
   projeto/             do projeto: papeis/ (perfis), bootstrap.md, decisoes/ (uma por arquivo), intent/, specs/
   .estado/             efêmero, ignorado pelo git: execução, worktrees, conflitos
 ```
 
-Mais linhas em `.gitignore` (`agentic/.estado/` e `agentic/auto-mode`) e em `.gitattributes` (LF nos scripts).
+Mais linhas em `.gitignore` (`agentic/.estado/`, `agentic/auto-mode` e `agentic/time.md`) e em `.gitattributes` (LF nos scripts).
 
 ## O que muda ao atualizar o kit
 
@@ -282,7 +283,7 @@ Instâncias antigas continuam funcionando: as variáveis novas de `agentic/confi
 - O `verifica-skip.sh` bloqueia `MARCADOR_DESABILITADO` que não é ERE válida e falha do `git diff`/`xargs` (antes contavam como zero marcadores); `<skippedTests>` não conta como teste pulado.
 - A camada 2 de segredos do `pre-commit` só conta a palavra-chave como identificador (início, depois de `_ . -`, camelCase ou constante em maiúsculas): `desenhar` e `secretaria` deixam de bloquear; `db_senha`, `dbSenha`, `DB_PASSWORD` e `PGPASSWORD` seguem bloqueando. Aspa escapada (`\"`) não fecha o valor. Limite: palavra-chave colada em minúsculas (`accesstoken`) não conta.
 - O `instalar.sh` põe `agentic/** text eol=lf` no `.gitattributes` (o `agentic/config` com CRLF põe o CR em todo valor no Windows) e não marca como conflito o `.claude/settings.json` igual ao modelo. O `checa-instancia.sh` acusa `agentic/config` com CRLF e placeholder `{{…}}` nos agentes do Codex, do Antigravity e do Copilot.
-- `N<n>` posterior ao Gate 1 (3ª devolução, decisão de processo, `→ test: nenhum`) vai no corpo do commit que a aplica ou num commit vazio `docs: N<n> (humano:<AAAA-MM-DD>)`; o revisor `diff` separa a `N<n>` da `Fonte:` de regra (commit do Gate 1) da posterior (corpo de commit do intervalo).
+- `N<n>` posterior ao Gate 1 (3ª devolução, decisão de processo, `→ test: nenhum`) vai no corpo do commit que a aplica ou num commit vazio `docs: N<n> (humano:<AAAA-MM-DD>)` (do representante, `representante:`); o revisor `diff` separa a `N<n>` da `Fonte:` de regra (commit do Gate 1) da posterior (corpo de commit do intervalo).
 - O Copilot ganha o prompt `bootstrap`. A entrevista pergunta `MARCADOR_ASSERCAO` e `BRANCHES_PROTEGIDAS`, manda commitar também as proteções do Codex e do Antigravity e aprovar os hooks do Codex em `/hooks`. O papel `testes` escreve em arquivos de teste, inclusive os colocalizados (`TESTE_<n>_PADROES`). Os princípios e a entrevista listam todos os caminhos protegidos.
 - Ajuda nova `red-saida.sh`, para executor sem JUnit XML (Karma sem reporter JUnit, Mocha, script próprio): `TESTE_<n>_COMANDO="sh {kit}/red-saida.sh '<ERE de RED>' '<ERE de nada rodou>' -- <comando>"` com `TESTE_<n>_RC_RED="1"` separa "um teste falhou" de "nada rodou" pela saída de texto, sem dependência nova na instância. As ERE saem das saídas reais do executor no projeto.
 - A composição do time sai do git: fica em `agentic/time.md`, local, na árvore principal e lido de lá por qualquer worktree, com a composição atual e as 5 anteriores ("voltar ao time anterior"). O instalador cria o arquivo e, se a decisão `composicao-do-time.md` ainda está vigente, pede a migração: o orquestrador copia a composição em vigor e propõe revogar a decisão. O `status-projeto.sh` mostra a data da composição.

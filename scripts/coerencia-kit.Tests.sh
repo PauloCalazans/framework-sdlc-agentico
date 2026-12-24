@@ -663,8 +663,8 @@ for f in bootstrap/entrevista.md core/processo/modelos.md core/processo/ciclo.md
 done
 tl_espera 0 "time não é mais decisão do projeto" nenhum 'D:composicao-do-time|decisão de composição' core adapters bootstrap
 tl_espera 0 "time: histórico com 5" tem core/processo/modelos.md 'as 5 últimas'
-tl_espera 0 "time: voltar ao anterior" tem core/processo/modelos.md 'voltar ao time anterior'
-tl_espera 0 "time: só composição" tem core/processo/modelos.md 'regra de processo não entra'
+tl_espera 0 "time: voltar ao anterior" tem core/processo/modelos.md 'Voltar ao time anterior'
+tl_espera 0 "time: só composição" tem core/processo/modelos.md 'Regra de processo não entra'
 tl_espera 0 "time: template com Atual" linha core/templates/time.md '^## Atual — '
 tl_espera 0 "time: template com Anteriores" linha core/templates/time.md '^## Anteriores$'
 # Representante do humano (mesmo design): o guia é só dele, e o orquestrador continua sendo o padrão.
@@ -687,11 +687,17 @@ tl_espera 0 "ciclo e kit: merge não é mais sempre humano" nenhum 'merge\)? é 
 for f in core/templates/spec.md core/templates/mudanca.md core/papeis/dominio.md core/papeis/arquiteto.md; do
   tl_espera 0 "$f: Fonte do representante" tem "$f" 'representante:<AAAA-MM-DD> N<n>'
 done
-for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md README.md; do
+for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md core/processo/ciclo.md README.md; do
   tl_espera 0 "$f: nenhum (representante)" tem "$f" '(representante:<AAAA-MM-DD> N<n>)'
 done
 tl_espera 0 "revisor: confere a Fonte do representante" tem core/papeis/revisor.md '`Fonte: representante:… N<n>`'
 tl_espera 0 "/mudanca: resposta do representante" tem adapters/claude-code/commands/mudanca.md 'Representante do humano'
+tl_espera 0 "/mudanca: grava a origem do representante" tem adapters/claude-code/commands/mudanca.md 'N<n> (representante:<AAAA-MM-DD>): <texto exato>'
+tl_espera 0 "/mudanca: aprovado-por no registro" tem adapters/claude-code/commands/mudanca.md '`aprovado-por: representante`'
+for f in core/processo/ciclo.md core/papeis/revisor.md; do
+  tl_espera 0 "$f: N<n> posterior do representante" tem "$f" 'docs: N<n> (representante:<AAAA-MM-DD>)'
+done
+tl_espera 0 "copilot: agente pessoal não é o orquestrador" tem adapters/copilot/copilot-instructions.md 'sem ser oráculo nem o agente pessoal, você é o orquestrador'
 tl_espera 0 "PR: quem aprovou o Gate 1" tem core/templates/pr.md 'Gate 1: <humano | representante | delegado>'
 tl_espera 0 "exemplos de brief: decisão lida pelo arquivo, não pelo registro congelado" nenhum 'agentic/projeto/decisoes\.md:' docs/exemplos-brief
 # Revisão final: auto-mode lido da árvore principal; corpo do commit delegado; limite do deny; Fonte delegado.

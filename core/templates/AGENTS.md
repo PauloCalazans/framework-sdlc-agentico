@@ -20,7 +20,7 @@ Todo trabalho segue `agentic/processo/ciclo.md`. Princípios em `agentic/process
 ## Integração
 - Plataforma de PR: {{PLATAFORMA_PR}}
 - PR por task ou por intent: `PR_POR` em `agentic/config` (`task`, o padrão: um PR por task; `intent`: um PR por spec, só com plataforma de PR — `agentic/processo/ciclo.md`, "PR por intent").
-- Sem plataforma de PR (`nenhuma`), não há branches empilhadas nem PR por intent, e o Gate 2 é local: a branch fica rebaseada na principal e o humano integra com `git merge --ff-only <branch>` (veja `agentic/processo/ciclo.md`).
+- Sem plataforma de PR (`nenhuma`), não há branches empilhadas nem PR por intent, e o Gate 2 é local: a branch fica rebaseada na principal e o humano, ou o agente pessoal dele com o ok, integra com `git merge --ff-only <branch>` (veja `agentic/processo/ciclo.md`).
 
 ## Comandos
 | Ação | Comando |

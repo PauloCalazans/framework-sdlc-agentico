@@ -103,7 +103,11 @@ if [ ! -e "$alvo/agentic/auto-mode" ]; then
   cp "$fw/bootstrap/auto-mode.padrao" "$alvo/agentic/auto-mode"
 fi
 # agentic/time.md (composição do time) segue a mesma regra: local, criado só se ausente.
-[ -e "$alvo/agentic/time.md" ] || cp "$fw/core/templates/time.md" "$alvo/agentic/time.md"
+time_novo=""
+if [ ! -e "$alvo/agentic/time.md" ]; then
+  cp "$fw/core/templates/time.md" "$alvo/agentic/time.md"
+  time_novo=1
+fi
 mkdir -p "$alvo/agentic/projeto/decisoes"
 if [ -n "$copilot" ]; then
   copia "$fw/adapters/copilot/copilot-instructions.md" .github/copilot-instructions.md
@@ -197,7 +201,11 @@ rm -f "$conflitos" "$atualizados"
 if git -C "$alvo" ls-files --error-unmatch agentic/auto-mode >/dev/null 2>&1; then
   echo "Ação humana: agentic/auto-mode agora é local, por dev; tire-o do git com git rm --cached agentic/auto-mode (o arquivo fica). Depois do pull que o tira do git, cada outro dev recria o seu com cp agentic/processo/templates/auto-mode agentic/auto-mode."
 fi
+# Time antigo: a decisão composicao-do-time.md ou, mais antiga ainda, uma D<n> no decisoes.md congelado.
 time_antigo=agentic/projeto/decisoes/composicao-do-time.md
+if [ -n "$time_novo" ] && [ ! -f "$alvo/$time_antigo" ] && grep -qi 'composi.*do time' "$alvo/agentic/projeto/decisoes.md" 2>/dev/null; then
+  echo "O time agora é local, em agentic/time.md: se há uma decisão de time em agentic/projeto/decisoes.md, peça ao orquestrador para copiar a composição em vigor (agentic/processo/modelos.md, \"Onde fica o time\")."
+fi
 if grep -q '^\*\*Status:\*\* vigente' "$alvo/$time_antigo" 2>/dev/null; then
   echo "O time agora é local, em agentic/time.md: peça ao orquestrador para copiar a composição em vigor de $time_antigo e revogar a decisão (agentic/processo/modelos.md, \"Onde fica o time\")."
 fi

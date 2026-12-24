@@ -84,6 +84,10 @@ tl_espera 0 "reinstalação não toca no time.md" grep -q "^## Atual — 2026-12
 printf '# Time\n\n**Status:** revogada em 2026-12-24: o time agora é local\n' > "$r3/agentic/projeto/decisoes/composicao-do-time.md"
 tl_espera 0 "reinstala com a decisão antiga revogada" sh "$dir/instalar.sh" "$r3"
 tl_nao_contem "composicao-do-time" "decisão antiga revogada não pede migração"
+rm -f "$r3/agentic/projeto/decisoes/composicao-do-time.md" "$r3/agentic/time.md"
+printf '# Decisões\n\n### D7 — Composição do time\n' > "$r3/agentic/projeto/decisoes.md"
+tl_espera 0 "reinstala com o time numa D<n> do registro congelado" sh "$dir/instalar.sh" "$r3"
+tl_contem "decisão de time em agentic/projeto/decisoes.md" "time numa D<n>: avisa da mudança"
 
 r=$(tl_repo); echo "meu claude" > "$r/CLAUDE.md"
 tl_espera 0 "instala com arquivo pré-existente" sh "$dir/instalar.sh" "$r"
