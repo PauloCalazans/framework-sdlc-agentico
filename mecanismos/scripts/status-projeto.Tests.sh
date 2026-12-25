@@ -33,6 +33,21 @@ tl_espera 0 "não quebra sem a branch principal e sem commits" sh -c "cd '$r2' &
 tl_contem "Modo automático: desligado" "auto-mode ausente = desligado"
 tl_contem "Gate 1: humano" "auto-mode ausente = Gate 1 humano"
 
+# Time: a composição é local e lida da árvore principal, também num worktree; sem ela, valem os adaptadores.
+tl_contem "Time: modelos dos adaptadores" "sem time.md, valem os modelos dos adaptadores"
+printf '# Time\n\n## Atual — <AAAA-MM-DD>\n' > "$r/agentic/time.md"
+tl_espera 0 "status com time.md por preencher sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
+tl_contem "Time: modelos dos adaptadores" "time.md por preencher não é composição"
+printf '# Time\r\n\r\n## Atual — 2026-12-24\r\n\r\n## Anteriores\r\n\r\n### 2026-12-22\r\n' > "$r/agentic/time.md"
+tl_espera 0 "status com time.md sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
+tl_contem "Time: composição de 2026-12-24 (agentic/time.md" "mostra a data da composição atual"
+wt_time=$(mktemp -d); rmdir "$wt_time"
+git -C "$r" worktree add -q --detach "$wt_time" HEAD
+mkdir -p "$wt_time/agentic"; printf '## Atual — 2020-01-01\n' > "$wt_time/agentic/time.md"
+tl_espera 0 "status num worktree sai com 0" sh -c "cd '$wt_time' && sh '$dir/status-projeto.sh'"
+tl_contem "Time: composição de 2026-12-24" "no worktree, o time é o da árvore principal"
+git -C "$r" worktree remove --force "$wt_time"
+
 printf 'enabled: true\ngate1: todas\n' > "$r/agentic/auto-mode"
 tl_espera 0 "status com Gate 1 delegado sai com 0" sh -c "cd '$r' && sh '$dir/status-projeto.sh'"
 tl_contem "Gate 1: delegado ao orquestrador (todas)" "mostra a decisão que delega o Gate 1"

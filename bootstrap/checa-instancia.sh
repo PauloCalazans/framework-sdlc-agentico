@@ -17,6 +17,8 @@ done
   problema "decisões ausentes: crie agentic/projeto/decisoes/ (um arquivo <slug>.md por decisão) ou mantenha agentic/projeto/decisoes.md (instância antiga)"
 # auto-mode é local, por dev (fora do git): ausente só desliga o modo automático.
 [ -f agentic/auto-mode ] || aviso "agentic/auto-mode ausente (local, por dev; modo automático desligado): cp agentic/processo/templates/auto-mode agentic/auto-mode"
+# time.md é local (fora do git): ausente, valem os modelos dos adaptadores.
+[ -f agentic/time.md ] || aviso "agentic/time.md ausente (composição do time, local; valem os modelos dos adaptadores): cp agentic/processo/templates/time.md agentic/time.md"
 # PR por intent só com plataforma de PR (ciclo, "PR por intent"); a plataforma está em prosa no AGENTS.md: só avisa.
 if [ -f agentic/config ] && [ -f AGENTS.md ] \
   && [ "$(sed -n 's/^PR_POR=//p' agentic/config | tail -n 1 | tr -d '\r"'"'"' ')" = intent ] \

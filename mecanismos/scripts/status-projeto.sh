@@ -216,4 +216,10 @@ if [ "$modo" = "ligado" ] && [ -n "$gate1" ]; then
 else
   echo "Gate 1: humano"
 fi
+time_data=$(agentic_time_data)
+if [ -n "$time_data" ]; then
+  echo "Time: composição de $time_data (agentic/time.md da árvore principal)"
+else
+  echo "Time: modelos dos adaptadores (sem composição em agentic/time.md)"
+fi
 exit 0

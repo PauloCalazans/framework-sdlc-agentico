@@ -4,7 +4,7 @@
 ## Origem
 - Intent: <agentic/projeto/intent/NNN-nome.md>
 - Task: <agentic/projeto/specs/<nome>/tasks/NNN-nome.md> <!-- por task -->
-- Gate 1: <humano | delegado>
+- Gate 1: <humano | representante | delegado>
 - Empilhado sobre: <nenhum | PR anterior — integre nesta ordem> <!-- só com PR_POR=task -->
 
 ## Evidência
@@ -33,4 +33,4 @@
 ## O que ficou desconfortável
 - <…>
 
-> Merge sem squash (preserva a evidência RED/GREEN). O merge é do humano.
+> Merge sem squash (preserva a evidência RED/GREEN). O merge é do humano, ou do representante dele com o ok do humano.

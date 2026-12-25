@@ -554,7 +554,7 @@ tl_espera 0 "brief: delta do revisor nos modos sem commit" tem core/templates/br
 tl_espera 0 "brief: delta do revisor no modo diff" tem core/templates/brief.md 'git diff <SHA final revisado no parecer anterior>..HEAD'
 tl_espera 0 "ciclo: cópia do artefato revisado" tem core/processo/ciclo.md 'copia todo arquivo revisado para `NN-revisado/<caminho relativo>`'
 tl_espera 0 "ciclo: cópia fora do que o hash confere" tem core/processo/ciclo.md 'a cópia não entra no que o hash confere'
-tl_espera 0 "3ª devolução: saída do humano também com o Gate 1 delegado" tem core/processo/ciclo.md 'a saída é sempre do humano (`humano:`), nunca da delegação (`delegado N<n>`)'
+tl_espera 0 "3ª devolução: saída do humano também com o Gate 1 delegado" tem core/processo/ciclo.md 'a saída é sempre do humano ou do representante dele (`humano:` ou `representante:`), nunca da delegação (`delegado N<n>`)'
 tl_espera 0 "modo automático para na 3ª devolução" tem core/processo/ciclo.md 'Para na 3ª devolução até o humano escolher a saída'
 tl_espera 0 "README: modo automático para na 3ª devolução" tem README.md 'para na 3ª devolução de um artefato até o humano escolher a saída'
 tl_espera 0 "enxuta: DEVOLVIDO com a parada da 3ª devolução" tem core/processo/ciclo.md '`DEVOLVIDO` volta ao `arquiteto`, salvo na parada da 3ª devolução'
@@ -657,9 +657,48 @@ tl_espera 0 "princípios: decisão por arquivo nunca apagada, revogada pelo Stat
 tl_espera 0 "arquiteto: decisões na pasta" tem core/papeis/arquiteto.md 'agentic/projeto/decisoes/'
 tl_espera 0 "bootstrap: decisões iniciais em arquivo" tem bootstrap/entrevista.md 'agentic/projeto/decisoes/<slug>.md'
 tl_espera 0 "bootstrap: auto-mode local a partir do template" tem bootstrap/entrevista.md 'cp agentic/processo/templates/auto-mode agentic/auto-mode'
-tl_espera 0 "composição do time com slug fixo (bootstrap)" tem bootstrap/entrevista.md 'agentic/projeto/decisoes/composicao-do-time.md'
-tl_espera 0 "composição do time com slug fixo (modelos)" tem core/processo/modelos.md 'agentic/projeto/decisoes/composicao-do-time.md'
-tl_espera 0 "composição do time com slug fixo (AGENTS)" tem core/templates/AGENTS.md 'D:composicao-do-time'
+# Time local (docs/specs/2026-12-24-representante-e-time-local-design.md)
+for f in bootstrap/entrevista.md core/processo/modelos.md core/processo/ciclo.md core/templates/AGENTS.md README.md; do
+  tl_espera 0 "$f: composição do time em agentic/time.md" tem "$f" 'agentic/time.md'
+done
+tl_espera 0 "time não é mais decisão do projeto" nenhum 'D:composicao-do-time|decisão de composição' core adapters bootstrap
+tl_espera 0 "time: histórico com 5" tem core/processo/modelos.md 'as 5 últimas'
+tl_espera 0 "time: voltar ao anterior" tem core/processo/modelos.md 'Voltar ao time anterior'
+tl_espera 0 "time: só composição" tem core/processo/modelos.md 'Regra de processo não entra'
+tl_espera 0 "time: template com Atual" linha core/templates/time.md '^## Atual — '
+tl_espera 0 "time: template com Anteriores" linha core/templates/time.md '^## Anteriores$'
+# Representante do humano (mesmo design): o guia é só dele, e o orquestrador continua sendo o padrão.
+g=core/processo/representante.md
+tl_espera 0 "AGENTS: entrada do agente pessoal" tem core/templates/AGENTS.md '**É o agente pessoal do humano?** Leia só `agentic/processo/representante.md`'
+tl_espera 0 "AGENTS: orquestrador é o padrão" tem core/templates/AGENTS.md '**Sem brief, sem ser oráculo nem o agente pessoal do humano?** Você é o orquestrador'
+tl_espera 0 "guia: avisa o orquestrador para fechar" tem $g 'Você é o orquestrador? Este arquivo não é seu'
+tl_espera 0 "guia: até 60 linhas" sh -c "[ \$(wc -l < '$raiz/$g') -le 60 ]"
+tl_espera 0 "guia: merge só com o ok do humano" tem $g 'só com o ok do humano'
+tl_espera 0 "guia: não contorna o bloqueio do merge" tem $g 'não contorne'
+tl_espera 1 "ciclo: não manda o orquestrador ler o guia" tem core/processo/ciclo.md 'representante.md'
+c=core/processo/ciclo.md
+tl_espera 0 "ciclo: seção do representante" linha $c '^## Representante do humano$'
+tl_espera 0 "ciclo: registro da resposta do representante" tem $c 'N<n> (representante:<AAAA-MM-DD>): <texto exato>'
+tl_espera 0 "ciclo: ordem do humano repassada" tem $c 'N<n> (humano:<AAAA-MM-DD>, via representante): <texto exato>'
+tl_espera 0 "ciclo: orquestrador nunca é o representante" tem $c 'O orquestrador nunca é o representante'
+tl_espera 0 "ciclo: Gate 1 com aprovado-por" tem $c '`aprovado-por: representante`'
+tl_espera 0 "ciclo: um revisor por artefato" tem $c 'Um revisor por artefato em cada rodada'
+tl_espera 0 "ciclo e kit: merge não é mais sempre humano" nenhum 'merge\)? é sempre humano|Gate 2, sempre humano|o merge continua com o humano' core adapters bootstrap README.md site
+for f in core/templates/spec.md core/templates/mudanca.md core/papeis/dominio.md core/papeis/arquiteto.md; do
+  tl_espera 0 "$f: Fonte do representante" tem "$f" 'representante:<AAAA-MM-DD> N<n>'
+done
+for f in core/templates/task.md core/templates/mudanca.md core/papeis/testes.md core/processo/ciclo.md README.md; do
+  tl_espera 0 "$f: nenhum (representante)" tem "$f" '(representante:<AAAA-MM-DD> N<n>)'
+done
+tl_espera 0 "revisor: confere a Fonte do representante" tem core/papeis/revisor.md '`Fonte: representante:… N<n>`'
+tl_espera 0 "/mudanca: resposta do representante" tem adapters/claude-code/commands/mudanca.md 'Representante do humano'
+tl_espera 0 "/mudanca: grava a origem do representante" tem adapters/claude-code/commands/mudanca.md 'N<n> (representante:<AAAA-MM-DD>): <texto exato>'
+tl_espera 0 "/mudanca: aprovado-por no registro" tem adapters/claude-code/commands/mudanca.md '`aprovado-por: representante`'
+for f in core/processo/ciclo.md core/papeis/revisor.md; do
+  tl_espera 0 "$f: N<n> posterior do representante" tem "$f" 'docs: N<n> (representante:<AAAA-MM-DD>)'
+done
+tl_espera 0 "copilot: agente pessoal não é o orquestrador" tem adapters/copilot/copilot-instructions.md 'sem ser oráculo nem o agente pessoal, você é o orquestrador'
+tl_espera 0 "PR: quem aprovou o Gate 1" tem core/templates/pr.md 'Gate 1: <humano | representante | delegado>'
 tl_espera 0 "exemplos de brief: decisão lida pelo arquivo, não pelo registro congelado" nenhum 'agentic/projeto/decisoes\.md:' docs/exemplos-brief
 # Revisão final: auto-mode lido da árvore principal; corpo do commit delegado; limite do deny; Fonte delegado.
 for f in core/processo/ciclo.md README.md; do

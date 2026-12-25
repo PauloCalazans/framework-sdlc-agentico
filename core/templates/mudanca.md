@@ -13,11 +13,11 @@
 <!-- Regra que depende de pergunta do Questionário leva `Q<n>` como fonte até a resposta; no Gate 1 toda regra tem fonte definitiva (nenhuma hipótese). -->
 | # | Regra | Fonte |
 |---|---|---|
-| R1 | <regra> | humano:<AAAA-MM-DD> N<n> "<trecho>" \| oráculo:<arquivo>:<linha> \| plano:<arquivo>:<linha> \| delegado N<n> \| decisão:D:<slug> (ou D<n>, no registro congelado) \| Q<n> (antes da resposta) |
+| R1 | <regra> | humano:<AAAA-MM-DD> N<n> "<trecho>" \| representante:<AAAA-MM-DD> N<n> "<trecho>" \| oráculo:<arquivo>:<linha> \| plano:<arquivo>:<linha> \| delegado N<n> \| decisão:D:<slug> (ou D<n>, no registro congelado) \| Q<n> (antes da resposta) |
 
 ## Critérios de aceite
 - CA1 (R1): dado <contexto>, quando <ação>, então <resultado observável>
-<!-- Anote cada critério: `CA<n> (<R…>): <texto> → test: <arquivo>::<nome>` (mais de um teste: separe por `;`). O arquivo anotado precisa ser tocado por um commit test(red):. Não regressão (teste que já existia, ou de caracterização num commit test:): `→ test (existente): <arquivo>::<nome>`. Critério sem teste automatizado, decidido como N<n>: `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)` ou `→ test: nenhum (delegado N<n>)`. -->
+<!-- Anote cada critério: `CA<n> (<R…>): <texto> → test: <arquivo>::<nome>` (mais de um teste: separe por `;`). O arquivo anotado precisa ser tocado por um commit test(red):. Não regressão (teste que já existia, ou de caracterização num commit test:): `→ test (existente): <arquivo>::<nome>`. Critério sem teste automatizado, decidido como N<n>: `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)`, `→ test: nenhum (representante:<AAAA-MM-DD> N<n>)` ou `→ test: nenhum (delegado N<n>)`. -->
 
 ## Arquivos
 - `<caminho/exato>`
