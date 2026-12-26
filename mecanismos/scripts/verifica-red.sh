@@ -23,8 +23,8 @@
 #   (4) cache: a prova de (2) é guardada por SHA do RED e assinatura do caminho de prova, e reaproveitada (ver
 #       "Cache (4)" mais abaixo); ligar executores num projeto em andamento não refaz o RED já provado pela suíte
 #       ("provado antes pela suíte (assinatura anterior)"). AGENTIC_RED_SEM_CACHE=1 ignora a leitura. (1) e (3)
-#       rodam sempre.
-#   (5) vínculo CA → teste: cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
+#       rodam em todo RED.
+#   (5) vínculo CA → teste, conferido antes de (1) a (3) (com erro, para sem provar o RED): cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
 #       task de **Branch:** igual à branch atual; no PR por intent, cada task de AGENTIC_SERIE, com os CA dela) tem
 #       uma anotação, numa destas formas:
 #         → test: <arquivo>::<nome>[; …]           o arquivo é tocado por commit RED (";" com ou sem espaço; dentro do
@@ -299,6 +299,21 @@ por_arquivo=""
 [ -n "$executores" ] || [ -n "$CMD_TESTE_ARQUIVO" ] && por_arquivo=1
 if [ -z "$por_arquivo" ]; then
   echo "degradado: CMD_TESTE_ARQUIVO não configurado — RED provado pela suíte inteira"
+fi
+
+# --- Vínculo CA -> teste (task da branch, ou cada task da série do PR por intent): cada CA da seção precisa de uma
+# anotação do cabeçalho (5), conferida pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit)
+# só gera aviso; branch sem task (trilha rápida) não é checada. Vem antes da prova: com erro de anotação, mostra todos
+# e para sem rodar teste (provar o RED pode levar minutos).
+if [ -n "$vinc_tasks" ]; then
+  vinc_tocados=$(for c in $reds; do git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
+  vinc_le avisos
+  vinc_saida=$(vinculo_confere)
+  if [ -n "$vinc_saida" ]; then
+    printf '%s\n' "$vinc_saida"
+    echo "verifica-red: corrija as anotações acima; o RED não foi provado nesta execução"
+    exit 1
+  fi
 fi
 
 # conta_assercoes <rev> <arquivo>: imprime o número de linhas com asserção no arquivo naquela revisão
@@ -649,15 +664,5 @@ EOT
   done < "$lista"
 done
 
-# --- Vínculo CA -> teste (task da branch, ou cada task da série do PR por intent): cada CA da seção precisa de uma
-# anotação do cabeçalho (5), conferida pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit)
-# só gera aviso; branch sem task (trilha rápida) não é checada.
-# (vinc_tasks é resolvida antes da lista de commits RED.)
-if [ -n "$vinc_tasks" ]; then
-  vinc_tocados=$(for c in $reds; do git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
-  vinc_le avisos
-  vinculo_confere > "$lista"
-  if [ -s "$lista" ]; then cat "$lista"; status=1; fi
-fi
 rm -f "$lista" "$pend" "$saida_ex"
 exit $status

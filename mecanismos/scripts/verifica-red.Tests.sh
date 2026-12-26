@@ -621,6 +621,18 @@ for m in "tests/b.sh anotado em CA1 sem ::" "b.sh anotado em CA2 sem ::" "tests/
 done
 tl_espera 0 "; no nome: um bloqueio por caso, nenhum a mais" test "$(sh -c "cd '$r' && sh '$dir/verifica-red.sh'" 2>&1 | grep -c '^agentic: BLOQUEADO')" -eq 15
 
+# O vínculo vem antes da prova do RED: com erro de anotação, para sem rodar nenhum teste.
+vinculo '- CA1 (R1): a → test: tests/a.sh\n- CA2 (R2): b → test: tests/fora.sh::x'
+cont=$(mktemp); echo "CMD_TESTE=\"echo x >> '$cont'; exit 1\"" >> "$r/agentic/config"
+tl_espera 1 "vínculo primeiro: anotação errada bloqueia" vv "$r"
+tl_contem "tests/a.sh anotado em CA1 sem ::<nome>" "vínculo primeiro: mostra o primeiro erro"
+tl_contem "tests/fora.sh anotado em CA2 não foi tocado" "vínculo primeiro: mostra todos os erros"
+tl_contem "o RED não foi provado nesta execução" "vínculo primeiro: diz que parou antes da prova"
+tl_espera 1 "vínculo primeiro: nenhum teste executado" test -s "$cont"
+sed 's/tests.a.sh$/tests\/a.sh::um/; s/tests.fora.sh::x/tests\/b.sh::x/' "$r/agentic/projeto/specs/x/tasks/001-x.md" > "$r/t" && mv "$r/t" "$r/agentic/projeto/specs/x/tasks/001-x.md"
+tl_espera 0 "vínculo primeiro: anotação corrigida, prova o RED" vv "$r"
+tl_espera 0 "vínculo primeiro: agora o teste rodou" test -s "$cont"
+
 # CA sem teste automatizado (#46, item 1): → test: nenhum (<humano:AAAA-MM-DD|delegado> N<n>).
 vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza manual → test: nenhum (humano:2026-11-30 N3)'
 tl_espera 0 "nenhum: fonte humano:<data> N<n> passa" vv "$r"
