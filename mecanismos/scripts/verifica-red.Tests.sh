@@ -612,6 +612,7 @@ tl_contem "tests/b.sh anotado em CA1 sem ::<nome>" "vínculo: nomeia o arquivo c
 vinculo '- CA1 (R1): → test: tests/a.sh::para no teto; o hold sair depois não sobe nada; e/ou o resto\n- CA2 (R1): → test (existente): tests/base.sh::a; b; c\n- CA3 (R1): → test: tests/a.sh::sem lote; nenhum lote sai\n- CA4 (R1): → test: tests/a.sh::vai de 1; 1.5 e fim.; tests/b.sh::dois; ex.: três' "" tests/base.sh
 tl_espera 0 "; no nome: pedaço sem :: continua o nome do teste" vv "$r"
 vinculo '- CA1 (R1): → test: tests/a.sh::um; tests/b.sh\n- CA2 (R1): → test: tests/a.sh::um; b.sh\n- CA3 (R1): → test: tests/a.sh::um; tests/b.sh dois\n- CA4 (R1): → test: tests/a.sh::um; tests/b.sh: dois\n- CA5 (R1): → test (existente): tests/base.sh::r; x/SomaTest.java (stubs trocados)\n- CA6 (R1): → test: tests/a.sh::um; config.json ausente\n- CA7 (R1): → test: tests/a.sh::; resto do nome\n- CA8 (R1): → test: resto; tests/a.sh::um\n- CA9 (R1): → test: tests/a.sh::um; nenhum\n- CA10 (R1): → test: tests/a.sh::um; nenhum (delegado N3)\n- CA11 (R1): → test (existente): tests/base.sh::r; nenhum\n- CA12 (R1): → test (existente): tests/base.sh::r; nenhum (delegado N3)\n- CA13 (R1): → test: tests/a.sh::um; dois; tests/b.sh\n- CA14 (R1): → test: tests/a.sh::um; dois; tests/fora.sh::x; três\n- CA15 (R1): → test: tests/a.sh::um; tests/meu arquivo.sh\n- CA16 (R1): → test: tests/a.sh::um; SomaTest.java#dois casos\n- CA17 (R1): → test: tests/a.sh::um; tests/b.sh(dois casos)' "" tests/base.sh
+r_nomes=$r
 tl_espera 1 "; no nome: o que parece arquivo e o nenhum seguem bloqueados" vv "$r"
 for m in "tests/b.sh anotado em CA1 sem ::" "b.sh anotado em CA2 sem ::" "tests/b.sh dois anotado em CA3 sem ::" "tests/b.sh: dois anotado em CA4 sem ::" \
   "x/SomaTest.java (stubs trocados) anotado em CA5 sem ::" "config.json ausente anotado em CA6 sem ::" "tests/a.sh anotado em CA7 sem ::" \
@@ -620,6 +621,17 @@ for m in "tests/b.sh anotado em CA1 sem ::" "b.sh anotado em CA2 sem ::" "tests/
   "tests/meu arquivo.sh anotado em CA15 sem ::" "SomaTest.java#dois casos anotado em CA16 sem ::" "tests/b.sh(dois casos) anotado em CA17 sem ::"; do
   tl_contem "$m" "; no nome: $m"
 done
+D=" do teste (se for parte do nome anterior, troque o ; por vírgula)"
+tl_contem "config.json ausente anotado em CA6 sem ::<nome>$D" "; no nome: a mensagem diz como resolver"
+tl_contem "tests/b.sh anotado em CA13 sem ::<nome>$D" "; no nome: a dica vale depois de um nome já continuado"
+for m in "tests/a.sh anotado em CA7" "resto do nome anotado em CA7" "resto anotado em CA8" "nenhum anotado em CA11"; do
+  tl_nao_contem "$m sem ::<nome>$D" "; no nome: sem dica em $m"
+done
+vinculo '- CA1 (R1): → test: tests/a.sh\n- CA2 (R1): → test: tests/a.sh::um; tests/b.sh::'
+tl_espera 1 "; no nome: primeiro pedaço e nome vazio bloqueiam" vv "$r"
+tl_contem "tests/b.sh anotado em CA2 sem ::<nome> do teste" "; no nome: nome vazio nomeia o arquivo"
+tl_nao_contem "troque o ;" "; no nome: sem dica no primeiro pedaço e no nome vazio"
+r=$r_nomes
 tl_espera 0 "; no nome: um bloqueio por caso, nenhum a mais" test "$(sh -c "cd '$r' && sh '$dir/verifica-red.sh'" 2>&1 | grep -c '^agentic: BLOQUEADO')" -eq 18
 
 # O vínculo vem antes da prova do RED: com erro de anotação, para sem rodar nenhum teste.

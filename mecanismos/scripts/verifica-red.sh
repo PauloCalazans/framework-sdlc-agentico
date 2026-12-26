@@ -134,7 +134,7 @@ vinc_le() {
       if (index(w, "/")) for (i = 2; i <= n; i++) if (extensao(palavras[i])) return 0
       return 1
     }
-    function confere(l,    id, rot, resto, p, n, i, partes, item, arq, nome, com_nome) {
+    function confere(l,    id, rot, resto, p, n, i, partes, item, arq, nome, com_nome, dica) {
       match(l, /CA[0-9]+/); id = substr(l, RSTART, RLENGTH)
       if (index(l, NOVO) && index(l, EXIST)) {
         bloqueia(id " com → test: e → test (existente): na mesma linha (separe em dois CA) na task " task); return
@@ -153,13 +153,15 @@ vinc_le() {
       for (i = 1; i <= n; i++) {
         item = apara(partes[i])
         if (item == "" || (com_nome && continua(item))) continue
+        # Pedaço sem :: depois de um teste com nome: pode ser um nome com ";" que parece arquivo; diz a saída.
+        dica = com_nome && !index(item, "::") && !e_nenhum(item) ? " (se for parte do nome anterior, troque o ; por vírgula)" : ""
         com_nome = 0
         if (rot == NOVO && e_nenhum(item)) { bloqueia(id " mistura nenhum e teste no → test: da task " task); continue }
         p = index(item, "::")
         arq = apara(p ? substr(item, 1, p - 1) : item)
         nome = p ? apara(substr(item, p + 2)) : ""
         if (arq == "") { bloqueia(id " com " rot " sem arquivo na task " task); continue }
-        if (nome == "") { bloqueia(arq " anotado em " id " sem ::<nome> do teste"); continue }
+        if (nome == "") { bloqueia(arq " anotado em " id " sem ::<nome> do teste" dica); continue }
         com_nome = 1
         if (rot == NOVO) {
           if (!(arq in tocado)) bloqueia(arq " anotado em " id " não foi tocado por commit test(red): (teste que já existia: " EXIST ")")

@@ -8,7 +8,7 @@
 - **`;` no nome:** pedaço sem `::` continua o nome do teste anterior.
   - Só continua um nome já válido: o primeiro pedaço sem `::` e o nome vazio (`a.sh::; resto`) seguem bloqueados.
   - Continua bloqueado o pedaço que parece arquivo, por qualquer um destes sinais: tem `/` e não tem espaço (`; tests/b.sh`); ou a primeira palavra tem extensão, `.` seguido de letra, no fim da palavra ou antes de `:`, `,`, `#` ou `(` (`; b.sh`, `; tests/b.sh dois`, `; tests/b.sh: dois`, `; x/SomaTest.java (stubs trocados)`, `; SomaTest.java#dois`); ou a primeira palavra tem `/` e alguma seguinte tem extensão (`; tests/meu arquivo.sh`).
-    - Contrapartida: um nome como `…; config.json ausente` segue bloqueado; a saída é trocar o `;` por vírgula na anotação, como hoje.
+    - Contrapartida: um nome como `…; config.json ausente` segue bloqueado; a saída é trocar o `;` por vírgula na anotação, como hoje. A mensagem diz isso quando o pedaço sem `::` vem depois de um teste com nome; é a única mensagem de bloqueio de anotação que muda.
   - `; nenhum` sozinho ou `; nenhum (…)` segue bloqueado, também em `→ test (existente):`; `; nenhum lote sai` passa a ser nome.
   - Limite: arquivo sem extensão e sem `::`, seguido de espaço (`; tests/soma dois`), é lido como nome. Também `; Dockerfile`, `; "tests/b.sh" dois` e `; e tests/b.sh`.
   - Limite: `; outro::coisa` dentro do nome ainda é lido como outro teste.
