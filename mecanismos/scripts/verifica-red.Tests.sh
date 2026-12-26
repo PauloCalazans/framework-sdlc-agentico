@@ -719,6 +719,102 @@ echo 'soma() { echo 1; }' > "$r/src/soma.sh"; git -C "$r" add -A; git -C "$r" co
 tl_espera 1 "sem RED: CA com teste novo ao lado de nenhum segue exigindo RED" vv "$r"
 tl_contem "sem nenhum test(red):" "sem RED: GREEN sem RED"
 
+# Série inteira de uma vez (PR por intent): a saída é comparada linha a linha, com casos válidos e com cada erro.
+serie_vinculo() { # serie_vinculo: repo em $r com seis tasks em specs/s/tasks; a lista delas fica em $serie
+  r=$(prepara tests/base.sh)
+  mkdir -p "$r/agentic/projeto/specs/s/tasks"
+  sv=$r/agentic/projeto/specs/s/tasks
+  cat > "$sv/001-valida.md" <<'EOT'
+# Task 001
+
+## Contexto
+- CA9 citado fora da seção → test: tests/nada.sh
+
+## Critérios de pronto
+<!-- - CA8 (R1): exemplo → test: tests/nada.sh -->
+- CA1 (R1): a → test: `tests/a.sh::um`; tests/b.sh::dois
+* [x] CA2 (R1): b → test: tests/a.sh::um;tests/b.sh::três;
+  - [ ] CA3 (R1): c → test: nenhum (humano:2026-11-30 N3 "limpo; depois")
+- CA4 (R2): d → test: nenhum ( representante:2026-12-24  N5 )
+- CA5 (R2): e → test (existente): tests/base.sh::r; tests/carac.sh::legado
+- CA6 (R2): f <!-- → test: tests/nada.sh --> → test: tests/com espaço.sh::nome <!-- comentário
+- CA7 (R2): dentro do comentário
+--> 
+- `sh verify.sh` verde
+
+## Critérios de aceite
+- CA1 (R1): outra seção, não lida
+
+## Critérios de pronto
+- CA1 (R1): seção repetida, não lida
+EOT
+  cat > "$sv/002-erros.md" <<'EOT'
+## Critérios de pronto
+- CA1 (R1): válido → test: tests/a.sh::um
+- CA2 (R1): sem anotação
+- CA3 (R1): fora do RED → test: tests/a.sh::um; tests/outro.sh::x; tests/fora.sh::y
+- CA4 (R1): sem nome → test: tests/a.sh; tests/b.sh::
+- CA5 (R1): vazio → test:
+- CA6 (R1): só separador → test: ; ;
+- CA7 (R1): sem arquivo → test: ::nome; tests/a.sh::um
+- CA8 (R1): → test: nenhum
+- CA9 (R1): → test: nenhum (humano:30/11 N3)
+- CA10 (R1): → test: nenhum (delegado N3); tests/a.sh::um
+- CA11 (R1): → test: tests/a.sh::um; nenhum (delegado N3)
+- CA12 (R1): → test: tests/a.sh::um → test (existente): tests/base.sh::r
+- CA13 (R1): → test (existente): tests/sumiu.sh::x; tests/base.sh::r; tests/a.sh::um
+- CA14 (R1): → test (existente): nenhum (delegado N3)
+- CA15 (R1): → test (existente): tests/feat.sh::x
+- CA16 (R1): → test: tests/nenhum.sh::x
+- CA17 (R1): → test (existente): 
+- CA18 (R1): → test: tests/A.sh::maiúscula
+EOT
+  printf '## Critérios de pronto\n- CA1 (R1): anterior ao kit\n- CA2 (R1): idem\n' > "$sv/003-antiga.md"
+  printf '## Critérios de aceite\r\n- CA1 (R1): mudança com CRLF → test: tests/fora.sh::x\r\n- CA2 (R1): b → test: tests/a.sh::um\r\n' > "$sv/004-aceite.md"
+  printf '## Critérios de pronto\n- veja o CA1 acima\n\n## Critérios de aceite\n- CA1 (R1): a → test: tests/fora.sh::x\n' > "$sv/005-prosa.md"
+  : > "$sv/006-vazia.md"
+  git -C "$r" add -A; git -C "$r" commit -q -m "docs(spec): s aprovada (Gate 1)"
+  printf 'assert_igual\n' > "$r/tests/carac.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "test: caracterização do legado"
+  printf 'assert_igual\n' > "$r/tests/feat.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "feat: com teste"
+  serie=$(cd "$r" && ls agentic/projeto/specs/s/tasks/*.md; echo agentic/projeto/specs/s/tasks/999-nao-existe.md)
+}
+vserie() { ( cd "$1" && AGENTIC_SERIE=$serie AGENTIC_TASK=agentic/projeto/specs/s/tasks/001-valida.md sh "$dir/verifica-red.sh" ) </dev/null; }
+serie_vinculo
+for f in a.sh b.sh run.sh "com espaço.sh"; do printf 'exit 1\nassert_igual\n' > "$r/tests/$f"; done
+git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a, b e com espaço"
+tl_espera 1 "série: a passada única bloqueia" vserie "$r"
+grep -E '^(aviso: task|agentic: BLOQUEADO)' "$TL_SAIDA" | sed 's#agentic/projeto/specs/s/tasks/##g' > "$r/obtido"
+cat > "$r/esperado" <<'EOT'
+aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado (003-antiga.md)
+agentic: BLOQUEADO — CA2 sem → test: na task 002-erros.md
+agentic: BLOQUEADO — tests/outro.sh anotado em CA3 não foi tocado por commit test(red): (teste que já existia: → test (existente):) (task 002-erros.md)
+agentic: BLOQUEADO — tests/fora.sh anotado em CA3 não foi tocado por commit test(red): (teste que já existia: → test (existente):) (task 002-erros.md)
+agentic: BLOQUEADO — tests/a.sh anotado em CA4 sem ::<nome> do teste (task 002-erros.md)
+agentic: BLOQUEADO — tests/b.sh anotado em CA4 sem ::<nome> do teste (task 002-erros.md)
+agentic: BLOQUEADO — CA5 com → test: sem arquivo na task 002-erros.md
+agentic: BLOQUEADO — CA6 com → test: sem arquivo na task 002-erros.md
+agentic: BLOQUEADO — CA7 com → test: sem arquivo na task 002-erros.md
+agentic: BLOQUEADO — CA8 com → test: nenhum sem fonte: use nenhum (humano:AAAA-MM-DD N<n>), nenhum (representante:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>) na task 002-erros.md
+agentic: BLOQUEADO — CA9 com → test: nenhum sem fonte: use nenhum (humano:AAAA-MM-DD N<n>), nenhum (representante:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>) na task 002-erros.md
+agentic: BLOQUEADO — CA10 mistura nenhum e teste no → test: da task 002-erros.md
+agentic: BLOQUEADO — CA11 mistura nenhum e teste no → test: da task 002-erros.md
+agentic: BLOQUEADO — CA12 com → test: e → test (existente): na mesma linha (separe em dois CA) na task 002-erros.md
+agentic: BLOQUEADO — tests/sumiu.sh anotado em CA13 como existente não existe em HEAD (task 002-erros.md)
+agentic: BLOQUEADO — tests/a.sh anotado em CA13 como existente foi criado na branch fora de commit test: (caracterização): test(red): a, b e com espaço — teste do RED de uma task anterior: na série, use → test: (task 002-erros.md)
+agentic: BLOQUEADO — nenhum (delegado N3) anotado em CA14 sem ::<nome> do teste (task 002-erros.md)
+agentic: BLOQUEADO — tests/feat.sh anotado em CA15 como existente foi criado na branch fora de commit test: (caracterização): feat: com teste (task 002-erros.md)
+agentic: BLOQUEADO — tests/nenhum.sh anotado em CA16 não foi tocado por commit test(red): (teste que já existia: → test (existente):) (task 002-erros.md)
+agentic: BLOQUEADO — CA17 com → test (existente): sem arquivo na task 002-erros.md
+agentic: BLOQUEADO — tests/A.sh anotado em CA18 não foi tocado por commit test(red): (teste que já existia: → test (existente):) (task 002-erros.md)
+agentic: BLOQUEADO — tests/fora.sh anotado em CA1 não foi tocado por commit test(red): (teste que já existia: → test (existente):) (task 004-aceite.md)
+EOT
+tl_espera 0 "série: avisos e bloqueios, linha a linha e na ordem" diff "$r/esperado" "$r/obtido"
+# Sem commit RED, a lista de arquivos tocados é vazia: o vínculo de task só com existente e nenhum vale do mesmo jeito.
+semred_task '# Task 001\n**Branch:** feat/soma\n\n## Critérios de pronto\n- CA1 (R1): a → test (existente): tests/sumiu.sh::r\n- CA2 (R2): b → test: nenhum'
+tl_espera 1 "sem RED: lista de tocados vazia não esconde vínculo inválido" vv "$r"
+tl_contem "tests/sumiu.sh anotado em CA1 como existente não existe em HEAD" "sem RED: acusa o existente ausente"
+tl_contem "CA2 com → test: nenhum sem fonte" "sem RED: acusa o nenhum sem fonte"
+
 # Varredura de coerência: verify.sh --task exporta AGENTIC_TASK; a task chega ao vínculo numa branch de nome imposto.
 vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): b sem anotação'
 git -C "$r" checkout -q -b copilot/imposta

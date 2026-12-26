@@ -85,138 +85,140 @@ ref_registrada() {
     | grep -qE "(^|[^[:alnum:]])$2([^[:alnum:]]|$)"
 }
 
-# CAs da task (mesma definição para "GREEN sem RED" e para o vínculo). vinc_carrega <task>: põe a task em vinc_task
-# e os CA dela em vinc_ca.
-vinc_carrega() {
-  vinc_task=$1; vinc_ca=""
-  # Seção "Critérios de pronto" (task) ou, sem ela, "Critérios de aceite" (mudança); sem \r, backticks e comentários HTML.
-  vinc_secao=""
-  for vinc_t in 'Critérios de pronto' 'Critérios de aceite'; do
-    vinc_secao=$(tr -d '\r`' < "$vinc_task" | awk -v t="## $vinc_t" '
-      BEGIN { achou = 0 }
-      /^## / { if (dentro) exit; dentro = ($0 == t); if (dentro) achou = 1; next }
-      dentro {
-        l = $0
-        while (1) {
-          if (com) { i = index(l, "-->"); if (!i) { l = ""; break } l = substr(l, i + 3); com = 0 }
-          i = index(l, "<!--"); if (!i) break
-          j = index(substr(l, i + 4), "-->")
-          if (j) l = substr(l, 1, i - 1) substr(l, i + 4 + j + 2); else { l = substr(l, 1, i - 1); com = 1 }
-        }
-        print l
-      }')
-    [ -z "$(printf '%s' "$vinc_secao" | grep -E 'CA[0-9]+')" ] || break
-  done
-  vinc_ca=$(printf '%s\n' "$vinc_secao" | grep -E '^[[:space:]]*[-*]?[[:space:]]*(\[[ xX]\][[:space:]]*)?CA[0-9]+')
-}
+# CAs da task: uma definição só, para o "GREEN sem RED" e para o vínculo, lida numa passada de awk por todas as tasks
+# (no Windows, abrir processos por CA ou por teste anotado custa minutos numa série longa).
 # Tasks do vínculo: a série do PR por intent (AGENTIC_SERIE, exportada pelo verify.sh, uma por linha, da primeira à
-# atual) ou a task da branch. vinc_ca_todos junta os CA de todas, para o "GREEN sem RED"; vinc_task fica na atual.
+# atual) ou a task da branch.
 vinc_tasks=${AGENTIC_SERIE:-$vinc_task}
 vinc_nl='
 '
-vinc_ca_todos=""
-vinc_ifs=$IFS; IFS=$vinc_nl
-for vinc_tt in $vinc_tasks; do
-  [ -f "$vinc_tt" ] || continue
-  vinc_carrega "$vinc_tt"
-  [ -z "$vinc_ca" ] || vinc_ca_todos="$vinc_ca_todos${vinc_ca_todos:+$vinc_nl}$vinc_ca"
-done
-IFS=$vinc_ifs
-vinc_ca=$vinc_ca_todos
 vinc_exist='→ test (existente):'
-vinc_apara() { printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
-# vinc_e_nenhum <texto>: o texto começa pela palavra nenhum (e não por um arquivo chamado nenhum.sh).
-vinc_e_nenhum() { case "$1" in nenhum|nenhum[[:space:]]*|nenhum"("*|nenhum";"*) return 0 ;; esac; return 1; }
-# CA que o RED precisa provar: os de → test: com arquivo e os sem anotação; nenhum e existente não passam pelo RED.
-vinc_precisa_red=$(printf '%s\n' "$vinc_ca" | while IFS= read -r vinc_l; do
-  [ -n "$vinc_l" ] || continue
-  case "$vinc_l" in *"$vinc_exist"*) continue ;; esac
-  case "$vinc_l" in *"→ test:"*) vinc_e_nenhum "$(vinc_apara "${vinc_l#*→ test:}")" && continue ;; esac
-  echo 1
-done)
-# vinculo_confere: imprime um BLOQUEADO por vínculo inválido dos CA da task ($vinc_tocados: arquivos dos commits RED).
-vinculo_confere() {
-  printf '%s\n' "$vinc_ca" | while IFS= read -r vinc_l; do
-    vinc_id=$(printf '%s' "$vinc_l" | grep -oE 'CA[0-9]+' | head -n 1)
-    case "$vinc_l" in
-      *"→ test:"*"$vinc_exist"*|*"$vinc_exist"*"→ test:"*)
-        echo "agentic: BLOQUEADO — $vinc_id com → test: e → test (existente): na mesma linha (separe em dois CA) na task $vinc_task"
-        continue ;;
-      *"$vinc_exist"*) vinc_forma=existente; vinc_rot=$vinc_exist; vinc_resto=${vinc_l#*"$vinc_exist"} ;;
-      *"→ test:"*) vinc_forma=red; vinc_rot='→ test:'; vinc_resto=${vinc_l#*→ test:} ;;
-      *) echo "agentic: BLOQUEADO — $vinc_id sem → test: na task $vinc_task"; continue ;;
-    esac
-    vinc_resto=$(vinc_apara "$vinc_resto")
-    if [ "$vinc_forma" = red ] && vinc_e_nenhum "$vinc_resto"; then
-      printf '%s\n' "$vinc_resto" \
-        | grep -qE '^nenhum[[:space:]]*\([[:space:]]*((humano|representante):[0-9]{4}-[0-9]{2}-[0-9]{2}|delegado)[[:space:]]+N[0-9]+([[:space:]]+"[^"]*")?[[:space:]]*\)$' \
-        && continue
-      case "$vinc_resto" in
-        *";"*) echo "agentic: BLOQUEADO — $vinc_id mistura nenhum e teste no → test: da task $vinc_task" ;;
-        *) echo "agentic: BLOQUEADO — $vinc_id com → test: nenhum sem fonte: use nenhum (humano:AAAA-MM-DD N<n>), nenhum (representante:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>) na task $vinc_task" ;;
-      esac
-      continue
-    fi
-    if [ -z "$(printf '%s' "$vinc_resto" | tr -d '; \t')" ]; then
-      echo "agentic: BLOQUEADO — $vinc_id com $vinc_rot sem arquivo na task $vinc_task"; continue
-    fi
-    printf '%s\n' "$vinc_resto" | tr ';' '\n' | while IFS= read -r vinc_i; do
-      vinc_i=$(vinc_apara "$vinc_i")
-      [ -n "$vinc_i" ] || continue
-      if [ "$vinc_forma" = red ] && vinc_e_nenhum "$vinc_i"; then
-        echo "agentic: BLOQUEADO — $vinc_id mistura nenhum e teste no → test: da task $vinc_task"; continue
-      fi
-      vinc_a=$(vinc_apara "${vinc_i%%::*}")
-      [ -n "$vinc_a" ] || { echo "agentic: BLOQUEADO — $vinc_id com $vinc_rot sem arquivo na task $vinc_task"; continue; }
-      vinc_nome=""
-      case "$vinc_i" in *::*) vinc_nome=$(vinc_apara "${vinc_i#*::}") ;; esac
-      [ -n "$vinc_nome" ] || { echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id sem ::<nome> do teste"; continue; }
-      if [ "$vinc_forma" = red ]; then
-        printf '%s\n' "$vinc_tocados" | grep -qxF -- "$vinc_a" \
-          || echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id não foi tocado por commit test(red): (teste que já existia: $vinc_exist)"
-        continue
-      fi
-      git cat-file -e "HEAD:$vinc_a" 2>/dev/null \
-        || { echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente não existe em HEAD"; continue; }
-      git cat-file -e "$base:$vinc_a" 2>/dev/null && continue
-      # Criado na branch: só vale o commit test: de caracterização (testes.md), nunca test(red): nem produção.
-      vinc_cria=$(git log --diff-filter=A --format=%s "$base..HEAD" -- "$vinc_a" | head -n 1)
-      case "$vinc_cria" in
-        "test(red)"*) ;;
-        test:*|"test("*) continue ;;
-      esac
-      vinc_dica=""
-      case "$vinc_cria" in "test(red)"*) [ -z "${AGENTIC_SERIE:-}" ] || vinc_dica=" — teste do RED de uma task anterior: na série, use → test:" ;; esac
-      echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria$vinc_dica"
-    done
+vinc_reg=$(printf '\001') # separador dos registros "consulta" (arquivo com espaço é válido)
+# vinc_le <modo>: lê os CA da seção "Critérios de pronto" (task) ou, sem CA nela, "Critérios de aceite" (mudança) de
+# cada task de $vinc_tasks, sem \r, backticks e comentários HTML. Modos:
+#   red      "ca" por task com CA; "red" por CA que o RED precisa provar (→ test: com arquivo, ou sem anotação);
+#   avisos   um aviso por task com CA e sem nenhuma anotação;
+#   confere  um BLOQUEADO por vínculo inválido, na ordem das tasks. CA1 de uma task não se confunde com o de outra. Task
+#            sem CA, ou sem nenhuma anotação (anterior a esta versão do kit), não é conferida. O arquivo de → test
+#            (existente): que não está em HEAD e na base sai como registro "consulta", para o vinculo_confere.
+# Pela entrada padrão, em linhas marcadas: t = tocado por commit RED ($vinc_tocados), h = em HEAD, b = na base.
+vinc_le() {
+  vinc_ifs=$IFS; IFS=$vinc_nl; set -f
+  set -- "$1" $vinc_tasks
+  IFS=$vinc_ifs; set +f
+  vinc_modo=$1; shift
+  for vinc_tt in "$@"; do # tira da lista a task que não existe
+    shift
+    [ ! -f "$vinc_tt" ] || set -- "$@" "$vinc_tt"
   done
-}
-# vinculo_confere_todos: o vinculo_confere de cada task de vinc_tasks, com os CA dela (CA1 de uma task não se confunde
-# com o CA1 de outra). Task sem CA, ou sem nenhuma anotação (anterior a esta versão do kit), não é conferida.
-vinculo_confere_todos() {
-  printf '%s\n' "$vinc_tasks" | while IFS= read -r vinc_tt; do
-    [ -n "$vinc_tt" ] && [ -f "$vinc_tt" ] || continue
-    vinc_carrega "$vinc_tt"
-    [ -n "$vinc_ca" ] || continue
-    [ "$(printf '%s\n' "$vinc_ca" | grep -c -e '→ test:' -e "$vinc_exist")" -gt 0 ] || continue
+  [ "$#" -gt 0 ] || return 0
+  if [ "$vinc_modo" = confere ]; then
+    printf '%s\n' "$vinc_tocados" | sed 's/^/t/'
+    git -c core.quotepath=off ls-tree -r --name-only HEAD | sed 's/^/h/'
+    git -c core.quotepath=off ls-tree -r --name-only "$base" | sed 's/^/b/'
+  fi | LC_ALL=C awk -v modo="$vinc_modo" -v serie="${AGENTIC_SERIE:+1}" -v SEP="$vinc_reg" '
+    function apara(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+    # O texto começa pela palavra nenhum (e não por um arquivo chamado nenhum.sh).
+    function e_nenhum(s) { return s ~ /^nenhum($|[ \t(;])/ }
+    function anotado(l) { return index(l, NOVO) || index(l, EXIST) }
     # Na série, a linha que não cita a task ganha o caminho dela (CA1 existe em todas).
-    if [ -n "${AGENTIC_SERIE:-}" ]; then
-      vinculo_confere | while IFS= read -r vinc_lb; do
-        case "$vinc_lb" in *"$vinc_tt"*) echo "$vinc_lb" ;; *) echo "$vinc_lb (task $vinc_tt)" ;; esac
-      done
-    else
-      vinculo_confere
-    fi
-  done
+    function bloqueia(m) { print "agentic: BLOQUEADO — " m (serie && !index(m, task) ? " (task " task ")" : "") }
+    function confere(l,    id, rot, resto, p, n, i, partes, item, arq, nome) {
+      match(l, /CA[0-9]+/); id = substr(l, RSTART, RLENGTH)
+      if (index(l, NOVO) && index(l, EXIST)) {
+        bloqueia(id " com → test: e → test (existente): na mesma linha (separe em dois CA) na task " task); return
+      }
+      if (!anotado(l)) { bloqueia(id " sem → test: na task " task); return }
+      rot = index(l, EXIST) ? EXIST : NOVO
+      resto = apara(substr(l, index(l, rot) + length(rot)))
+      if (rot == NOVO && e_nenhum(resto)) {
+        if (resto ~ /^nenhum[ \t]*\([ \t]*((humano|representante):[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|delegado)[ \t]+N[0-9]+([ \t]+"[^"]*")?[ \t]*\)$/) return
+        if (index(resto, ";")) bloqueia(id " mistura nenhum e teste no → test: da task " task)
+        else bloqueia(id " com → test: nenhum sem fonte: use nenhum (humano:AAAA-MM-DD N<n>), nenhum (representante:AAAA-MM-DD N<n>) ou nenhum (delegado N<n>) na task " task)
+        return
+      }
+      if (resto ~ /^[; \t]*$/) { bloqueia(id " com " rot " sem arquivo na task " task); return }
+      n = split(resto, partes, ";")
+      for (i = 1; i <= n; i++) {
+        item = apara(partes[i])
+        if (item == "") continue
+        if (rot == NOVO && e_nenhum(item)) { bloqueia(id " mistura nenhum e teste no → test: da task " task); continue }
+        p = index(item, "::")
+        arq = apara(p ? substr(item, 1, p - 1) : item)
+        nome = p ? apara(substr(item, p + 2)) : ""
+        if (arq == "") { bloqueia(id " com " rot " sem arquivo na task " task); continue }
+        if (nome == "") { bloqueia(arq " anotado em " id " sem ::<nome> do teste"); continue }
+        if (rot == NOVO) {
+          if (!(arq in tocado)) bloqueia(arq " anotado em " id " não foi tocado por commit test(red): (teste que já existia: " EXIST ")")
+        } else if (!(arq in head && arq in na_base)) print "consulta" SEP arq SEP id SEP task
+      }
+    }
+    # Fim de uma task: a seção lida é a de pronto; a de aceite só vale quando a de pronto não cita nenhum CA.
+    function fecha(    s, i, anot) {
+      if (task == "") return
+      s = cita["p"] ? "p" : "a"
+      for (i = 1; i <= n_ca[s]; i++) if (anotado(ca[s, i])) anot = 1
+      if (modo == "red" && n_ca[s]) print "ca"
+      if (modo == "avisos" && n_ca[s] && !anot)
+        print "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado" (serie ? " (" task ")" : "")
+      for (i = 1; i <= n_ca[s]; i++) {
+        if (modo == "confere" && anot) confere(ca[s, i])
+        if (modo == "red" && !index(ca[s, i], EXIST) \
+            && !(index(ca[s, i], NOVO) && e_nenhum(apara(substr(ca[s, i], index(ca[s, i], NOVO) + length(NOVO)))))) print "red"
+      }
+      n_ca["p"] = n_ca["a"] = cita["p"] = cita["a"] = lida["p"] = lida["a"] = 0
+    }
+    BEGIN { NOVO = "→ test:"; EXIST = "→ test (existente):" }
+    # "lista" vem antes de "-" e "tasks" antes dos arquivos: contar arquivos por FNR == 1 falha com a entrada vazia.
+    etapa == "lista" {
+      m = substr($0, 1, 1); f = substr($0, 2)
+      if (m == "t") tocado[f]; else if (m == "h") head[f]; else na_base[f]
+      next
+    }
+    FNR == 1 { fecha(); task = FILENAME; sec = "" }
+    { gsub(/[\r`]/, "") }
+    /^## / {
+      sec = $0 == "## Critérios de pronto" ? "p" : ($0 == "## Critérios de aceite" ? "a" : "")
+      if (sec != "" && lida[sec]++) sec = "" # seção repetida: só a primeira
+      com = 0; next
+    }
+    sec != "" {
+      l = $0
+      while (1) {
+        if (com) { i = index(l, "-->"); if (!i) { l = ""; break } l = substr(l, i + 3); com = 0 }
+        i = index(l, "<!--"); if (!i) break
+        j = index(substr(l, i + 4), "-->")
+        if (j) l = substr(l, 1, i - 1) substr(l, i + 4 + j + 2); else { l = substr(l, 1, i - 1); com = 1 }
+      }
+      if (l ~ /CA[0-9]/) cita[sec] = 1
+      if (l ~ /^[ \t]*[-*]?[ \t]*(\[[ xX]\][ \t]*)?CA[0-9]/) ca[sec, ++n_ca[sec]] = l
+    }
+    END { fecha() }
+  ' etapa=lista - etapa=tasks "$@"
 }
-# vinculo_avisos: avisa cada task com CA e sem nenhuma anotação.
-vinculo_avisos() {
-  printf '%s\n' "$vinc_tasks" | while IFS= read -r vinc_tt; do
-    [ -n "$vinc_tt" ] && [ -f "$vinc_tt" ] || continue
-    vinc_carrega "$vinc_tt"
-    [ -n "$vinc_ca" ] || continue
-    [ "$(printf '%s\n' "$vinc_ca" | grep -c -e '→ test:' -e "$vinc_exist")" -gt 0 ] && continue
-    echo "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado${AGENTIC_SERIE:+ ($vinc_tt)}"
+# vinculo_confere: a saída do vinc_le confere, com cada registro "consulta" resolvido no git: o arquivo de → test
+# (existente): precisa existir em HEAD e na base, ou ter sido criado por commit test: da branch.
+vinculo_confere() {
+  vinc_le confere | while IFS= read -r vinc_l; do
+    case "$vinc_l" in
+      consulta"$vinc_reg"*) ;;
+      *) printf '%s\n' "$vinc_l"; continue ;;
+    esac
+    vinc_l=${vinc_l#*"$vinc_reg"}; vinc_a=${vinc_l%%"$vinc_reg"*}
+    vinc_l=${vinc_l#*"$vinc_reg"}; vinc_id=${vinc_l%%"$vinc_reg"*}
+    vinc_tt=${AGENTIC_SERIE:+" (task ${vinc_l#*"$vinc_reg"})"}
+    git cat-file -e "HEAD:$vinc_a" 2>/dev/null \
+      || { echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente não existe em HEAD$vinc_tt"; continue; }
+    git cat-file -e "$base:$vinc_a" 2>/dev/null && continue
+    # Criado na branch: só vale o commit test: de caracterização (testes.md), nunca test(red): nem produção.
+    vinc_cria=$(git log --diff-filter=A --format=%s "$base..HEAD" -- "$vinc_a" | head -n 1)
+    case "$vinc_cria" in
+      "test(red)"*) ;;
+      test:*|"test("*) continue ;;
+    esac
+    vinc_dica=""
+    case "$vinc_cria" in "test(red)"*) [ -z "${AGENTIC_SERIE:-}" ] || vinc_dica=" — teste do RED de uma task anterior: na série, use → test:" ;; esac
+    echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria$vinc_dica$vinc_tt"
   done
 }
 if [ -z "$reds" ]; then
@@ -224,10 +226,12 @@ if [ -z "$reds" ]; then
   # merge da principal trouxe não conta, o que um merge de sub-branch trouxe conta) e que não é registro (docs),
   # contrato executável (chore) nem teste (test: só com arquivos de teste ou documentação). Task de remoção de
   # comportamento (trailer Assercoes-removidas:) não tem RED por construção ("Remoção de comportamento" no ciclo).
+  vinc_ca=$(vinc_le red)
+  case "$vinc_ca" in *red*) vinc_precisa_red=1 ;; *) vinc_precisa_red="" ;; esac
   if [ -n "$vinc_ca" ] && [ -z "$vinc_precisa_red" ]; then
     # Só CA sem teste (nenhum) ou de não regressão (existente): não há o que o RED provar, mas o vínculo vale.
     vinc_tocados=""
-    vinc_saida=$(vinculo_confere_todos)
+    vinc_saida=$(vinculo_confere)
     [ -z "$vinc_saida" ] || { printf '%s\n' "$vinc_saida"; exit 1; }
   elif [ -n "$vinc_ca" ]; then
     gr_nao=""
@@ -641,8 +645,8 @@ done
 # (vinc_tasks é resolvida antes da lista de commits RED.)
 if [ -n "$vinc_tasks" ]; then
   vinc_tocados=$(for c in $reds; do git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
-  vinculo_avisos
-  vinculo_confere_todos > "$lista"
+  vinc_le avisos
+  vinculo_confere > "$lista"
   if [ -s "$lista" ]; then cat "$lista"; status=1; fi
 fi
 rm -f "$lista" "$pend" "$saida_ex"
