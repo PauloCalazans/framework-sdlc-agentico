@@ -23,7 +23,7 @@
 #   (4) cache: a prova de (2) é guardada por SHA do RED e assinatura do caminho de prova, e reaproveitada (ver
 #       "Cache (4)" mais abaixo); ligar executores num projeto em andamento não refaz o RED já provado pela suíte
 #       ("provado antes pela suíte (assinatura anterior)"). AGENTIC_RED_SEM_CACHE=1 ignora a leitura. (1) e (3)
-#       rodam em todo RED.
+#       não dependem dele.
 #   (5) vínculo CA → teste, conferido antes de (1) a (3) (com erro, para sem provar o RED): cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
 #       task de **Branch:** igual à branch atual; no PR por intent, cada task de AGENTIC_SERIE, com os CA dela) tem
 #       uma anotação, numa destas formas:
@@ -93,8 +93,7 @@ ref_registrada() {
 vinc_tasks=${AGENTIC_SERIE:-$vinc_task}
 vinc_nl='
 '
-vinc_exist='→ test (existente):'
-vinc_reg=$(printf '\001') # separador dos registros "consulta" (arquivo com espaço é válido)
+vinc_reg=$(printf '\t') # separador do registro "consulta": consulta, CA, task e, por último, o arquivo
 # vinc_le <modo>: lê os CA da seção "Critérios de pronto" (task) ou, sem CA nela, "Critérios de aceite" (mudança) de
 # cada task de $vinc_tasks, sem \r, backticks e comentários HTML. Modos:
 #   red      "ca" por task com CA; "red" por CA que o RED precisa provar (→ test: com arquivo, ou sem anotação);
@@ -125,11 +124,15 @@ vinc_le() {
     # Na série, a linha que não cita a task ganha o caminho dela (CA1 existe em todas).
     function bloqueia(m) { print "agentic: BLOQUEADO — " m (serie && !index(m, task) ? " (task " task ")" : "") }
     # Pedaço sem :: que segue um teste com nome é o resto do nome (nome de teste pode ter ";"), salvo quando parece
-    # arquivo (tem / sem espaço, ou a primeira palavra tem extensão) ou é nenhum, sozinho ou com (fonte).
-    function continua(s,    w) {
+    # arquivo (tem / sem espaço; a primeira palavra tem extensão; ou tem / e alguma palavra seguinte tem extensão, caminho
+    # com espaço) ou é nenhum, sozinho ou com (fonte).
+    function extensao(w) { return w ~ /\.[A-Za-z][A-Za-z0-9_]*([:,#(].*)?$/ }
+    function continua(s,    w, n, i, palavras) {
       if (index(s, "::") || s ~ /^nenhum[ \t]*($|\()/) return 0
-      w = s; sub(/[ \t].*/, "", w)
-      return !(w == s && index(s, "/")) && w !~ /\.[A-Za-z][A-Za-z0-9_]*([:,].*)?$/
+      n = split(s, palavras, /[ \t]+/); w = palavras[1]
+      if (extensao(w) || (n == 1 && index(w, "/"))) return 0
+      if (index(w, "/")) for (i = 2; i <= n; i++) if (extensao(palavras[i])) return 0
+      return 1
     }
     function confere(l,    id, rot, resto, p, n, i, partes, item, arq, nome, com_nome) {
       match(l, /CA[0-9]+/); id = substr(l, RSTART, RLENGTH)
@@ -160,7 +163,7 @@ vinc_le() {
         com_nome = 1
         if (rot == NOVO) {
           if (!(arq in tocado)) bloqueia(arq " anotado em " id " não foi tocado por commit test(red): (teste que já existia: " EXIST ")")
-        } else if (!(arq in head && arq in na_base)) print "consulta" SEP arq SEP id SEP task
+        } else if (!(arq in head && arq in na_base)) print "consulta" SEP id SEP task SEP arq
       }
     }
     # Fim de uma task: a seção lida é a de pronto; a de aceite só vale quando a de pronto não cita nenhum CA.
@@ -206,17 +209,21 @@ vinc_le() {
     END { fecha() }
   ' etapa=lista - etapa=tasks "$@"
 }
+# Leitura que falhou não vira "sem erros": o vinc_le devolve o código do awk (task ilegível, awk ausente), e o
+# chamador bloqueia.
+vinc_ilegivel="agentic: BLOQUEADO — falha ao ler as tasks do vínculo CA → teste (awk)"
 # vinculo_confere: a saída do vinc_le confere, com cada registro "consulta" resolvido no git: o arquivo de → test
 # (existente): precisa existir em HEAD e na base, ou ter sido criado por commit test: da branch.
 vinculo_confere() {
-  vinc_le confere | while IFS= read -r vinc_l; do
+  vinc_regs=$(vinc_le confere) || { echo "$vinc_ilegivel"; return; }
+  [ -z "$vinc_regs" ] || printf '%s\n' "$vinc_regs" | while IFS= read -r vinc_l; do
     case "$vinc_l" in
       consulta"$vinc_reg"*) ;;
       *) printf '%s\n' "$vinc_l"; continue ;;
     esac
-    vinc_l=${vinc_l#*"$vinc_reg"}; vinc_a=${vinc_l%%"$vinc_reg"*}
     vinc_l=${vinc_l#*"$vinc_reg"}; vinc_id=${vinc_l%%"$vinc_reg"*}
-    vinc_tt=${AGENTIC_SERIE:+" (task ${vinc_l#*"$vinc_reg"})"}
+    vinc_l=${vinc_l#*"$vinc_reg"}; vinc_tt=${AGENTIC_SERIE:+" (task ${vinc_l%%"$vinc_reg"*})"}
+    vinc_a=${vinc_l#*"$vinc_reg"}
     git cat-file -e "HEAD:$vinc_a" 2>/dev/null \
       || { echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente não existe em HEAD$vinc_tt"; continue; }
     git cat-file -e "$base:$vinc_a" 2>/dev/null && continue
@@ -236,7 +243,7 @@ if [ -z "$reds" ]; then
   # merge da principal trouxe não conta, o que um merge de sub-branch trouxe conta) e que não é registro (docs),
   # contrato executável (chore) nem teste (test: só com arquivos de teste ou documentação). Task de remoção de
   # comportamento (trailer Assercoes-removidas:) não tem RED por construção ("Remoção de comportamento" no ciclo).
-  vinc_ca=$(vinc_le red)
+  vinc_ca=$(vinc_le red) || { echo "$vinc_ilegivel"; exit 1; }
   case "$vinc_ca" in *red*) vinc_precisa_red=1 ;; *) vinc_precisa_red="" ;; esac
   if [ -n "$vinc_ca" ] && [ -z "$vinc_precisa_red" ]; then
     # Só CA sem teste (nenhum) ou de não regressão (existente): não há o que o RED provar, mas o vínculo vale.
@@ -300,6 +307,13 @@ por_arquivo=""
 if [ -z "$por_arquivo" ]; then
   echo "degradado: CMD_TESTE_ARQUIVO não configurado — RED provado pela suíte inteira"
 fi
+
+# Log (6): a saída do preparo e de cada execução vai para agentic/.estado/verifica-red.log, reescrito a cada
+# execução do script: "== RED <sha> <arquivo|*suite*|preparo> (<executor n|CMD_TESTE_ARQUIVO|CMD_TESTE|
+# CMD_PREPARAR_TESTE>)", a saída e "-- <código> em <s> s". Em bloqueio, as últimas 40 linhas daquela execução
+# são repetidas na saída.
+log_red=agentic/.estado/verifica-red.log
+{ mkdir -p agentic/.estado && : > "$log_red"; } 2>/dev/null || log_red=/dev/null
 
 # --- Vínculo CA -> teste (task da branch, ou cada task da série do PR por intent): cada CA da seção precisa de uma
 # anotação do cabeçalho (5), conferida pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit)
@@ -388,7 +402,7 @@ removidas_autorizadas() {
 # e CMD_TESTE. Migração: com executores configurados, um RED que tem prova *suite* guardada, de qualquer assinatura,
 # conta como provado ("provado antes pela suíte (assinatura anterior)"). O diretório comum é compartilhado entre
 # worktrees. Nunca se guarda RED que passava, comando não encontrado, código fora do RC_RED nem preparo com falha.
-# A recusa de produção e a contagem de asserções rodam sempre. AGENTIC_RED_SEM_CACHE=1 ignora a leitura.
+# A recusa de produção e a contagem de asserções não dependem do cache. AGENTIC_RED_SEM_CACHE=1 ignora a leitura.
 cache_dir=$(git rev-parse --git-common-dir 2>/dev/null | tr -d '\r')
 case "$cache_dir" in
   "") cache_arq="" ;; # sem diretório comum: cache desligado (nem leitura nem gravação)
@@ -497,12 +511,6 @@ avalia_rc() {
   return 0
 }
 
-# Log (6): a saída do preparo e de cada execução vai para agentic/.estado/verifica-red.log, reescrito a cada
-# execução do script: "== RED <sha> <arquivo|*suite*|preparo> (<executor n|CMD_TESTE_ARQUIVO|CMD_TESTE|
-# CMD_PREPARAR_TESTE>)", a saída e "-- <código> em <s> s". Em bloqueio, as últimas 40 linhas daquela execução
-# são repetidas na saída.
-log_red=agentic/.estado/verifica-red.log
-{ mkdir -p agentic/.estado && : > "$log_red"; } 2>/dev/null || log_red=/dev/null
 # executa <rotulo> <origem> <comando>: roda o comando na raiz do worktree, com </dev/null (um comando que lê stdin
 # não pode consumir a lista de arquivos); anexa a seção ao log e deixa o código em ex_rc.
 executa() {
