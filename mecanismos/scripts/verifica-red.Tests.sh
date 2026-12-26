@@ -607,6 +607,20 @@ vinculo '- CA1 (R1): a → test: tests/a.sh::um; tests/b.sh::'
 tl_espera 1 "vínculo: ::<nome> vazio bloqueia" vv "$r"
 tl_contem "tests/b.sh anotado em CA1 sem ::<nome>" "vínculo: nomeia o arquivo com nome vazio"
 
+# ";" dentro do nome do teste: pedaço sem :: continua o nome anterior, salvo quando parece arquivo ou é nenhum. Um CA por
+# caso, numa task só: os que passam não aparecem na saída.
+vinculo '- CA1 (R1): → test: tests/a.sh::para no teto; o hold sair depois não sobe nada; e/ou o resto\n- CA2 (R1): → test (existente): tests/base.sh::a; b; c\n- CA3 (R1): → test: tests/a.sh::sem lote; nenhum lote sai\n- CA4 (R1): → test: tests/a.sh::vai de 1; 1.5 e fim.; tests/b.sh::dois; ex.: três' "" tests/base.sh
+tl_espera 0 "; no nome: pedaço sem :: continua o nome do teste" vv "$r"
+vinculo '- CA1 (R1): → test: tests/a.sh::um; tests/b.sh\n- CA2 (R1): → test: tests/a.sh::um; b.sh\n- CA3 (R1): → test: tests/a.sh::um; tests/b.sh dois\n- CA4 (R1): → test: tests/a.sh::um; tests/b.sh: dois\n- CA5 (R1): → test (existente): tests/base.sh::r; x/SomaTest.java (stubs trocados)\n- CA6 (R1): → test: tests/a.sh::um; config.json ausente\n- CA7 (R1): → test: tests/a.sh::; resto do nome\n- CA8 (R1): → test: resto; tests/a.sh::um\n- CA9 (R1): → test: tests/a.sh::um; nenhum\n- CA10 (R1): → test: tests/a.sh::um; nenhum (delegado N3)\n- CA11 (R1): → test (existente): tests/base.sh::r; nenhum\n- CA12 (R1): → test (existente): tests/base.sh::r; nenhum (delegado N3)\n- CA13 (R1): → test: tests/a.sh::um; dois; tests/b.sh\n- CA14 (R1): → test: tests/a.sh::um; dois; tests/fora.sh::x; três' "" tests/base.sh
+tl_espera 1 "; no nome: o que parece arquivo e o nenhum seguem bloqueados" vv "$r"
+for m in "tests/b.sh anotado em CA1 sem ::" "b.sh anotado em CA2 sem ::" "tests/b.sh dois anotado em CA3 sem ::" "tests/b.sh: dois anotado em CA4 sem ::" \
+  "x/SomaTest.java (stubs trocados) anotado em CA5 sem ::" "config.json ausente anotado em CA6 sem ::" "tests/a.sh anotado em CA7 sem ::" \
+  "resto do nome anotado em CA7 sem ::" "resto anotado em CA8 sem ::" "CA9 mistura nenhum" "CA10 mistura nenhum" "nenhum anotado em CA11 sem ::" \
+  "nenhum (delegado N3) anotado em CA12 sem ::" "tests/b.sh anotado em CA13 sem ::" "tests/fora.sh anotado em CA14 não foi tocado"; do
+  tl_contem "$m" "; no nome: $m"
+done
+tl_espera 0 "; no nome: um bloqueio por caso, nenhum a mais" test "$(sh -c "cd '$r' && sh '$dir/verifica-red.sh'" 2>&1 | grep -c '^agentic: BLOQUEADO')" -eq 15
+
 # CA sem teste automatizado (#46, item 1): → test: nenhum (<humano:AAAA-MM-DD|delegado> N<n>).
 vinculo '- CA1 (R1): a → test: tests/a.sh::um\n- CA2 (R2): limpeza manual → test: nenhum (humano:2026-11-30 N3)'
 tl_espera 0 "nenhum: fonte humano:<data> N<n> passa" vv "$r"

@@ -27,7 +27,8 @@
 #   (5) vínculo CA → teste: cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
 #       task de **Branch:** igual à branch atual; no PR por intent, cada task de AGENTIC_SERIE, com os CA dela) tem
 #       uma anotação, numa destas formas:
-#         → test: <arquivo>::<nome>[; …]           o arquivo é tocado por commit RED (";" com ou sem espaço);
+#         → test: <arquivo>::<nome>[; …]           o arquivo é tocado por commit RED (";" com ou sem espaço; dentro do
+#                                                  nome também vale, se o que segue não parece arquivo);
 #         → test (existente): <arquivo>::<nome>[; …] não regressão: o arquivo existe em HEAD e na base, ou foi criado
 #                                                  por commit test: (caracterização); que passa, a etapa stack prova;
 #         → test: nenhum (humano:AAAA-MM-DD N<n>)  critério sem teste automatizado, decidido como N<n>; também
@@ -123,7 +124,14 @@ vinc_le() {
     function anotado(l) { return index(l, NOVO) || index(l, EXIST) }
     # Na série, a linha que não cita a task ganha o caminho dela (CA1 existe em todas).
     function bloqueia(m) { print "agentic: BLOQUEADO — " m (serie && !index(m, task) ? " (task " task ")" : "") }
-    function confere(l,    id, rot, resto, p, n, i, partes, item, arq, nome) {
+    # Pedaço sem :: que segue um teste com nome é o resto do nome (nome de teste pode ter ";"), salvo quando parece
+    # arquivo (tem / sem espaço, ou a primeira palavra tem extensão) ou é nenhum, sozinho ou com (fonte).
+    function continua(s,    w) {
+      if (index(s, "::") || s ~ /^nenhum[ \t]*($|\()/) return 0
+      w = s; sub(/[ \t].*/, "", w)
+      return !(w == s && index(s, "/")) && w !~ /\.[A-Za-z][A-Za-z0-9_]*([:,].*)?$/
+    }
+    function confere(l,    id, rot, resto, p, n, i, partes, item, arq, nome, com_nome) {
       match(l, /CA[0-9]+/); id = substr(l, RSTART, RLENGTH)
       if (index(l, NOVO) && index(l, EXIST)) {
         bloqueia(id " com → test: e → test (existente): na mesma linha (separe em dois CA) na task " task); return
@@ -141,13 +149,15 @@ vinc_le() {
       n = split(resto, partes, ";")
       for (i = 1; i <= n; i++) {
         item = apara(partes[i])
-        if (item == "") continue
+        if (item == "" || (com_nome && continua(item))) continue
+        com_nome = 0
         if (rot == NOVO && e_nenhum(item)) { bloqueia(id " mistura nenhum e teste no → test: da task " task); continue }
         p = index(item, "::")
         arq = apara(p ? substr(item, 1, p - 1) : item)
         nome = p ? apara(substr(item, p + 2)) : ""
         if (arq == "") { bloqueia(id " com " rot " sem arquivo na task " task); continue }
         if (nome == "") { bloqueia(arq " anotado em " id " sem ::<nome> do teste"); continue }
+        com_nome = 1
         if (rot == NOVO) {
           if (!(arq in tocado)) bloqueia(arq " anotado em " id " não foi tocado por commit test(red): (teste que já existia: " EXIST ")")
         } else if (!(arq in head && arq in na_base)) print "consulta" SEP arq SEP id SEP task
