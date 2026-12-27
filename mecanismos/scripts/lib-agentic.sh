@@ -226,17 +226,19 @@ agentic_executor_campo() {
   printf '%s\n' "$agentic_v"
 }
 
-# agentic_executor <arquivo>: imprime o primeiro n cujo padrão casa o arquivo; 1 se nenhum.
+# agentic_executor <arquivo>: imprime o primeiro n cujo padrão casa o arquivo; 1 se nenhum. Sem abrir processo: roda uma
+# vez por arquivo de teste, e no Windows cada processo custa dezenas de milissegundos.
 agentic_executor() {
   case $- in *f*) agentic_sf=1 ;; *) agentic_sf= ;; esac
-  for agentic_n in $(agentic_executores 2>/dev/null); do
-    agentic_ps=$(agentic_executor_campo "$agentic_n" PADROES)
+  agentic_n=1
+  while eval "agentic_ps=\${TESTE_${agentic_n}_PADROES:-}"; [ -n "$agentic_ps" ]; do
     set -f
     for agentic_p in $agentic_ps; do
       # shellcheck disable=SC2254
       case "$1" in $agentic_p) [ -n "$agentic_sf" ] || set +f; printf '%s\n' "$agentic_n"; return 0 ;; esac
     done
     [ -n "$agentic_sf" ] || set +f
+    agentic_n=$((agentic_n + 1))
   done
   return 1
 }

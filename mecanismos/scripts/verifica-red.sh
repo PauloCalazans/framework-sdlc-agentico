@@ -41,6 +41,7 @@
 #       execução); no bloqueio, as últimas 40 linhas daquela execução são repetidas.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
+. "$agentic_scripts/lib-prova.sh"
 cd "$agentic_raiz" || exit 1
 if [ -n "${1:-}" ]; then
   base=$(git merge-base HEAD "$1") || agentic_falha "base inválida: $1"
@@ -314,15 +315,25 @@ fi
 # execução do script: "== RED <sha> <arquivo|*suite*|preparo> (<executor n|CMD_TESTE_ARQUIVO|CMD_TESTE|
 # CMD_PREPARAR_TESTE>)", a saída e "-- <código> em <s> s". Em bloqueio, as últimas 40 linhas daquela execução
 # são repetidas na saída.
-log_red=agentic/.estado/verifica-red.log
-{ mkdir -p agentic/.estado && : > "$log_red"; } 2>/dev/null || log_red=/dev/null
+tmpd=$(mktemp -d) || agentic_falha "mktemp falhou"
+# Interrompido (INT/TERM) ou em qualquer saída: remove o worktree do RED em curso e os temporários.
+trap 'prova_fecha; rm -rf "$tmpd"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+prova_inicia agentic/.estado/verifica-red.log "$tmpd/saida"
+
+# Arquivos tocados por cada RED, numa chamada só: "<sha>\t<arquivo>" em $tmpd/tocados.
+printf '%s\n' "$reds" > "$tmpd/reds"
+git -c core.quotepath=off diff-tree --stdin --name-only -r < "$tmpd/reds" > "$tmpd/diff" \
+  || agentic_falha "falha ao listar arquivos dos commits test(red):"
+awk 'NR == FNR { red[$0]; next } ($0 in red) { sha = $0; next } { print sha "\t" $0 }' "$tmpd/reds" "$tmpd/diff" > "$tmpd/tocados"
 
 # --- Vínculo CA -> teste (task da branch, ou cada task da série do PR por intent): cada CA da seção precisa de uma
 # anotação do cabeçalho (5), conferida pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit)
 # só gera aviso; branch sem task (trilha rápida) não é checada. Vem antes da prova: com erro de anotação, mostra todos
 # e para sem rodar teste (provar o RED pode levar minutos).
 if [ -n "$vinc_tasks" ]; then
-  vinc_tocados=$(for c in $reds; do git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
+  vinc_tocados=$(cut -f2- "$tmpd/tocados" | sort -u)
   vinc_le avisos
   vinc_saida=$(vinculo_confere)
   if [ -n "$vinc_saida" ]; then
@@ -339,6 +350,18 @@ conta_assercoes() {
   ca_rc=$?
   [ "$ca_rc" -le 1 ] || return 1 # 1 = nenhuma ocorrência (ou arquivo ausente); > 1 = erro
   printf '%s\n' "$ca_saida" | awk -F: 'NF { s += $NF } END { print s + 0 }'
+}
+
+# conta_em <rev> <lista>: "<n> <arquivo>" por arquivo da lista que tem asserção na revisão, com um git grep só (mais de
+# um apenas se a lista não couber na linha de comando); quem não aparece tem zero. Retorna 1 se o git grep falhar.
+conta_em() {
+  [ -s "$2" ] || return 0
+  sed 's/^/:(literal)/' "$2" | tr '\n' '\0' \
+    | CE_REV=$1 CE_MARCADOR=$MARCADOR_ASSERCAO xargs -0 sh -c '
+        git -c core.quotepath=off grep -c -E -e "$CE_MARCADOR" "$CE_REV" -- "$@" 2>/dev/null; [ $? -le 1 ]' sh > "$tmpd/grep" \
+    || return 1
+  CE_REV=$1 awk 'BEGIN { p = length(ENVIRON["CE_REV"]) + 2 }
+    { n = $0; sub(/.*:/, "", n); f = substr($0, p); sub(/:[0-9]+$/, "", f); print n " " f }' "$tmpd/grep"
 }
 
 # ignora_trailer <portador> <motivo> <linha>: explica por que uma declaração não conta (em stderr).
@@ -405,89 +428,36 @@ removidas_autorizadas() {
 # conta como provado ("provado antes pela suíte (assinatura anterior)"). O diretório comum é compartilhado entre
 # worktrees. Nunca se guarda RED que passava, comando não encontrado, código fora do RC_RED nem preparo com falha.
 # A recusa de produção e a contagem de asserções não dependem do cache. AGENTIC_RED_SEM_CACHE=1 ignora a leitura.
-cache_dir=$(git rev-parse --git-common-dir 2>/dev/null | tr -d '\r')
-case "$cache_dir" in
-  "") cache_arq="" ;; # sem diretório comum: cache desligado (nem leitura nem gravação)
-  /*|?:*) cache_arq="$cache_dir/agentic/red-provados" ;;
-  *) cache_dir="$agentic_raiz/$cache_dir"; cache_arq="$cache_dir/agentic/red-provados" ;;
-esac
-# assinatura_de <tipo>: n (executor) → hash dos quatro campos do bloco; a (CMD_TESTE_ARQUIVO) ou s (suíte) → hash
-# de CMD_PREPARAR_TESTE, CMD_TESTE_ARQUIVO e CMD_TESTE.
-assinatura_de() {
-  case $1 in
-    a|s) printf '%s\n%s\n%s\n' "$CMD_PREPARAR_TESTE" "$CMD_TESTE_ARQUIVO" "$CMD_TESTE" ;;
-    *) for as_k in PADROES PREPARO COMANDO RC_RED; do agentic_executor_campo "$1" "$as_k"; done ;;
-  esac | git hash-object --stdin
-}
-assinatura_de s >/dev/null || cache_arq=""
+cache_dir=$(prova_cache_dir) # vazio (sem diretório comum) = cache desligado (nem leitura nem gravação)
+prova_assina s || cache_dir=""
+cache_arq=${cache_dir:+$cache_dir/red-provados}
 
-# red_provado <sha> <arquivo> <assinatura>: 0 se há prova guardada com essa assinatura (e o cache não está desligado).
+# provas_do_red <sha>: as provas guardadas do RED, "<assinatura> <arquivo>" por linha; nada com o cache desligado.
+provas_do_red() {
+  [ "${AGENTIC_RED_SEM_CACHE:-}" != 1 ] && [ -n "$cache_arq" ] && [ -f "$cache_arq" ] || return 0
+  awk -v sha="$1" '{ sub(/\r$/, "") } $1 == sha { print substr($0, length(sha) + 2) }' "$cache_arq"
+}
+# red_provado <arquivo> <assinatura> e red_provado_suite (qualquer assinatura: migração): consultam $provas, sem processo.
 red_provado() {
-  [ "${AGENTIC_RED_SEM_CACHE:-}" = 1 ] && return 1
-  [ -n "$cache_arq" ] && [ -f "$cache_arq" ] && [ -n "$3" ] || return 1
-  RP_SHA=$1 RP_SIG=$3 RP_ARQ=$2 awk '
-    BEGIN { sha = ENVIRON["RP_SHA"]; sig = ENVIRON["RP_SIG"]; arq = ENVIRON["RP_ARQ"] }
-    { sub(/\r$/, "") }
-    $1 == sha && $2 == sig && substr($0, length(sha) + length(sig) + 3) == arq { ok = 1 }
-    END { exit ok ? 0 : 1 }' "$cache_arq"
+  [ -n "$2" ] || return 1
+  case "$prova_nl$provas$prova_nl" in *"$prova_nl$2 $1$prova_nl"*) return 0 ;; esac
+  return 1
 }
-
-# red_provado_suite <sha>: 0 se há prova *suite* guardada para o RED, com qualquer assinatura (migração).
 red_provado_suite() {
-  [ "${AGENTIC_RED_SEM_CACHE:-}" = 1 ] && return 1
-  [ -n "$cache_arq" ] && [ -f "$cache_arq" ] || return 1
-  RP_SHA=$1 awk '
-    BEGIN { sha = ENVIRON["RP_SHA"] }
-    { sub(/\r$/, "") }
-    $1 == sha && NF == 3 && $3 == "*suite*" { ok = 1 }
-    END { exit ok ? 0 : 1 }' "$cache_arq"
+  case "$provas$prova_nl" in *" *suite*$prova_nl"*) return 0 ;; esac
+  return 1
 }
 
 # guarda_prova <sha> <arquivo> <assinatura>: acrescenta a prova ao cache (falha de gravação não derruba a verificação).
 guarda_prova() {
   [ -n "$cache_arq" ] && [ -n "$3" ] || return 0
-  mkdir -p "$cache_dir/agentic" 2>/dev/null || return 0
+  mkdir -p "$cache_dir" 2>/dev/null || return 0
   printf '%s %s %s\n' "$1" "$3" "$2" >> "$cache_arq" 2>/dev/null
   return 0
 }
 
-# aspas <texto>: o texto entre aspas simples, pronto para eval.
-aspas() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-
-# troca <texto> <marca> <valor>: cada ocorrência literal da marca trocada pelo valor (o valor não é relido).
-troca() {
-  tr_resto=$1; tr_saida=""
-  while :; do
-    case "$tr_resto" in
-      *"$2"*) tr_saida="$tr_saida${tr_resto%%"$2"*}$3"; tr_resto=${tr_resto#*"$2"} ;;
-      *) break ;;
-    esac
-  done
-  printf '%s%s' "$tr_saida" "$tr_resto"
-}
-
-# classe_jvm <caminho no disco> <arquivo>: nome qualificado JVM — linha "package" do arquivo + nome sem extensão;
-# arquivo sem "package" dá só o nome.
-classe_jvm() {
-  cj_nome=${2##*/}; cj_nome=${cj_nome%.*}
-  cj_pac=$(tr -d '\r' < "$1" 2>/dev/null | sed -n 's/^[[:space:]]*package[[:space:]][[:space:]]*\([A-Za-z0-9_.]*\).*/\1/p' | head -n 1)
-  printf '%s\n' "${cj_pac:+$cj_pac.}$cj_nome"
-}
-
-# comando_arquivo <modelo> <arquivo> [worktree]: o modelo com cada {} trocado pelo caminho entre aspas simples,
-# {kit} pelo diretório dos scripts do kit na árvore atual (também entre aspas simples) e, com o worktree
-# (executor), cada {classe} pela classe JVM do arquivo, entre aspas simples.
-comando_arquivo() {
-  cf_saida=$1
-  if [ -n "${3:-}" ]; then
-    case "$cf_saida" in *"{classe}"*) cf_saida=$(troca "$cf_saida" '{classe}' "$(aspas "$(classe_jvm "$3/$2" "$2")")") ;; esac
-  fi
-  case "$cf_saida" in *"{kit}"*) cf_saida=$(troca "$cf_saida" '{kit}' "$(aspas "$agentic_scripts")") ;; esac
-  troca "$cf_saida" '{}' "$(aspas "$2")"
-}
-
 # avalia_rc <rc> <rotulo> <comando> <chave-do-cache> [rc_red]: interpreta o código de saída de uma execução de teste no
-# RED (com rc_red, só esse código é RED); só a falha legítima é guardada no cache, com a assinatura em $sig.
+# RED (com rc_red, só esse código é RED); só a falha legítima é guardada no cache, com a assinatura em $prova_sig.
 # Retorna 1 quando a execução bloqueia.
 avalia_rc() {
   case $1 in
@@ -509,41 +479,22 @@ avalia_rc() {
   fi
   echo "RED $curto: falhava ($2) (ok)"
   # rc >= 124 é timeout (124) ou sinal (>= 128): execução interrompida não é prova permanente.
-  [ "$1" -ge 124 ] || guarda_prova "$c" "$4" "$sig"
+  [ "$1" -ge 124 ] || guarda_prova "$c" "$4" "$prova_sig"
   return 0
 }
-
-# executa <rotulo> <origem> <comando>: roda o comando na raiz do worktree, com </dev/null (um comando que lê stdin
-# não pode consumir a lista de arquivos); anexa a seção ao log e deixa o código em ex_rc.
-executa() {
-  ex_ini=$(date +%s)
-  ( cd "$wt" && eval "$3" ) >"$saida_ex" 2>&1 </dev/null
-  ex_rc=$?
-  { echo "== RED $curto $1 ($2)"; cat "$saida_ex"; echo "-- $ex_rc em $(( $(date +%s) - ex_ini )) s"; } >> "$log_red" 2>/dev/null
-  return 0
-}
-trecho() { echo "== (falhou; últimas 40 linhas)"; tail -n 40 "$saida_ex"; }
 
 status=0
-tab=$(printf '\t')
-nl='
-'
-lista=$(mktemp) || agentic_falha "mktemp falhou"
-pend=$(mktemp) || { rm -f "$lista"; agentic_falha "mktemp falhou"; }
-saida_ex=$(mktemp) || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "mktemp falhou"; }
-# Interrompido (INT/TERM): remove o worktree do RED em curso e os temporários; não deixa worktree órfão.
-wt=""
-limpa_interrompido() {
-  [ -z "$wt" ] || git worktree remove --force "$wt" >/dev/null 2>&1 || git worktree prune >/dev/null 2>&1
-  rm -f "$lista" "$pend" "$saida_ex"
-}
-trap 'limpa_interrompido; exit 130' INT
-trap 'limpa_interrompido; exit 143' TERM
+lista=$tmpd/lista
+pend=$tmpd/pend
+marcador_erro="(git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"
+cut -f2- "$tmpd/tocados" | sort -u > "$tmpd/todos"
 for c in $reds; do
   curto=$(git rev-parse --short "$c")
 
-  arquivos=$(git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c") \
-    || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "falha ao listar arquivos do RED $curto"; }
+  prova_id="RED $curto"
+  awk -F '\t' -v c="$c" '$1 == c { print substr($0, length(c) + 2) }' "$tmpd/tocados" > "$tmpd/arquivos"
+  conta_em "$c" "$tmpd/arquivos" > "$tmpd/no-red" || agentic_falha "falha ao contar asserções no RED $curto $marcador_erro"
+  com_assercao=$prova_nl$(cut -d' ' -f2- "$tmpd/no-red")$prova_nl
   : > "$lista" # arquivos de teste tocados pelo RED que têm asserção no RED, um por linha
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -557,12 +508,9 @@ for c in $reds; do
       echo "agentic: BLOQUEADO — RED $curto toca arquivo fora dos diretórios de teste (código de produção): $f"
       status=1
     elif [ "$teste" -eq 0 ]; then
-      n=$(conta_assercoes "$c" "$f") || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "falha ao contar asserções no RED $curto (git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"; }
-      [ "$n" -gt 0 ] && printf '%s\n' "$f" >> "$lista"
+      case "$com_assercao" in *"$prova_nl$f$prova_nl"*) printf '%s\n' "$f" >> "$lista" ;; esac
     fi
-  done <<EOT
-$arquivos
-EOT
+  done < "$tmpd/arquivos"
 
   if [ -n "$por_arquivo" ] && [ ! -s "$lista" ]; then
     echo "agentic: BLOQUEADO — RED $curto não toca nenhum arquivo de teste com asserção ('$MARCADOR_ASSERCAO'): não há o que provar por arquivo."
@@ -572,15 +520,17 @@ EOT
   # Caminho de prova de cada arquivo ($pend: "<tipo>\t<arquivo>"; tipo = n do executor, a = CMD_TESTE_ARQUIVO,
   # s = suíte, no máximo uma por RED). O que já foi provado neste SHA com a assinatura do caminho sai da lista.
   : > "$pend"
+  provas=$(provas_do_red "$c")
   if [ -z "$por_arquivo" ]; then
-    if red_provado "$c" '*suite*' "$(assinatura_de s)"; then
+    prova_assina s
+    if red_provado '*suite*' "$prova_sig"; then
       echo "RED $curto: já provado (*suite*) (ok)"
     else
       printf 's\t*suite*\n' > "$pend"
     fi
   else
     antiga=""; migrado=""; suite=""
-    [ -n "$executores" ] && red_provado_suite "$c" && antiga=1
+    [ -n "$executores" ] && red_provado_suite && antiga=1
     while IFS= read -r f; do
       [ -n "$f" ] || continue
       if tipo=$(agentic_executor "$f"); then
@@ -592,7 +542,8 @@ EOT
         [ -z "$suite" ] || continue
         suite=1; tipo=s; chave='*suite*'
       fi
-      if red_provado "$c" "$chave" "$(assinatura_de "$tipo")"; then
+      prova_assina "$tipo"
+      if red_provado "$chave" "$prova_sig"; then
         echo "RED $curto: já provado ($chave) (ok)"
       elif [ -n "$antiga" ]; then
         migrado=1
@@ -607,62 +558,36 @@ EOT
   fi
 
   if [ -s "$pend" ]; then
-    wt=$(mktemp -d)
-    rmdir "$wt"
-    git worktree add -q --detach "$wt" "$c" || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "não foi possível criar worktree para $curto"; }
-    for ajuda in red-junit.sh red-saida.sh; do
-      if [ ! -f "$wt/agentic/mecanismos/scripts/$ajuda" ] && [ -f "$agentic_scripts/$ajuda" ]; then
-        mkdir -p "$wt/agentic/mecanismos/scripts" 2>/dev/null \
-          && cp "$agentic_scripts/$ajuda" "$wt/agentic/mecanismos/scripts/$ajuda" 2>/dev/null || true
-      fi
-    done
-    # Entre worktree add e remove não há saída via agentic_falha: o worktree é sempre removido.
-    # Preparo: o TESTE_<n>_PREPARO de cada executor usado (distintos, na ordem de n) e o CMD_PREPARAR_TESTE quando há
-    # prova por CMD_TESTE_ARQUIVO ou pela suíte. Qualquer falha bloqueia o RED sem rodar os testes.
-    prep_ok=1; vistos=$nl
-    for tipo in $(cut -f1 "$pend" | grep -E '^[0-9]+$' | sort -n -u); do
-      p=$(agentic_executor_campo "$tipo" PREPARO)
-      [ -n "$p" ] || continue
-      case "$vistos" in *"$nl$p$nl"*) continue ;; esac
-      vistos="$vistos$p$nl"
-      executa preparo "executor $tipo" "$p"
-      if [ "$ex_rc" -ne 0 ]; then
-        echo "agentic: BLOQUEADO — TESTE_${tipo}_PREPARO falhou no RED $curto; não há evidência."
-        trecho; status=1; prep_ok=""; break
-      fi
-    done
-    if [ -n "$prep_ok" ] && [ -n "$CMD_PREPARAR_TESTE" ] && grep -q "^[as]$tab" "$pend"; then
-      executa preparo CMD_PREPARAR_TESTE "$CMD_PREPARAR_TESTE"
-      if [ "$ex_rc" -ne 0 ]; then
-        echo "agentic: BLOQUEADO — CMD_PREPARAR_TESTE falhou no RED $curto; não há evidência."
-        trecho; status=1; prep_ok=""
-      fi
-    fi
-    if [ -n "$prep_ok" ]; then
-      while IFS="$tab" read -r tipo f; do
+    prova_abre "$c" || agentic_falha "não foi possível criar worktree para $curto"
+    # Preparo com falha bloqueia o RED sem rodar os testes.
+    if prova_prepara "$pend"; then
+      while IFS="$prova_tab" read -r tipo f; do
         [ -n "$tipo" ] || continue
         rcr=""
-        case $tipo in
-          s) cmd=$CMD_TESTE; rot="suíte inteira"; origem=CMD_TESTE ;;
-          a) cmd=$(comando_arquivo "$CMD_TESTE_ARQUIVO" "$f"); rot=$f; origem=CMD_TESTE_ARQUIVO ;;
-          *) cmd=$(comando_arquivo "$(agentic_executor_campo "$tipo" COMANDO)" "$f" "$wt"); rot=$f; origem="executor $tipo"
-             rcr=$(agentic_executor_campo "$tipo" RC_RED) ;;
-        esac
-        sig=$(assinatura_de "$tipo")
-        executa "$f" "$origem" "$cmd"
-        avalia_rc "$ex_rc" "$rot" "$cmd" "$f" "$rcr" || trecho
+        case $tipo in a|s) ;; *) rcr=$(agentic_executor_campo "$tipo" RC_RED) ;; esac
+        prova_comando "$tipo" "$f"
+        prova_assina "$tipo"
+        prova_executa "$f" "$prova_origem" "$prova_cmd"
+        avalia_rc "$prova_rc" "$prova_rot" "$prova_cmd" "$f" "$rcr" || prova_trecho
       done < "$pend"
+    else
+      status=1
     fi
-    git worktree remove --force "$wt"
-    wt=""
+    prova_fecha
   fi
 
-  while IFS= read -r f; do
+  # Asserções por arquivo: só os que têm menos em HEAD do que no RED ("<no RED> <em HEAD> <arquivo>").
+  if [ ! -f "$tmpd/em-head" ]; then
+    conta_em HEAD "$tmpd/todos" > "$tmpd/em-head" || agentic_falha "falha ao contar asserções em HEAD $marcador_erro"
+  fi
+  awk -v l="$lista" -v h="$tmpd/em-head" '
+    FILENAME == l { teste[$0]; next }
+    { n = $1; f = substr($0, length($1) + 2) }
+    FILENAME == h { head[f] = n; next }
+    (f in teste) && head[f] + 0 < n + 0 { print n, head[f] + 0, f }' "$lista" "$tmpd/em-head" "$tmpd/no-red" > "$tmpd/quedas"
+  while read -r a_red a_head f; do
     [ -n "$f" ] || continue
-    a_red=$(conta_assercoes "$c" "$f") || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "falha ao contar asserções no RED $curto (git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"; }
-    a_head=$(conta_assercoes HEAD "$f") || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "falha ao contar asserções em HEAD (git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"; }
-    [ "$a_head" -lt "$a_red" ] || continue
-    rem=$(removidas_autorizadas "$c" "$f") || { rm -f "$lista" "$pend" "$saida_ex"; agentic_falha "mktemp falhou"; }
+    rem=$(removidas_autorizadas "$c" "$f") || agentic_falha "mktemp falhou"
     if [ "$a_head" -lt $((a_red - rem)) ]; then
       sufixo=""
       [ "$rem" -gt 0 ] && sufixo=" (removidas autorizadas: $rem)"
@@ -671,8 +596,7 @@ EOT
     else
       echo "verifica-red: $f: $a_red -> $a_head desde o RED $curto, com $rem removidas autorizadas por trailer (ok)"
     fi
-  done < "$lista"
+  done < "$tmpd/quedas"
 done
 
-rm -f "$lista" "$pend" "$saida_ex"
 exit $status

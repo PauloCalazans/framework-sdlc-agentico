@@ -1145,4 +1145,23 @@ serie_vinc '- CA1 (R1): a de novo → test (existente): tests/a.sh::um'
 tl_espera 1 "série: existente para teste criado por RED da série bloqueia" vs "$r"
 tl_contem "na série, use → test:" "série: a mensagem aponta a forma certa"
 
+# --- Contagem de asserções em lote: um git grep por revisão, e não um por arquivo (a etapa crescia com a série).
+# lote <repo>: roda o verifica-red com um git que registra em <repo>/.git/greps cada "git grep" chamado.
+lote() {
+  mkdir -p "$1/.git/bin"
+  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo x >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
+  chmod +x "$1/.git/bin/git"; : > "$1/.git/greps"
+  ( cd "$1" && PATH="$1/.git/bin:$PATH" sh "$dir/verifica-red.sh" ) </dev/null
+}
+r=$(prepara_multi); modo_arquivo "$r"
+for f in t_a.sh t_b.sh "t com espaço e ação.sh"; do grava_t "$r" "$f" "soma 2 3|5" "soma 1 1|2"; done
+commita "$r" "test(red): soma em três arquivos"; green_soma "$r"
+tl_espera 0 "lote: três arquivos, um com espaço e acento, passam" lote "$r"
+tl_contem "falhava (tests/t com espaço e ação.sh) (ok)" "lote: o arquivo com espaço e acento foi provado"
+tl_espera 0 "lote: um git grep por revisão (RED e HEAD)" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 2 ]"
+grava_t "$r" "t com espaço e ação.sh" "soma 2 3|5"
+commita "$r" "test: tira asserção"
+tl_espera 1 "lote: asserção tirada do arquivo com espaço e acento bloqueia" lote "$r"
+tl_contem "em tests/t com espaço e ação.sh: 3 -> 2" "lote: nomeia o arquivo e as contagens"
+
 tl_fim
