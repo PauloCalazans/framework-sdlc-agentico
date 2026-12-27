@@ -59,6 +59,12 @@ Quem digita direto no terminal do orquestrador parece o humano, e nenhum mecanis
   4. depois da confirmação, a decisão dele vale, e a de outro remetente com o mesmo nome, não.
 - O teste roda no Claude Code e no Codex. No Antigravity, falta confirmar se um agente consegue abrir e retomar outra sessão; se não conseguir, vale a regra 2 com a sessão aberta pelo humano.
 
+### Resultado (2026-12-27)
+- **Claude Code, sem ADE:** o representante abriu a sessão, respondeu, aprovou o Gate 1 e integrou, na mesma sessão retomada. Registro com `aprovado-por: representante`.
+- **Antigravity como orquestrador, representante no Claude Code:** mesmo resultado, também depois de uma queda no meio da task.
+- **Mensagens entre terminais:** sem confirmação, a decisão não foi usada; remetente com o mesmo nome e remetente que só dizia ter aberto a sessão foram recusados.
+- **Sem teste:** Codex (sem cota). Antigravity abrindo outro Antigravity por comando foi barrado pelo sandbox dele; nesse caso, vale a sessão aberta pelo humano, com a confirmação.
+
 ## Escolhas minhas, para o dono conferir
 1. O ok permanente do merge é dado pelo humano ao representante; não é o padrão do kit para todo mundo.
 2. O representante não pode confirmar outro agente.
