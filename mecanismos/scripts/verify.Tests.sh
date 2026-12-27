@@ -203,6 +203,101 @@ tl_contem "base: principal" "Base integrada e apagada: declara a principal"
 tl_contem "VERIFY: OK" "Base integrada e apagada: verify ok"
 
 
+# --- Prova da task (PR_POR=intent): --rapido e --revisor rodam só os testes da task; o completo fica para o fim da série.
+# prova_task: série de duas tasks na branch x/002; a 001 (tests/t_um.sh) já publicada na x/001; a 002 prova tests/t_dois.sh.
+# $cont registra cada teste executado; as duas stacks deixam rastro na saída.
+prova_task() {
+  pt1=agentic/projeto/specs/x/tasks/001-a.md; pt2=agentic/projeto/specs/x/tasks/002-b.md
+  r=$(repo); cont=$(mktemp); : > "$cont"
+  mkdir -p "$r/tests" "$r/src" "$r/agentic/projeto/specs/x/tasks"
+  printf 'PR_POR="intent"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nVERIFY_REVISOR="invalido"\nCMD_TESTE="echo SUITE; exit 1"\nCMD_TESTE_ARQUIVO="echo {} >> %s; sh {}"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\n' "'$cont'" > "$r/agentic/config"
+  printf 'agentic/.estado/\n' > "$r/.gitignore"
+  echo 'um() { echo 0; }' > "$r/src/um.sh"; echo 'dois() { echo 0; }' > "$r/src/dois.sh"
+  printf '# T1\n**Status:** em-revisão\n**Branch:** x/001\n\n## Arquivos\n- src/um.sh\n- tests/t_um.sh\n\n## Critérios de pronto\n- CA1 (R1): um → test: tests/t_um.sh::um\n' > "$r/$pt1"
+  printf '# T2\n**Status:** em-andamento\n**Branch:** x/002\n**Base:** x/001\n\n## Arquivos\n- src/dois.sh\n- tests/t_dois.sh\n\n## Critérios de pronto\n- CA1 (R1): dois → test: tests/t_dois.sh::dois\n' > "$r/$pt2"
+  git -C "$r" add -A; git -C "$r" commit -q -m base
+  git -C "$r" checkout -q -b x/001; fatia um 1
+  git -C "$r" checkout -q -b x/002; fatia dois 2
+}
+# fatia <nome> <valor>: RED e GREEN de src/<nome>.sh na branch atual de $r.
+fatia() {
+  printf '. ./src/%s.sh\nconfere() { [ "$1" = "$2" ]; }\nconfere "$(%s)" %s\n' "$1" "$1" "$2" > "$r/tests/t_$1.sh"
+  git -C "$r" add -A; git -C "$r" commit -q -m "test(red): $1"
+  echo "$1() { echo $2; }" > "$r/src/$1.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "feat(green): $1"
+}
+v() { v_r=$1; shift; ( cd "$v_r" && sh "$dir/verify.sh" "$@" ) </dev/null; }
+rodou() { [ "$(grep -cxF -- "$1" "$cont")" -eq "$2" ]; }
+prova_task
+tl_espera 0 "prova da task: --rapido passa" v "$r" --rapido
+tl_contem "VERIFY DA TASK: OK" "prova da task: linha final própria"
+tl_nao_contem "STACK_" "prova da task: nenhuma das duas stacks roda"
+tl_contem "passa (tests/t_dois.sh) (ok)" "prova da task: o GREEN da task é provado"
+tl_nao_contem "série:" "prova da task: o escopo não é o da série"
+tl_espera 0 "prova da task: o teste da task 001 não rodou" rodou tests/t_um.sh 0
+tl_espera 0 "prova da task: guarda a saída no verify-rapido.log" grep -q "^VERIFY DA TASK: OK" "$r/agentic/.estado/verify-rapido.log"
+: > "$cont"
+com_prova() { ( unset AGENTIC_VERIFY_SEM_CACHE; v "$@" ); } # a suíte desliga o reaproveitamento lá em cima
+tl_espera 0 "prova da task: --revisor passa, sem ler VERIFY_REVISOR" com_prova "$r" --revisor
+tl_contem "VERIFY DA TASK: OK" "prova da task: --revisor com a mesma linha final"
+tl_contem "GREEN $(git -C "$r" rev-parse --short HEAD): já provado (tests/t_dois.sh) (ok)" "prova da task: o revisor reaproveita a prova do mesmo commit"
+tl_espera 0 "prova da task: o revisor não roda de novo" rodou tests/t_dois.sh 0
+tl_espera 0 "prova da task: sem opção, o completo" v "$r"
+tl_contem "STACK_COMPLETA" "completo: roda a stack"
+tl_contem "VERIFY: OK" "completo: linha final de sempre"
+tl_nao_contem "== green" "completo: sem a etapa green"
+git -C "$r" checkout -q x/001; sed -i 's/em-revisão/em-andamento/' "$r/$pt1"; git -C "$r" commit -q -am "docs: status"
+tl_espera 0 "prova da task: vale na primeira task (sem **Base:**)" v "$r" --rapido
+tl_contem "passa (tests/t_um.sh) (ok)" "primeira task: prova o teste dela"
+
+# Falha: nomeia a etapa; arquivo da task 001 mexido na 002 é fora do escopo da task, e dentro do da série.
+prova_task
+echo '# nota' >> "$r/src/um.sh"; git -C "$r" commit -q -am "refactor: um"
+tl_espera 1 "prova da task: arquivo da task 001 mexido na 002 bloqueia" v "$r" --rapido
+tl_contem "VERIFY DA TASK: FALHOU em: escopo" "prova da task: nomeia o escopo"
+tl_contem "src/um.sh" "prova da task: nomeia o arquivo"
+tl_espera 0 "completo: o mesmo arquivo passa pela união da série" v "$r"
+echo 'dois() { echo 9; }' > "$r/src/dois.sh"; git -C "$r" checkout -q x/001 -- src/um.sh; git -C "$r" commit -q -am "fix: errado"
+tl_espera 1 "prova da task: teste da task que não passa bloqueia" v "$r" --revisor
+tl_contem "VERIFY DA TASK: FALHOU em: green" "prova da task: nomeia o green"
+
+# Correção da série: a task da branch já em-revisão (também com CRLF ou espaço no fim).
+for fim in '' ' ' '\r'; do
+  prova_task
+  sed -i "s/em-andamento/em-revisão$fim/" "$r/$pt2"; echo '# nota' >> "$r/src/um.sh"; git -C "$r" commit -q -am "fix: correção da série"
+  tl_espera 0 "correção (fim de linha '$fim'): arquivo de outra task da série passa" v "$r" --rapido
+  tl_contem "VERIFY DA CORREÇÃO: OK (testes não rodados; o completo é a prova)" "correção (fim de linha '$fim'): linha final própria"
+  tl_nao_contem "== green" "correção (fim de linha '$fim'): sem a etapa green"
+done
+tl_contem "escopo: OK (série:" "correção: escopo pela união da série"
+tl_nao_contem "STACK_" "correção: nenhuma stack roda"
+echo x > "$r/src/outro.sh"; git -C "$r" add -A; git -C "$r" commit -q -m "fix: outro"
+tl_espera 1 "correção: arquivo fora da série bloqueia" v "$r" --revisor
+tl_contem "VERIFY DA CORREÇÃO: FALHOU em: escopo" "correção: nomeia a etapa"
+
+# **Base:** ausente bloqueia a prova, e não o completo. Só em origin/, a prova funciona.
+prova_task
+git -C "$r" update-ref refs/remotes/origin/x/001 x/001; git -C "$r" branch -q -D x/001
+tl_espera 0 "prova da task: **Base:** só em origin/" v "$r" --rapido
+git -C "$r" update-ref -d refs/remotes/origin/x/001
+tl_espera 1 "prova da task: **Base:** ausente bloqueia" v "$r" --rapido
+tl_contem "x/001" "**Base:** ausente: nomeia a branch"
+tl_espera 0 "completo: não depende da **Base:**" v "$r"
+
+# Degradado na última linha; trilha enxuta e branch sem task seguem o caminho de hoje.
+prova_task
+sed -i '/^CMD_TESTE_ARQUIVO/d; s/^CMD_TESTE=.*/CMD_TESTE="sh tests\/t_dois.sh"/' "$r/agentic/config"; git -C "$r" commit -q -am "chore: config"
+sed -i 's/^- src.dois.sh/&\n- agentic\/config/' "$r/$pt2"
+tl_espera 0 "degradado: passa" v "$r" --rapido
+tl_contem "VERIFY DA TASK: OK (degradado: 1 arquivo(s) sem prova do GREEN)" "degradado: a última linha conta os arquivos"
+prova_task
+sed -i 's/^\*\*Branch.*/&\n**Trilha:** enxuta/' "$r/$pt2"; git -C "$r" commit -q -am "docs: enxuta"
+tl_espera 0 "enxuta: --rapido segue o rápido de hoje" v "$r" --rapido
+tl_contem "VERIFY RÁPIDO: OK" "enxuta: rótulo de hoje"
+tl_contem "STACK_RAPIDA" "enxuta: stack rápida"
+git -C "$r" checkout -q -b sem-task
+tl_espera 0 "trilha rápida: --rapido segue o rápido de hoje" v "$r" --rapido
+tl_contem "VERIFY RÁPIDO: OK" "trilha rápida: rótulo de hoje"
+
 # --- Nível rápido: hooks → escopo → decisões → red → skip-marcadores (sem o JUnit) → stack-rapido; rótulo próprio.
 r=$(prepara)
 # o config é reescrito a cada cenário: entra no escopo da task deste repositório de teste

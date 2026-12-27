@@ -85,6 +85,11 @@ agentic_base_da() {
   sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$1" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//'
 }
 
+# agentic_campo <arquivo> <Campo>: valor da primeira linha **Campo:** do arquivo, sem crases, \r nem espaço nas pontas.
+agentic_campo() {
+  sed -n "s/^\*\*$2:\*\*[[:space:]]*//p" "$1" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//'
+}
+
 # agentic_rel <caminho>: o caminho relativo à raiz, sem ./ no início (absoluto dentro da raiz vira relativo), como os
 # caminhos que agentic_task_da_branch devolve; comparar a spec de duas tasks é comparar texto.
 agentic_rel() {

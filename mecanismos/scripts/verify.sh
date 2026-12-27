@@ -8,6 +8,12 @@
 # "VERIFY RÁPIDO: …".
 # --revisor (o revisor diff): o nível vem de VERIFY_REVISOR no agentic/config (ausente = completo); rapido exige um
 # CMD_VERIFY_RAPIDO que cite AGENTIC_ALTERADOS. O completo roda uma vez antes do PR.
+# PR por intent (PR_POR=intent), task da trilha padrão: --rapido e --revisor rodam a prova da task, sem nenhuma das duas
+# stacks e sem ler VERIFY_REVISOR nem CMD_VERIFY_RAPIDO; o completo (sem opção) roda uma vez, no fim da série.
+#   hooks → escopo (só o da task) → decisões → red (só os RED da task) → skip-marcadores → green (verifica-green.sh), contra
+#   a base da task (agentic_base_da_task). Fecha com "VERIFY DA TASK: …"; arquivo sem executor sai contado como degradado.
+#   Task da branch já em **Status:** em-revisão = correção da série: escopo pela união, base principal, sem o green; fecha
+#   com "VERIFY DA CORREÇÃO: …".
 # Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
 # (rápido: verify-rapido.log); a etapa que falhou é repetida no fim (últimas linhas), logo antes da linha VERIFY.
@@ -31,10 +37,25 @@ done
 [ "$rapido" -eq 1 ] && [ "$revisor" -eq 1 ] && uso
 [ -n "$CMD_VERIFY_STACK" ] || agentic_falha "CMD_VERIFY_STACK não configurado em agentic/config (rode /bootstrap)"
 pr_por=$(agentic_pr_por) || exit 1
-[ "$revisor" -eq 1 ] && { modo=$(agentic_verify_revisor) || exit 1; }
+# prova: "" (os níveis de sempre), "task" ou "correcao" (PR por intent, trilha padrão).
+prova=""
+if [ "$pr_por" = intent ] && [ $((rapido + revisor)) -eq 1 ]; then
+  [ -n "$task" ] || task=$(agentic_task_da_branch)
+  if [ -n "$task" ] && [ -f "$task" ] && [ "$(agentic_campo "$task" Trilha)" != enxuta ]; then
+    prova=task; modo=rapido
+    [ "$(agentic_campo "$task" Status)" != em-revisão ] || prova=correcao
+  fi
+fi
+[ "$revisor" -eq 1 ] && [ -z "$prova" ] && { modo=$(agentic_verify_revisor) || exit 1; }
+case "$modo$prova" in
+  completo) rotulo="VERIFY" ;;
+  rapido) rotulo="VERIFY RÁPIDO" ;;
+  *task) rotulo="VERIFY DA TASK" ;;
+  *) rotulo="VERIFY DA CORREÇÃO" ;;
+esac
 case "$CMD_VERIFY_RAPIDO" in "{{"*) CMD_VERIFY_RAPIDO="" ;; esac
 # O revisor no rápido só vale com um rápido que recorta pelo diff: com um rápido fixo, aprovaria sem testar a mudança.
-if [ "$revisor" -eq 1 ] && [ "$modo" = rapido ]; then
+if [ "$revisor" -eq 1 ] && [ "$modo" = rapido ] && [ -z "$prova" ]; then
   case "$CMD_VERIFY_RAPIDO" in
     *AGENTIC_ALTERADOS*) ;;
     *) agentic_falha "VERIFY_REVISOR=rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff: o comando precisa receber \$AGENTIC_ALTERADOS (no agentic/config, entre aspas simples). Sem recorte, use VERIFY_REVISOR=completo." ;;
@@ -59,7 +80,11 @@ log="agentic/.estado/verify.log"; [ "$modo" = rapido ] && log="agentic/.estado/v
 : > "$log"
 # diz <texto>: imprime e grava no log.
 diz() { printf '%s\n' "$*"; printf '%s\n' "$*" >> "$log"; }
-if [ "$revisor" -eq 1 ]; then
+if [ "$prova" = task ]; then
+  diz "prova da task (PR por intent): só os testes dela; o completo roda uma vez, no fim da série"
+elif [ "$prova" = correcao ]; then
+  diz "conferência da correção da série (task em-revisão): sem rodar teste; o completo é a prova"
+elif [ "$revisor" -eq 1 ]; then
   if [ "$modo" = rapido ]; then
     diz "nível do revisor: rápido (VERIFY_REVISOR=rapido); o completo roda uma vez antes do PR"
   else
@@ -70,8 +95,7 @@ fi
 # nenhuma etapa seguinte roda e a saída é 128 + sinal (o trap de EXIT solta o lock). Um trap que só apagasse o lock
 # deixaria o verify seguir sem ele até o fim.
 interrompido() {
-  i_rotulo="VERIFY"; [ "$modo" = rapido ] && i_rotulo="VERIFY RÁPIDO"
-  diz ""; diz "$i_rotulo: INTERROMPIDO ($1) — as etapas seguintes não rodaram"
+  diz ""; diz "$rotulo: INTERROMPIDO ($1) — as etapas seguintes não rodaram"
   exit "$2"
 }
 trap 'interrompido INT 130' INT
@@ -123,13 +147,19 @@ if [ -z "$task" ]; then
 fi
 # PR por intent (PR_POR=intent): task com **Base:** confere a série inteira contra a principal (agentic_base_task não
 # devolve a **Base:** nesse modo), pelos arquivos de task, sem depender da ref da branch anterior.
-serie=""; unset AGENTIC_SERIE
+serie=""; unset AGENTIC_SERIE AGENTIC_BASE_TASK
+if [ "$prova" = task ]; then
+  AGENTIC_BASE_TASK=$(agentic_base_da_task "$task") || exit 1
+  export AGENTIC_BASE_TASK
+fi
 if [ -n "$task" ]; then
   base_task=$(agentic_base_da "$task")
   if [ -n "$base_task" ] && [ "$pr_por" = intent ]; then
     serie=$(agentic_serie "$task") || exit 1
     s_n=$(printf '%s\n' "$serie" | wc -l | tr -d ' ')
-    diz ""; diz "série: $s_n tasks ($(printf '%s\n' "$serie" | head -n 1) … $task), base: principal"
+    if [ "$prova" != task ]; then
+      diz ""; diz "série: $s_n tasks ($(printf '%s\n' "$serie" | head -n 1) … $task), base: principal"
+    fi
     AGENTIC_SERIE=$serie; export AGENTIC_SERIE
   elif [ -n "$base_task" ]; then
     ref=$(agentic_base_task "$task")
@@ -217,7 +247,9 @@ a_base=$(agentic_base)
 
 etapa hooks verifica_hooks
 if [ -n "$task" ]; then
-  if [ -n "$serie" ]; then
+  if [ "$prova" = task ]; then
+    etapa escopo sh "$dir/verifica-escopo.sh" "$task" "$AGENTIC_BASE_TASK"
+  elif [ -n "$serie" ]; then
     # shellcheck disable=SC2086 # a série são caminhos de task, um por linha, sem espaço
     etapa escopo sh "$dir/verifica-escopo.sh" $serie
   else
@@ -231,7 +263,14 @@ else
 fi
 etapa decisoes sh "$dir/verifica-decisoes.sh"
 etapa red sh "$dir/verifica-red.sh"
-if [ "$modo" = rapido ]; then
+degradado=0
+if [ -n "$prova" ]; then
+  etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores ${AGENTIC_BASE_TASK:+"$AGENTIC_BASE_TASK"}
+  if [ "$prova" = task ]; then
+    etapa green sh "$dir/verifica-green.sh" "$task"
+    degradado=$(grep -c '^degradado: ' "$etapa_saida")
+  fi
+elif [ "$modo" = rapido ]; then
   if [ -z "$CMD_VERIFY_RAPIDO" ]; then
     diz ""; diz "aviso: CMD_VERIFY_RAPIDO não configurado — usando CMD_VERIFY_STACK"
     CMD_VERIFY_RAPIDO=$CMD_VERIFY_STACK
@@ -239,11 +278,9 @@ if [ "$modo" = rapido ]; then
   # os marcadores não leem JUnit: a etapa barata vem antes da stack rápida
   etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores
   etapa stack-rapido sh -c "$CMD_VERIFY_RAPIDO"
-  rotulo="VERIFY RÁPIDO"
 else
   etapa stack sh -c "$CMD_VERIFY_STACK"
   etapa skip sh "$dir/verifica-skip.sh"
-  rotulo="VERIFY"
 fi
 
 if [ -z "$falhas" ] && [ -n "$prova_arq" ]; then
@@ -267,7 +304,10 @@ mostra_fora
 diz ""
 diz "log: $log"
 if [ -z "$falhas" ]; then
-  diz "$rotulo: OK"
+  fecho=""
+  [ "$prova" != correcao ] || fecho=" (testes não rodados; o completo é a prova)"
+  [ "$degradado" -eq 0 ] || fecho=" (degradado: $degradado arquivo(s) sem prova do GREEN)"
+  diz "$rotulo: OK$fecho"
 else
   diz "$rotulo: FALHOU em:$falhas"
   exit 1
