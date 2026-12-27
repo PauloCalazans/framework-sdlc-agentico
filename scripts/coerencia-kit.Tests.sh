@@ -691,6 +691,10 @@ tl_espera 0 "ciclo: pergunta sempre no chat" tem $c 'escreve toda pergunta no pr
 tl_espera 0 "ciclo: ok do merge pode ser permanente" tem $c 'ou permanente, até ele revogar'
 tl_espera 0 "apresentar-se não basta para ser o representante" nenhum 'que se apresenta como representante' core adapters README.md
 tl_espera 0 "/mudanca: mensagem do representante confirmado" tem adapters/claude-code/commands/mudanca.md 'ou o representante confirmado mandar por mensagem'
+tl_espera 0 "guia: o representante roda em pasta própria" tem $g 'pasta própria'
+tl_espera 0 "guia: confirmação em sessão que já existia" tem $g 'peça ao humano que confirme você no chat'
+tl_espera 0 "guia: o representante acompanha a sessão" tem $g 'Não espere ser chamado'
+tl_espera 0 "guia: ok do merge pode ser permanente" tem $g 'permanente, até ele revogar'
 tl_espera 0 "ciclo: um revisor por artefato" tem $c 'Um revisor por artefato em cada rodada'
 tl_espera 0 "ciclo e kit: merge não é mais sempre humano" nenhum 'merge\)? é sempre humano|Gate 2, sempre humano|o merge continua com o humano' core adapters bootstrap README.md site
 for f in core/templates/spec.md core/templates/mudanca.md core/papeis/dominio.md core/papeis/arquiteto.md; do

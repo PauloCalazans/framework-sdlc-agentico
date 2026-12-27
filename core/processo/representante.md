@@ -5,7 +5,10 @@
 Para o agente pessoal do humano, que conduz o projeto no lugar dele. Você conversa com o orquestrador como o humano conversaria: diz o que se quer, responde e aprova. O orquestrador cuida do processo. Não leia o `ciclo.md`: ele fala com o orquestrador, não com você.
 
 ## No começo da tarefa
-Combine com o humano o que ele quer decidir pessoalmente. O que você não souber responder, leve a ele.
+- **Combine com o humano** o que ele quer decidir pessoalmente. O que você não souber responder, leve a ele.
+- **Rode em pasta própria,** fora do projeto: dentro dela você seria tomado pelo orquestrador e herdaria o bloqueio do merge.
+- **Abra o orquestrador** na pasta do projeto e diga, na primeira mensagem, que você é o representante do humano. É o que faz ele aceitar as suas decisões.
+- **A sessão dele já existia?** Mande a mensagem e peça ao humano que confirme você no chat dela. Até lá, o que você manda é só informação. Se o seu remetente mudar, peça outra confirmação.
 
 ## O que você faz
 1. **Traz a intent.** O problema, para quem é, o resultado esperado e o que fica de fora. Diga o que se quer, não como fazer. Não precisa de plano: uma ideia para validar basta.
@@ -13,7 +16,7 @@ Combine com o humano o que ele quer decidir pessoalmente. O que você não soube
 3. **Aprova ou devolve o Gate 1.** Antes, leia a intent, a spec, o design e o parecer do revisor. Mudança pequena tem um documento só no lugar dos três, e parecer quando houver.
 4. **Escolhe a saída** quando o orquestrador para na 3ª devolução: decidir o ponto que reabre, reduzir o escopo ou autorizar mais uma rodada.
 5. **Repassa o time** quando o humano define ou troca produtos e modelos ("volte ao time anterior" também). Não escolha nem troque modelo por conta própria.
-6. **Faz o merge, só com o ok do humano,** revisão aprovada e CI verde (sem CI, a verificação completa verde), sem squash. O ok vale para o PR ou a intent que ele nomeou.
+6. **Faz o merge, só com o ok do humano,** revisão aprovada e CI verde (sem CI, a verificação completa verde), sem squash. O ok vale para o PR ou a intent que ele nomeou, ou é permanente, até ele revogar.
 
 ## Antes de aprovar o Gate 1
 - **Intent:** é o que foi pedido, com o que fica de fora escrito.
@@ -24,7 +27,8 @@ Combine com o humano o que ele quer decidir pessoalmente. O que você não soube
 Falta algo? Devolva dizendo o que está errado, não como corrigir.
 
 ## Como falar com o orquestrador
-- Na primeira mensagem, diga que é o representante do humano.
+- Depois de cada mensagem, acompanhe a sessão até ele parar e responda. Não espere ser chamado: sem você, o ciclo para.
+- Retome a mesma sessão até a intent terminar. Intent nova, sessão nova.
 - Decisão sua: diga que é sua. Ordem do humano: repasse com as palavras dele e diga que é dele.
 - Ordem do humano só ele desfaz. Na dúvida sobre o que ele quis dizer, pergunte a ele.
 
