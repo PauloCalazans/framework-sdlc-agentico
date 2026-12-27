@@ -354,8 +354,8 @@ tl_espera 0 "PR por intent: /nova-task" tem adapters/claude-code/commands/nova-t
 tl_espera 0 "PR por intent: README" tem README.md 'PR_POR=intent'
 tl_espera 0 "PR por intent: checa-instancia avisa sem plataforma" tem bootstrap/checa-instancia.sh 'PR_POR=intent'
 tl_espera 0 "PR por intent: Ao receber confere o escopo contra a **Base:**" tem core/templates/brief.md 'verifica-escopo.sh <task.md> <**Base:**>'
-tl_espera 0 "PR por intent: escopo é a união da série (Escopo)" tem core/processo/ciclo.md 'fora da lista (no PR por intent, da união da série)'
-tl_espera 0 "PR por intent: base da Verificação é a principal" tem core/processo/ciclo.md 'com `PR_POR=intent`, sempre a principal'
+tl_espera 0 "PR por intent: escopo é a união da série (Escopo)" tem core/processo/ciclo.md 'fora da lista (no PR por intent: da lista da task, na prova dela; da união da série, no completo)'
+tl_espera 0 "PR por intent: base da Verificação é a principal no completo e a da task na prova dela" tem core/processo/ciclo.md 'com `PR_POR=intent`, a principal no completo e a base da task na prova dela'
 tl_espera 0 "PR por intent: teste de task anterior da série é → test:" tem core/processo/ciclo.md 'teste criado pelo RED de uma task anterior da série é citado com `→ test:`'
 tl_espera 0 "ampliação de escopo nunca é do papel (verifica-escopo)" tem mecanismos/scripts/verifica-escopo.sh 'decisão do orquestrador'
 tl_espera 0 "Ruling depois do último commit de papel vai ao Gate 2" tem core/processo/ciclo.md 'quem a confere é o humano, no Gate 2'
@@ -626,7 +626,7 @@ tl_espera 0 "config.padrao: cita red-saida.sh" tem bootstrap/config.padrao 'red-
 tl_espera 0 "entrevista: cita red-saida.sh" tem bootstrap/entrevista.md '`red-saida.sh`'
 tl_espera 0 "spec do RED: documenta red-saida.sh" tem docs/specs/2026-11-21-red-por-caminho-design.md 'red-saida.sh'
 tl_espera 0 "README: cita red-saida.sh" tem README.md 'red-saida.sh'
-tl_espera 0 "verifica-red: copia as duas ajudas para o worktree" tem mecanismos/scripts/verifica-red.sh 'for ajuda in red-junit.sh red-saida.sh'
+tl_espera 0 "lib-prova: copia as duas ajudas para o worktree" tem mecanismos/scripts/lib-prova.sh 'for pa_ajuda in red-junit.sh red-saida.sh'
 tl_espera 0 "config.padrao: ERE do Karma medidas" tem bootstrap/config.padrao 'ERROR \[karma-server\]'
 tl_espera 0 "config.padrao: exemplo do Karma não está mais a medir" nenhum 'a medir' bootstrap/config.padrao
 tl_espera 0 "spec do RED: Karma medido" tem docs/specs/2026-11-21-red-por-caminho-design.md 'Karma medido (2026-11-28'
@@ -780,8 +780,8 @@ for f in intent mudanca nova-task; do
   tl_espera 0 "comando $f: registro de execução na árvore principal" linha adapters/claude-code/commands/$f.md 'agentic/\.estado/execucao/<AAAA-MM-DD>-<nome>/.*árvore principal'
 done
 tl_espera 0 "nova-task: confere o registro antes do git worktree remove" tem adapters/claude-code/commands/nova-task.md 'confira que não há `agentic/.estado/execucao` dentro do worktree'
-tl_espera 0 "ciclo: logs do verify saem do worktree antes do remove" tem core/processo/ciclo.md 'move os logs do worktree (`agentic/.estado/verify.log`, `verify-rapido.log` e `verifica-red.log`)'
-tl_espera 0 "nova-task: logs do verify saem do worktree antes do remove" tem adapters/claude-code/commands/nova-task.md 'mova `agentic/.estado/verify.log`, `verify-rapido.log` e `verifica-red.log` do worktree'
+tl_espera 0 "ciclo: logs do verify saem do worktree antes do remove" tem core/processo/ciclo.md 'move os logs do worktree (`agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log`)'
+tl_espera 0 "nova-task: logs do verify saem do worktree antes do remove" tem adapters/claude-code/commands/nova-task.md 'mova `agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log` do worktree'
 tl_espera 0 "status-projeto: avisa registro dentro do worktree" tem mecanismos/scripts/status-projeto.sh 'registro de execução dentro do worktree'
 # Githook desligado é bloqueio e falha do verify não é classificada no brief (#36).
 tl_espera 0 "ciclo: BLOQUEIO no status para o despacho" tem core/processo/ciclo.md 'Com `BLOQUEIO:` no status (githooks desligados neste clone'
@@ -798,6 +798,48 @@ tl_espera 0 "lib: disableAllHooks entre as chaves listadas" tem mecanismos/scrip
 tl_espera 0 "brief: só regra versionada" tem core/templates/brief.md 'Só regra versionada: instrução de configuração fora do git'
 tl_espera 0 "brief: Antes de enviar confere configuração fora do git" tem core/templates/brief.md 'nenhuma instrução vinda de configuração fora do git'
 tl_espera 0 "ciclo: brief sem instrução de configuração fora do git" tem core/processo/ciclo.md 'nenhuma instrução de configuração fora do git'
+
+# Verify da série (docs/specs/2026-12-27-verify-da-serie-design.md): cada regra nos dois lados.
+v=mecanismos/scripts/verify.sh; c=core/processo/ciclo.md
+for m in 'VERIFY DA TASK' 'VERIFY DA CORREÇÃO'; do
+  for f in $v $c adapters/claude-code/commands/verify.md adapters/copilot/copilot-instructions.md; do
+    tl_espera 0 "verify da série: $f cita $m" tem $f "$m"
+  done
+done
+tl_espera 0 "ciclo: prova da task no PR por intent" linha $c '^- \*\*Prova da task \(PR por intent\):\*\*'
+tl_espera 0 "ciclo: fim da série" linha $c '^- \*\*Fim da série \(PR por intent\):\*\*'
+tl_espera 0 "ciclo: o completo só no fim da série" tem $c 'o completo roda no fim da série, sem ler `VERIFY_REVISOR` nem `CMD_VERIFY_RAPIDO`'
+tl_espera 0 "verify: a prova da task não lê VERIFY_REVISOR" tem $v 'sem ler VERIFY_REVISOR nem CMD_VERIFY_RAPIDO'
+tl_espera 0 "ciclo: não manda mais a falha da série para o dev da última task sem lista" nenhum 'a falha que vem de uma task anterior da série volta ao `dev`' core adapters README.md
+tl_espera 0 "ciclo: contagem própria da 3ª devolução da série" tem $c 'A série é um artefato próprio na contagem da 3ª devolução'
+tl_espera 0 "ciclo: task reaberta antes do fim da série volta a pendente" tem $c 'com o `**Status:**` de volta a `pendente`'
+tl_espera 0 "verify: em-revisão liga a conferência da correção" tem $v '= em-revisão' 
+for f in $c core/templates/brief.md core/papeis/revisor.md; do
+  tl_espera 0 "lista de defeitos da série em $f" tem $f 'defeitos-da-serie.md'
+done
+for f in $c core/papeis/revisor.md core/templates/parecer.md; do
+  tl_espera 0 "Menor vai para a lista da série em $f" linha $f 'Menor.*PR_POR=intent.*[Ff]im da série'
+done
+tl_espera 0 "dev: a prova da task é do commit" tem core/papeis/dev.md 'a prova é do commit'
+tl_espera 0 "verifica-green: a prova é do commit" tem mecanismos/scripts/verifica-green.sh 'A prova é do commit'
+tl_espera 0 "revisor: roda o que saiu degradado" tem core/papeis/revisor.md '`degradado:` não teve o GREEN provado'
+tl_espera 0 "verifica-green: sem executor sai degradado" tem mecanismos/scripts/verifica-green.sh 'sem executor — GREEN não provado'
+tl_espera 0 "revisor: julga o RED herdado" tem core/papeis/revisor.md '`RED herdado:`'
+tl_espera 0 "verifica-red: avisa o RED herdado" tem mecanismos/scripts/verifica-red.sh 'RED herdado: $herdado'
+tl_espera 0 "arquiteto: teste global citado na task que mexe no contrato" tem core/papeis/arquiteto.md 'teste global'
+tl_espera 0 "task: critério com o verify do revisor" tem core/templates/task.md '`sh agentic/mecanismos/scripts/verify.sh --revisor` verde'
+tl_espera 0 "brief: a correção procura o mesmo defeito em outros lugares" tem core/templates/brief.md 'procure o mesmo defeito nos outros lugares'
+tl_espera 0 "pr: correção da série na evidência" tem core/templates/pr.md 'Correção da série'
+for f in bootstrap/config.padrao bootstrap/entrevista.md; do
+  tl_espera 0 "stack roda todas as partes em $f" tem $f 'todas as partes'
+  tl_espera 0 "recorte pela lista, nunca pela **Base:** em $f" tem $f 'nunca pela'
+done
+tl_espera 0 "entrevista: não sugere mais encadear a stack com &&" nenhum 'pode encadear comandos com `&&`' bootstrap
+tl_espera 0 "ciclo: falta no esqueleto depois do Gate 1" tem $c 'Falta no esqueleto achada depois do Gate 1: o `arquiteto` completa num `chore: contrato executável` antes do RED da task, com Ruling.'
+tl_espera 0 "README: a prova da task" tem README.md 'VERIFY DA TASK'
+
+tl_espera 1 "verify da série: spec de uma task só não fica de fora" tem core/processo/ciclo.md 'Spec de uma task e as trilhas enxuta e rápida não mudam'
+tl_espera 0 "verify da série: spec de uma task só passa pela prova e pelo fim da série" tem core/processo/ciclo.md 'Spec de uma task só também passa pela "Prova da task" e pelo "Fim da série"; as trilhas enxuta e rápida não mudam.'
 
 # O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
 # (O [_] impede esta própria linha de casar.)

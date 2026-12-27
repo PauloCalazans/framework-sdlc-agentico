@@ -1,7 +1,5 @@
 #!/bin/sh
 # verifica-red.sh [base] — prova que cada commit test(red):
-#   (use também: verifica-red.sh --testes <task.md>, que só lista os arquivos citados na task com → test: e
-#   → test (existente):, um por linha, sem repetir)
 #   (1) não tocou código de produção: só arquivos de teste — prefixo de DIRS_TESTE ou padrão de algum
 #       TESTE_<n>_PADROES (teste colocalizado, ex.: src/*.spec.ts); documentação sob docs/ e agentic/projeto/ é
 #       isenta (o documento da task pode ser atualizado no mesmo commit);
@@ -39,11 +37,13 @@
 #       (→ test: com arquivo, ou sem anotação) e nenhum commit RED bloqueia quando a branch tem código além de docs
 #       só de documentação, chore e test: só de teste (GREEN sem RED), salvo task de remoção de comportamento
 #       (trailer Assercoes-removidas:); task só com existente e nenhum não exige RED, e o vínculo é conferido assim mesmo.
-#       Prova da task (PR por intent): com AGENTIC_BASE_TASK=<commit>, só os RED depois dele têm o teste executado; o
-#       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
-#       com o aviso "RED herdado: <arquivos>".
 #   (6) log: a saída do preparo e de cada execução fica em agentic/.estado/verifica-red.log (reescrito a cada
 #       execução); no bloqueio, as últimas 40 linhas daquela execução são repetidas.
+#   (7) prova da task (PR por intent): com AGENTIC_BASE_TASK=<commit>, só os RED depois dele têm o teste executado; o
+#       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
+#       com o aviso "RED herdado: <arquivos>".
+# verifica-red.sh --testes <task.md>: só lista os arquivos citados na task com → test: e → test (existente):, um por
+# linha, sem repetir.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"

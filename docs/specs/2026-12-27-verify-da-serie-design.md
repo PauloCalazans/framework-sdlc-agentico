@@ -145,7 +145,7 @@ Testes em sh, no padrão `tl_espera`, com o repositório de teste em série de d
 - **Lint, tipos e cobertura também ficam para o fim.** Projeto que os quer por task põe o comando no perfil do `dev`.
 - **Um arquivo de teste muito grande pesa na prova.** O maior da série medida levou cerca de 10 min.
 - **Projeto sem executor nem `CMD_TESTE_ARQUIVO` ainda roda a suíte no RED**, uma vez por commit RED, como hoje. A entrevista avisa ao escolher `PR_POR=intent`.
-- **O ganho não foi medido.** A conta de 11 h é o que deixa de rodar nas tasks; falta descontar as provas da task e os completos do fim.
+- **O ganho total não foi medido.** A conta de 11 h é o que deixa de rodar nas tasks; falta descontar as provas da task e os completos do fim. Só a etapa `red` foi medida (27/12, clones descartáveis da série de 12 tasks, 60 pares RED × arquivo em cache, os dois lados ao mesmo tempo numa máquina carregada, uma execução): 217 s antes, 78 s depois; na prova só da última task, rodada em seguida, 57 s.
 - **O completo final continua longo.** Se a ferramenta o interromper, ele recomeça.
 - **Muda instância que já usa `PR_POR=intent`** na próxima atualização do kit, sem chave para voltar ao fluxo antigo.
 
