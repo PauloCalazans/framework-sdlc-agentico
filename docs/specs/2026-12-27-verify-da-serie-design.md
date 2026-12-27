@@ -155,3 +155,11 @@ Testes em sh, no padrão `tl_espera`, com o repositório de teste em série de d
 - O nome do arquivo das provas do GREEN e a redação das mensagens.
 - A redação final do `ciclo.md`, curta, sem repetir regra.
 - A divisão em tasks do plano.
+
+## 9. Ajustes depois da implementação
+
+- **Task reaberta antes do fim da série** volta a `pendente`: em `em-revisão`, a prova não rodaria os testes dela.
+- **Correção com o PR aberto:** `publicada` liga a conferência da correção, como `em-revisão`.
+- **Principal no meio da série:** entra pela branch da primeira task e desce por merge; direto numa task do meio, entraria no escopo e na prova dela.
+- **Task sem RED próprio nem herdado:** código nela bloqueia, com a mesma regra do GREEN sem RED.
+- **Limite aceito:** teste existente que se pula sozinho no ambiente conta como GREEN na prova da task.

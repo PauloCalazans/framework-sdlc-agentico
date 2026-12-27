@@ -72,6 +72,7 @@ if [ -n "$fora" ]; then
   echo "agentic: BLOQUEADO — arquivos fora do escopo $rotulo_fora:"
   printf '%s\n' "$fora"
   echo "Ampliar o escopo é decisão do orquestrador (Ruling): pare e pergunte; ele acrescenta o arquivo em '## Arquivos' da task."
+  [ -z "${AGENTIC_BASE_TASK:-}" ] || echo "Arquivo que veio de um merge da principal não é caso de ampliar: no PR por intent, a principal entra pela branch da primeira task e desce por merge (ciclo, \"PR por intent\")."
   exit 1
 fi
 echo "escopo: OK ($rotulo)"

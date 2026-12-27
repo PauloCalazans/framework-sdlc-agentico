@@ -16,6 +16,16 @@ prova_inicia() {
   { mkdir -p agentic/.estado && : > "$prova_log"; } 2>/dev/null || prova_log=/dev/null
 }
 
+# prova_confere_executores <ns>: bloqueia executor sem COMANDO (o eval vazio daria 0, um GREEN sem prova) ou com RC_RED
+# não numérico.
+prova_confere_executores() {
+  for prova_n in $1; do
+    [ -n "$(agentic_executor_campo "$prova_n" COMANDO)" ] || agentic_falha "TESTE_${prova_n}_COMANDO vazio em agentic/config"
+    prova_v=$(agentic_executor_campo "$prova_n" RC_RED)
+    case $prova_v in *[!0-9]*) agentic_falha "TESTE_${prova_n}_RC_RED não numérico em agentic/config: $prova_v" ;; esac
+  done
+}
+
 # prova_tocados <shas>: arquivos tocados por cada commit (um sha por linha), "<sha>\t<arquivo>", numa chamada só do git.
 prova_tocados() {
   printf '%s\n' "$1" > "$prova_tmp/shas"

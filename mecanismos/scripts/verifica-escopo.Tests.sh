@@ -139,4 +139,10 @@ mkdir -p "$r/agentic/projeto/specs/outra/tasks"; printf '# T\n**Branch:** outra/
 tl_espera 2 "tasks de specs diferentes: uso" sh -c "cd '$r' && sh '$dir/verifica-escopo.sh' $t/001-criar.md agentic/projeto/specs/outra/tasks/001-o.md"
 tl_contem "mesma spec" "specs diferentes: diz por quê"
 
+# Prova da task no PR por intent (AGENTIC_BASE_TASK): arquivo que veio da principal não é caso de ampliar o escopo.
+tl_espera 1 "prova da task: arquivo fora bloqueia" sh -c "cd '$r' && AGENTIC_BASE_TASK=main sh '$dir/verifica-escopo.sh' $t/002-itens.md main"
+tl_contem "a principal entra pela branch da primeira task e desce por merge" "prova da task: diz por onde a principal entra"
+tl_espera 1 "fora da prova da task: arquivo fora bloqueia" sh -c "cd '$r' && unset AGENTIC_BASE_TASK && sh '$dir/verifica-escopo.sh' $t/002-itens.md main"
+tl_nao_contem "a principal entra pela branch" "fora da prova da task: sem a dica"
+
 tl_fim

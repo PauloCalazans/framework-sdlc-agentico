@@ -354,7 +354,7 @@ tl_espera 0 "PR por intent: /nova-task" tem adapters/claude-code/commands/nova-t
 tl_espera 0 "PR por intent: README" tem README.md 'PR_POR=intent'
 tl_espera 0 "PR por intent: checa-instancia avisa sem plataforma" tem bootstrap/checa-instancia.sh 'PR_POR=intent'
 tl_espera 0 "PR por intent: Ao receber confere o escopo contra a **Base:**" tem core/templates/brief.md 'verifica-escopo.sh <task.md> <**Base:**>'
-tl_espera 0 "PR por intent: escopo é a união da série (Escopo)" tem core/processo/ciclo.md 'fora da lista (no PR por intent: da lista da task, na prova dela; da união da série, no completo)'
+tl_espera 0 "PR por intent: escopo é a união da série (Escopo)" tem core/processo/ciclo.md 'fora da lista (no PR por intent: da lista da task, na prova dela; da união da série, no completo e na correção do fim da série)'
 tl_espera 0 "PR por intent: base da Verificação é a principal no completo e a da task na prova dela" tem core/processo/ciclo.md 'com `PR_POR=intent`, a principal no completo e a base da task na prova dela'
 tl_espera 0 "PR por intent: teste de task anterior da série é → test:" tem core/processo/ciclo.md 'teste criado pelo RED de uma task anterior da série é citado com `→ test:`'
 tl_espera 0 "ampliação de escopo nunca é do papel (verifica-escopo)" tem mecanismos/scripts/verifica-escopo.sh 'decisão do orquestrador'
@@ -808,12 +808,11 @@ for m in 'VERIFY DA TASK' 'VERIFY DA CORREÇÃO'; do
 done
 tl_espera 0 "ciclo: prova da task no PR por intent" linha $c '^- \*\*Prova da task \(PR por intent\):\*\*'
 tl_espera 0 "ciclo: fim da série" linha $c '^- \*\*Fim da série \(PR por intent\):\*\*'
-tl_espera 0 "ciclo: o completo só no fim da série" tem $c 'o completo roda no fim da série, sem ler `VERIFY_REVISOR` nem `CMD_VERIFY_RAPIDO`'
+tl_espera 0 "ciclo: o completo só no fim da série" tem $c 'só os testes dela, sem ler `VERIFY_REVISOR` nem `CMD_VERIFY_RAPIDO`; o completo roda no fim da série.'
 tl_espera 0 "verify: a prova da task não lê VERIFY_REVISOR" tem $v 'sem ler VERIFY_REVISOR nem CMD_VERIFY_RAPIDO'
 tl_espera 0 "ciclo: não manda mais a falha da série para o dev da última task sem lista" nenhum 'a falha que vem de uma task anterior da série volta ao `dev`' core adapters README.md
 tl_espera 0 "ciclo: contagem própria da 3ª devolução da série" tem $c 'A série é um artefato próprio na contagem da 3ª devolução'
 tl_espera 0 "ciclo: task reaberta antes do fim da série volta a pendente" tem $c 'com o `**Status:**` de volta a `pendente`'
-tl_espera 0 "verify: em-revisão liga a conferência da correção" tem $v '= em-revisão' 
 for f in $c core/templates/brief.md core/papeis/revisor.md; do
   tl_espera 0 "lista de defeitos da série em $f" tem $f 'defeitos-da-serie.md'
 done
@@ -840,6 +839,23 @@ tl_espera 0 "README: a prova da task" tem README.md 'VERIFY DA TASK'
 
 tl_espera 1 "verify da série: spec de uma task só não fica de fora" tem core/processo/ciclo.md 'Spec de uma task e as trilhas enxuta e rápida não mudam'
 tl_espera 0 "verify da série: spec de uma task só passa pela prova e pelo fim da série" tem core/processo/ciclo.md 'Spec de uma task só também passa pela "Prova da task" e pelo "Fim da série"; as trilhas enxuta e rápida não mudam.'
+
+tl_espera 0 "verify da série: publicada também liga a correção no verify" tem $v 'em-revisão|publicada'
+tl_espera 0 "verify da série: publicada também liga a correção no ciclo" tem $c 'em `em-revisão` (ou `publicada`, na correção pedida depois do PR aberto)'
+tl_espera 0 "verify da série: o em-revisão é commitado" tem $c 'num commit `docs(task): <nome> em revisão`'
+for f in $c mecanismos/scripts/verifica-escopo.sh; do
+  tl_espera 0 "verify da série: por onde a principal entra, em $f" tem $f 'a principal entra pela branch da primeira task e desce por merge'
+done
+tl_espera 0 "verify da série: código sem RED próprio nem herdado bloqueia" tem $c 'Código da task sem RED próprio nem herdado bloqueia'
+for m in '- Tocar arquivo fora de `## Arquivos` da task (na correção do fim da série, da união dos `## Arquivos` da série)' '- Arquivo fora de `## Arquivos` (na correção do fim da série, da união da série)'; do
+  tl_espera 0 "dev: escopo da correção da série: $m" tem core/papeis/dev.md "$m"
+done
+tl_espera 0 "brief: Ao receber com a linha da correção" tem core/templates/brief.md '`VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA CORREÇÃO: OK`'
+tl_espera 0 "README: logs a mover do worktree" tem README.md '`verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log`'
+for f in bootstrap/config.padrao bootstrap/entrevista.md; do
+  tl_espera 0 "stack entre aspas simples em $f" tem $f 'com aspas duplas, o $rc some e o completo sai sempre verde'
+done
+tl_espera 0 "entrevista: recorta pela lista" tem bootstrap/entrevista.md 'recorta pela lista `$AGENTIC_ALTERADOS`, nunca pela `**Base:**`'
 
 # O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
 # (O [_] impede esta própria linha de casar.)

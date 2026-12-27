@@ -177,4 +177,10 @@ tl_espera 0 "base_da_task: **Base:** só em origin/" lib "[ \"\$(agentic_base_da
 git -C "$r" update-ref -d refs/remotes/origin/x/001
 tl_espera 1 "base_da_task: **Base:** ausente nos dois lugares bloqueia" lib "agentic_base_da_task $t2"
 tl_contem "BLOQUEADO — a **Base:** x/001" "base_da_task: nomeia a branch ausente"
+# A principal integrada pela branch da primeira task, descendo por merge, fica fora do intervalo da task 002.
+git -C "$r" branch -q x/001 "$base_2"
+git -C "$r" checkout -q main; git -C "$r" commit -q --allow-empty -m "outro PR na principal"
+git -C "$r" checkout -q x/001; git -C "$r" merge -q --no-edit main
+git -C "$r" checkout -q x/002; git -C "$r" merge -q --no-edit x/001
+tl_espera 0 "base_da_task: principal que desce pela primeira task fica na base" lib "[ \"\$(agentic_base_da_task $t2)\" = \"\$(git rev-parse x/001)\" ] && git merge-base --is-ancestor main x/001"
 tl_fim

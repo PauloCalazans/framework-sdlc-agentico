@@ -260,13 +260,13 @@ echo 'dois() { echo 9; }' > "$r/src/dois.sh"; git -C "$r" checkout -q x/001 -- s
 tl_espera 1 "prova da task: teste da task que não passa bloqueia" v "$r" --revisor
 tl_contem "VERIFY DA TASK: FALHOU em: green" "prova da task: nomeia o green"
 
-# Correção da série: a task da branch já em-revisão (também com CRLF ou espaço no fim).
-for fim in '' ' ' '\r'; do
+# Correção da série: a task da branch já em-revisão (também com CRLF ou espaço no fim) ou publicada (PR aberto).
+for fim in em-revisão 'em-revisão ' 'em-revisão\r' publicada; do
   prova_task
-  sed -i "s/em-andamento/em-revisão$fim/" "$r/$pt2"; echo '# nota' >> "$r/src/um.sh"; git -C "$r" commit -q -am "fix: correção da série"
-  tl_espera 0 "correção (fim de linha '$fim'): arquivo de outra task da série passa" v "$r" --rapido
-  tl_contem "VERIFY DA CORREÇÃO: OK (testes não rodados; o completo é a prova)" "correção (fim de linha '$fim'): linha final própria"
-  tl_nao_contem "== green" "correção (fim de linha '$fim'): sem a etapa green"
+  sed -i "s/em-andamento/$fim/" "$r/$pt2"; echo '# nota' >> "$r/src/um.sh"; git -C "$r" commit -q -am "fix: correção da série"
+  tl_espera 0 "correção (Status '$fim'): arquivo de outra task da série passa" v "$r" --rapido
+  tl_contem "VERIFY DA CORREÇÃO: OK (testes não rodados; o completo é a prova)" "correção (Status '$fim'): linha final própria"
+  tl_nao_contem "== green" "correção (Status '$fim'): sem a etapa green"
 done
 tl_contem "escopo: OK (série:" "correção: escopo pela união da série"
 tl_nao_contem "STACK_" "correção: nenhuma stack roda"

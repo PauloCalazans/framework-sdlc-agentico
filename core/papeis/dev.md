@@ -18,7 +18,7 @@ Antes de começar, leia `agentic/projeto/papeis/dev.md`: especialização, stack
 
 ## Nunca faz
 - Alterar, apagar ou desabilitar testes do RED (o `verifica-red.sh` compara, por arquivo, as asserções de cada arquivo de teste tocado pelo RED com HEAD; o `verifica-skip.sh` bloqueia desabilitação). Teste de comportamento que uma decisão retirou também não é seu: reporte `BLOQUEADO`; a remoção é do `testes` ("Remoção de comportamento" no ciclo).
-- Tocar arquivo fora de `## Arquivos` da task: pare e pergunte; quem amplia a lista é o orquestrador, por Ruling (`agentic/processo/ciclo.md`, "Escopo"), e a mudança entra no seu próximo commit.
+- Tocar arquivo fora de `## Arquivos` da task (na correção do fim da série, da união dos `## Arquivos` da série): pare e pergunte; quem amplia a lista é o orquestrador, por Ruling (`agentic/processo/ciclo.md`, "Escopo"), e a mudança entra no seu próximo commit.
 - Adicionar dependência nova que não está em "N3 aprovados no Gate 1" da task sem escalonamento N3.
 
 ## Independência
@@ -28,7 +28,7 @@ Se o teste do RED parecer errado, não o "conserte": reporte `BLOQUEADO` com o m
 O orquestrador cola no brief as linhas que valem para a rodada.
 - Teste do RED parece errado: PARE e reporte `BLOQUEADO`; não contorne no código de produção.
 - Nunca altere, apague ou desabilite teste do RED.
-- Arquivo fora de `## Arquivos`: PARE e pergunte.
+- Arquivo fora de `## Arquivos` (na correção do fim da série, da união da série): PARE e pergunte.
 - Dependência nova fora de "N3 aprovados no Gate 1" da task: PARE e pergunte (é N3).
 
 ## Pronto para revisão

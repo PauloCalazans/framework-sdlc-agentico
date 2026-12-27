@@ -93,7 +93,7 @@ e IDs dos achados) e o que mudou. Além do caso citado, procure o mesmo defeito 
 Ao receber (antes de passar a entrega adiante):
 - [ ] antes do Gate 1 e do revisor de spec, design ou mudanca, sempre (também quando o revisor é opcional na trilha enxuta), na árvore onde o autor escreveu (trilha enxuta: o worktree; trilha padrão: a principal): `cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh <spec|design|mudanca> <caminho>` verde; com falha, o trabalho volta ao autor sem despachar o revisor;
 - [ ] `sh agentic/mecanismos/scripts/verifica-escopo.sh <task.md>` na branch do papel (task com `**Base:**` e `PR_POR=intent`: `verifica-escopo.sh <task.md> <**Base:**>`, o escopo só desta task; o verify confere a série contra a principal; na correção do fim da série, `verifica-escopo.sh <tasks da série, da primeira à última>`, o escopo da série contra a principal);
-- [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`; depois de cada GREEN no laço: `sh agentic/mecanismos/scripts/verify.sh --rapido` (com `PR_POR=intent`, a prova da task: `VERIFY DA TASK: OK`);
+- [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`; depois de cada GREEN no laço: `sh agentic/mecanismos/scripts/verify.sh --rapido` (com `PR_POR=intent`, a prova da task: `VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA CORREÇÃO: OK`);
 - [ ] antes do PR: `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez (com `VERIFY_REVISOR=rapido` é o único completo e roda as etapas; com `PR_POR=intent`, no fim da série);
 - [ ] revisor, modo diff: `git rev-parse HEAD` no worktree igual ao SHA final do intervalo do brief (o revisor não
   comita) e `git status --porcelain` vazio;

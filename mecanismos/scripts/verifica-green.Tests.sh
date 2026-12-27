@@ -110,6 +110,12 @@ tl_espera 0 "executor: prova pelo TESTE_<n>_COMANDO, com espaço e acento no cam
 tl_contem "passa (tests/t com ação.sh) (ok)" "executor: nomeia o arquivo com espaço e acento"
 tl_espera 0 "executor: um preparo para os dois arquivos" rodou preparo 1
 
+# Executor sem COMANDO: o eval vazio daria 0, um GREEN sem prova.
+prepara '- CA1 (R1): velho → test (existente): tests/t_velho.sh::velho' 'TESTE_1_PADROES="tests/*"'
+tl_espera 1 "executor sem COMANDO bloqueia" vg "$r"
+tl_contem "TESTE_1_COMANDO vazio" "executor sem COMANDO: aponta a chave"
+prepara '- CA1 (R1): um → test: tests/t_um.sh::um' "$por_arquivo"
+
 # Task e base que não existem; interrupção.
 tl_espera 1 "task inexistente bloqueia" sh -c "cd '$r' && sh '$dir/verifica-green.sh' agentic/projeto/specs/x/tasks/009.md"
 git -C "$r" branch -q -D x/001

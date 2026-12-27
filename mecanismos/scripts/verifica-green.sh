@@ -57,10 +57,11 @@ while IFS= read -r f; do
 done < "$tmpd/citados"
 sort -u "$tmpd/lista" > "$tmpd/provar"
 if [ ! -s "$tmpd/provar" ]; then
-  [ "$status" -ne 0 ] || echo "verifica-green: nenhum teste a provar em $task (só critérios sem teste automatizado, ou remoção de comportamento)"
+  [ "$status" -ne 0 ] || echo "verifica-green: nenhum teste a provar em $task (não cita teste e não tem test(red): com asserção em HEAD)"
   exit $status
 fi
 
+prova_confere_executores "$(agentic_executores 2>/dev/null)"
 prova_id="GREEN $(git rev-parse --short HEAD)"
 cache_dir=$(prova_cache_dir); cache_arq=${cache_dir:+$cache_dir/green-provados}
 provas=""

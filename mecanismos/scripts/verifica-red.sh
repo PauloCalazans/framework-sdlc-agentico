@@ -265,11 +265,50 @@ if [ -n "$testes_de" ]; then
   [ -z "$vinc_saida" ] || printf '%s\n' "$vinc_saida" | cut -c2- | awk '!visto[$0]++'
   exit 0
 fi
+# green_sem_red <base>: bloqueia o GREEN sem RED: task com CA e algum commit desde a base que ainda não está na principal
+# (sem merges; o que um merge da principal trouxe não conta, o que um merge de sub-branch trouxe conta) e que não é
+# registro (docs), contrato executável (chore) nem teste (test: só com arquivos de teste ou documentação). Task de remoção
+# de comportamento (trailer Assercoes-removidas:) não tem RED por construção ("Remoção de comportamento" no ciclo).
+# Chamada para a branch inteira (série sem RED nenhum) e, na prova da task, só para ela (sem RED próprio nem herdado).
+green_sem_red() {
+  gr_nao=""
+  for gr_p in "$BRANCH_PRINCIPAL" "origin/$BRANCH_PRINCIPAL"; do
+    git rev-parse --verify -q "$gr_p^{commit}" >/dev/null 2>&1 && gr_nao="$gr_nao $gr_p"
+  done
+  gr_commits=$(git log --no-merges --format=%H "$1..HEAD" ${gr_nao:+--not $gr_nao})
+  gr_remocao=""; gr_green=""
+  for c in $gr_commits; do
+    # Remoção só vale com a referência registrada sob agentic/projeto/ antes do commit (ciclo, "Remoção de comportamento").
+    # Uma referência por linha de trailer, sem divisão por espaço ("Emenda 1") nem expansão de glob.
+    gr_refs=$(git log -1 --format='%(trailers:key=Assercoes-removidas,valueonly,unfold)' "$c" | tr -d '\r' \
+      | sed -n 's/^.*(\([^)]*\))[[:space:]]*$/\1/p')
+    while IFS= read -r gr_ref; do
+      [ -n "$gr_ref" ] || continue
+      ref_registrada "$c^" "$gr_ref" && gr_remocao=1
+    done <<EOT
+$gr_refs
+EOT
+    gr_s=$(git log -1 --format=%s "$c")
+    case "$gr_s" in
+      chore:*|chore\(*) continue ;; # contrato executável: o esqueleto é conferido pelo revisor (limite declarado)
+      docs:*|docs\(*|test:*|test\(*)
+        # docs só com documentação (*.md, docs/, agentic/projeto/); test: também com arquivos de teste.
+        gr_tipo=${gr_s%%[(:]*}
+        gr_prod=$(git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c" | while IFS= read -r f; do
+          case "$f" in docs/*|agentic/projeto/*|*.md) continue ;; esac
+          [ "$gr_tipo" = test ] && agentic_e_teste "$f" && continue
+          echo "$f"
+        done)
+        [ -n "$gr_prod" ] && gr_green="$gr_green ${c%"${c#???????}"}" ;;
+      *) gr_green="$gr_green ${c%"${c#???????}"}" ;;
+    esac
+  done
+  if [ -n "$gr_green" ] && [ -z "$gr_remocao" ]; then
+    echo "agentic: BLOQUEADO — a task $vinc_task tem CA e a branch tem código sem nenhum test(red): (commits:$gr_green)"
+    exit 1
+  fi
+}
 if [ -z "$reds" ]; then
-  # GREEN sem RED: task com CA e algum commit desta branch que ainda não está na principal (sem merges; o que um
-  # merge da principal trouxe não conta, o que um merge de sub-branch trouxe conta) e que não é registro (docs),
-  # contrato executável (chore) nem teste (test: só com arquivos de teste ou documentação). Task de remoção de
-  # comportamento (trailer Assercoes-removidas:) não tem RED por construção ("Remoção de comportamento" no ciclo).
   vinc_ca=$(vinc_le red) || { echo "$vinc_ilegivel"; exit 1; }
   case "$vinc_ca" in *red*) vinc_precisa_red=1 ;; *) vinc_precisa_red="" ;; esac
   if [ -n "$vinc_ca" ] && [ -z "$vinc_precisa_red" ]; then
@@ -278,42 +317,7 @@ if [ -z "$reds" ]; then
     vinc_saida=$(vinculo_confere)
     [ -z "$vinc_saida" ] || { printf '%s\n' "$vinc_saida"; exit 1; }
   elif [ -n "$vinc_ca" ]; then
-    gr_nao=""
-    for gr_p in "$BRANCH_PRINCIPAL" "origin/$BRANCH_PRINCIPAL"; do
-      git rev-parse --verify -q "$gr_p^{commit}" >/dev/null 2>&1 && gr_nao="$gr_nao $gr_p"
-    done
-    gr_commits=$(git log --no-merges --format=%H "$base..HEAD" ${gr_nao:+--not $gr_nao})
-    gr_remocao=""; gr_green=""
-    for c in $gr_commits; do
-      # Remoção só vale com a referência registrada sob agentic/projeto/ antes do commit (ciclo, "Remoção de comportamento").
-      # Uma referência por linha de trailer, sem divisão por espaço ("Emenda 1") nem expansão de glob.
-      gr_refs=$(git log -1 --format='%(trailers:key=Assercoes-removidas,valueonly,unfold)' "$c" | tr -d '\r' \
-        | sed -n 's/^.*(\([^)]*\))[[:space:]]*$/\1/p')
-      while IFS= read -r gr_ref; do
-        [ -n "$gr_ref" ] || continue
-        ref_registrada "$c^" "$gr_ref" && gr_remocao=1
-      done <<EOT
-$gr_refs
-EOT
-      gr_s=$(git log -1 --format=%s "$c")
-      case "$gr_s" in
-        chore:*|chore\(*) continue ;; # contrato executável: o esqueleto é conferido pelo revisor (limite declarado)
-        docs:*|docs\(*|test:*|test\(*)
-          # docs só com documentação (*.md, docs/, agentic/projeto/); test: também com arquivos de teste.
-          gr_tipo=${gr_s%%[(:]*}
-          gr_prod=$(git -c core.quotepath=off diff-tree --no-commit-id --name-only -r "$c" | while IFS= read -r f; do
-            case "$f" in docs/*|agentic/projeto/*|*.md) continue ;; esac
-            [ "$gr_tipo" = test ] && agentic_e_teste "$f" && continue
-            echo "$f"
-          done)
-          [ -n "$gr_prod" ] && gr_green="$gr_green ${c%"${c#???????}"}" ;;
-        *) gr_green="$gr_green ${c%"${c#???????}"}" ;;
-      esac
-    done
-    if [ -n "$gr_green" ] && [ -z "$gr_remocao" ]; then
-      echo "agentic: BLOQUEADO — a task $vinc_task tem CA e a branch tem código sem nenhum test(red): (commits:$gr_green)"
-      exit 1
-    fi
+    green_sem_red "$base"
   fi
   echo "verifica-red: nenhum commit test(red): na branch"
   exit 0
@@ -323,11 +327,7 @@ fi
 agentic_executores >/dev/null # avisa bloco TESTE_<n> ignorado (buraco na numeração)
 executores=$(agentic_executores 2>/dev/null)
 [ -n "$(printf '%s' "$DIRS_TESTE" | tr -d '[:space:]')" ] || [ -n "$executores" ] || agentic_falha "DIRS_TESTE vazio em agentic/config"
-for n in $executores; do
-  [ -n "$(agentic_executor_campo "$n" COMANDO)" ] || agentic_falha "TESTE_${n}_COMANDO vazio em agentic/config"
-  v=$(agentic_executor_campo "$n" RC_RED)
-  case $v in *[!0-9]*) agentic_falha "TESTE_${n}_RC_RED não numérico em agentic/config: $v" ;; esac
-done
+prova_confere_executores "$executores"
 # Prova por arquivo: há executor ou CMD_TESTE_ARQUIVO. Sem nenhum dos dois, o RED inteiro vai pela suíte (degradado).
 por_arquivo=""
 [ -n "$executores" ] || [ -n "$CMD_TESTE_ARQUIVO" ] && por_arquivo=1
@@ -365,7 +365,12 @@ fi
 if [ -z "$reds_prova" ] && [ -n "$vinc_task" ]; then
   vinc_tasks=$vinc_task
   herdado=$(vinc_le testes | sed -n 's/^n//p' | sort -u | awk '{ l = l (NR > 1 ? ", " : "") $0 } END { print l }')
-  [ -z "$herdado" ] || echo "RED herdado: $herdado (a task não tem test(red): próprio; o RED é de uma task anterior da série)"
+  if [ -n "$herdado" ]; then
+    echo "RED herdado: $herdado (a task não tem test(red): próprio; o RED é de uma task anterior da série)"
+  else # a série tem RED, a task não: sem isto, código sem teste nenhum passaria na prova dela
+    vinc_ca=$(vinc_le red) || { echo "$vinc_ilegivel"; exit 1; }
+    case "$vinc_ca" in *red*) green_sem_red "$AGENTIC_BASE_TASK" ;; esac
+  fi
 fi
 
 # conta_assercoes <rev> <arquivo>: imprime o número de linhas com asserção no arquivo naquela revisão

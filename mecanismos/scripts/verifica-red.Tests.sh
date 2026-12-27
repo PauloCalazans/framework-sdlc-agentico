@@ -1219,4 +1219,18 @@ tl_espera 0 "RED herdado: task sem RED próprio passa" vt "$r" "$bt"
 tl_contem "RED herdado: tests/t_soma.sh" "RED herdado: nomeia o arquivo"
 tl_espera 0 "RED herdado: não prova de novo" linhas tests/t_soma.sh 0
 
+# --- Código da task sem RED próprio nem herdado: a série tem RED, a task não.
+serie_prova '- CA1 (R1): dobro'
+echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): dobro"
+tl_espera 1 "GREEN sem RED na task: CA sem anotação e código bloqueiam" vt "$r" "$bt"
+tl_contem "002-y.md tem CA e a branch tem código sem nenhum test(red):" "GREEN sem RED na task: nomeia a task"
+tl_contem "$(git -C "$r" rev-parse --short=7 HEAD)" "GREEN sem RED na task: nomeia o commit"
+tl_espera 0 "GREEN sem RED na task: sem AGENTIC_BASE_TASK, só o aviso de sempre" vt "$r"
+serie_prova '- CA1 (R1): dobro'
+commita "$r" "docs: nada"; git -C "$r" commit -q --allow-empty -m "docs: nada"
+tl_espera 0 "GREEN sem RED na task: só documentação passa" vt "$r" "$bt"
+serie_prova '- CA1 (R1): manual → test: nenhum (humano:2026-01-01 N1)'
+echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): manual"
+tl_espera 0 "GREEN sem RED na task: só CA nenhum passa" vt "$r" "$bt"
+
 tl_fim

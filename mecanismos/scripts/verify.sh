@@ -12,7 +12,7 @@
 # stacks e sem ler VERIFY_REVISOR nem CMD_VERIFY_RAPIDO; o completo (sem opção) roda uma vez, no fim da série.
 #   hooks → escopo (só o da task) → decisões → red (só os RED da task) → skip-marcadores → green (verifica-green.sh), contra
 #   a base da task (agentic_base_da_task). Fecha com "VERIFY DA TASK: …"; arquivo sem executor sai contado como degradado.
-#   Task da branch já em **Status:** em-revisão = correção da série: escopo pela união, base principal, sem o green; fecha
+#   Task da branch já em **Status:** em-revisão (ou publicada: PR aberto) = correção da série: escopo pela união, base principal, sem o green; fecha
 #   com "VERIFY DA CORREÇÃO: …".
 # Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
@@ -43,7 +43,7 @@ if [ "$pr_por" = intent ] && [ $((rapido + revisor)) -eq 1 ]; then
   [ -n "$task" ] || task=$(agentic_task_da_branch)
   if [ -n "$task" ] && [ -f "$task" ] && [ "$(agentic_campo "$task" Trilha)" != enxuta ]; then
     prova=task; modo=rapido
-    [ "$(agentic_campo "$task" Status)" != em-revisão ] || prova=correcao
+    case "$(agentic_campo "$task" Status)" in em-revisão|publicada) prova=correcao ;; esac
   fi
 fi
 [ "$revisor" -eq 1 ] && [ -z "$prova" ] && { modo=$(agentic_verify_revisor) || exit 1; }
@@ -83,7 +83,7 @@ diz() { printf '%s\n' "$*"; printf '%s\n' "$*" >> "$log"; }
 if [ "$prova" = task ]; then
   diz "prova da task (PR por intent): só os testes dela; o completo roda uma vez, no fim da série"
 elif [ "$prova" = correcao ]; then
-  diz "conferência da correção da série (task em-revisão): sem rodar teste; o completo é a prova"
+  diz "conferência da correção da série (task em-revisão ou publicada): sem rodar teste; o completo é a prova"
 elif [ "$revisor" -eq 1 ]; then
   if [ "$modo" = rapido ]; then
     diz "nível do revisor: rápido (VERIFY_REVISOR=rapido); o completo roda uma vez antes do PR"
