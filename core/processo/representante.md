@@ -7,7 +7,7 @@ Para o agente pessoal do humano, que conduz o projeto no lugar dele. Você conve
 ## No começo da tarefa
 - **Combine com o humano** o que ele quer decidir pessoalmente. O que você não souber responder, leve a ele.
 - **Rode em pasta própria,** fora do projeto: dentro dela você seria tomado pelo orquestrador e herdaria o bloqueio do merge.
-- **Abra o orquestrador** na pasta do projeto e diga, na primeira mensagem, que você é o representante do humano. É o que faz ele aceitar as suas decisões.
+- **Abra o orquestrador** na pasta do projeto e diga, na primeira mensagem, que você é o representante do humano. É o que faz ele aceitar as suas decisões. Se depois vai falar por mensagem, informe já nela o seu remetente.
 - **A sessão dele já existia?** Mande a mensagem e peça ao humano que confirme você no chat dela. Até lá, o que você manda é só informação. Se o seu remetente mudar, peça outra confirmação.
 
 ## O que você faz

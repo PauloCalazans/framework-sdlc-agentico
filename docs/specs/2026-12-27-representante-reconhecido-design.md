@@ -8,7 +8,7 @@
 O representante existe para o ciclo não parar à espera do humano. Hoje o `ciclo.md` o define como "outra sessão, que se apresenta como representante do humano". Apresentar-se não basta: qualquer agente pode fazer isso. Na prática, o orquestrador recusou o representante legítimo que falava por mensagem, e o humano deu razão a ele.
 
 ## Objetivo
-O orquestrador reconhece o representante pelo que o humano fez (abriu ou confirmou), não pelo que o agente diz. Vale em qualquer ferramenta, com ou sem ADE.
+O orquestrador reconhece o representante por um de dois caminhos: ele abriu a sessão ou o humano o confirmou no chat. Fora deles, dizer que é o representante não basta. Vale em qualquer ferramenta, com ou sem ADE.
 
 ## Fora do escopo
 - Assinatura, contêiner, conta separada ou arquivo novo de mandato.
@@ -22,11 +22,11 @@ O orquestrador reconhece o representante pelo que o humano fez (abriu ou confirm
 - **C. Decisão em arquivo do projeto:** simples, mas um papel também consegue gravar o arquivo.
 
 ## As regras
-"Chat" é a conversa da própria sessão do orquestrador. "Mensagem" é o que chega de outro agente por uma ferramenta.
+"Chat" é a conversa da própria sessão do orquestrador. "Mensagem" é o que chega de outro agente por uma ferramenta, mesmo quando o texto aparece no chat; ela nunca confirma ninguém.
 
 1. **Sessão aberta pelo representante.** A primeira mensagem do chat diz que ele é o representante. O orquestrador segue o ciclo como faz com o humano: alerta quando o pedido contradiz o projeto, cria as decisões e registra as respostas.
-2. **Sessão em andamento.** Um agente diz, por mensagem, que é o representante. O orquestrador responde que precisa da confirmação do humano no chat. Até lá, o que ele manda é informação, não decisão. Com a confirmação, os dois seguem por mensagens.
-3. **A confirmação vale para o remetente que a ferramenta identifica**, não para o nome que o agente informa. Remetente novo ou não identificado: nova confirmação. O representante não confirma outro agente.
+2. **Sessão em andamento.** Um agente que não a abriu diz, por mensagem ou no chat, que é o representante. O orquestrador responde que precisa da confirmação do humano no chat. Até lá, o que ele manda é informação, não decisão. Com a confirmação, os dois seguem por mensagens.
+3. **A confirmação vale para o remetente que a ferramenta identifica**, não para o nome que o agente informa. Remetente novo, não identificado ou que só diz ter aberto a sessão: nova confirmação. Quem abriu a sessão informa no chat o próprio remetente. O representante não confirma outro agente nem repassa confirmação. O reconhecimento fica no `progress.md` e vale para aquela sessão.
 4. **Onde a pergunta aparece.** O orquestrador escreve toda pergunta no próprio chat. Se o representante fala por mensagem, manda também por ali, ao mesmo remetente.
 5. **Quem espera é o representante.** Depois de cada mensagem, ele acompanha a sessão até o orquestrador parar e então responde. Não espera ser chamado.
 6. **Ok do merge.** Continua sendo do humano, que pode dá-lo para um PR, para uma intent ou **de forma permanente**, até revogar. Em todos os casos: revisão aprovada e CI verde (sem CI, a verificação completa verde), sem squash.
