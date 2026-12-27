@@ -199,6 +199,28 @@ agentic_base() {
   fi
 }
 
+# agentic_base_da_task <task.md>: SHA de onde a branch da task saiu: o ponto de divergência de HEAD com a **Base:** (local
+# ou origin/; com as duas, a que HEAD já contém mais à frente) ou, sem **Base:**, com a base da série (agentic_base). É
+# a base da prova da task no PR por intent. **Base:** ausente nos dois lugares: BLOQUEADO em stderr e retorno 1.
+agentic_base_da_task() {
+  agentic_dt_b=$(agentic_base_da "$1"); agentic_dt=""
+  if [ -z "$agentic_dt_b" ]; then
+    agentic_dt=$(agentic_base)
+  else
+    for agentic_dt_r in "$agentic_dt_b" "origin/$agentic_dt_b"; do
+      agentic_dt_m=$(git merge-base HEAD "$agentic_dt_r" 2>/dev/null) || continue
+      if [ -z "$agentic_dt" ] || git merge-base --is-ancestor "$agentic_dt" "$agentic_dt_m" 2>/dev/null; then
+        agentic_dt=$agentic_dt_m
+      fi
+    done
+  fi
+  if [ -z "$agentic_dt" ]; then
+    echo "agentic: BLOQUEADO — a **Base:** ${agentic_dt_b:-$BRANCH_PRINCIPAL} de $1 não existe neste clone (nem em origin/): traga a branch (git fetch) para provar a task" >&2
+    return 1
+  fi
+  printf '%s\n' "$agentic_dt"
+}
+
 # --- Executores por caminho: blocos TESTE_<n>_* do agentic/config (n = 1, 2, …), com os campos
 # PADROES PREPARO COMANDO RC_RED. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
 # só existe com PADROES. A leitura para no primeiro n sem PADROES.

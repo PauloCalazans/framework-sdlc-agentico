@@ -1,5 +1,7 @@
 #!/bin/sh
 # verifica-red.sh [base] — prova que cada commit test(red):
+#   (use também: verifica-red.sh --testes <task.md>, que só lista os arquivos citados na task com → test: e
+#   → test (existente):, um por linha, sem repetir)
 #   (1) não tocou código de produção: só arquivos de teste — prefixo de DIRS_TESTE ou padrão de algum
 #       TESTE_<n>_PADROES (teste colocalizado, ex.: src/*.spec.ts); documentação sob docs/ e agentic/projeto/ é
 #       isenta (o documento da task pode ser atualizado no mesmo commit);
@@ -37,13 +39,21 @@
 #       (→ test: com arquivo, ou sem anotação) e nenhum commit RED bloqueia quando a branch tem código além de docs
 #       só de documentação, chore e test: só de teste (GREEN sem RED), salvo task de remoção de comportamento
 #       (trailer Assercoes-removidas:); task só com existente e nenhum não exige RED, e o vínculo é conferido assim mesmo.
+#       Prova da task (PR por intent): com AGENTIC_BASE_TASK=<commit>, só os RED depois dele têm o teste executado; o
+#       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
+#       com o aviso "RED herdado: <arquivos>".
 #   (6) log: a saída do preparo e de cada execução fica em agentic/.estado/verifica-red.log (reescrito a cada
 #       execução); no bloqueio, as últimas 40 linhas daquela execução são repetidas.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"
 cd "$agentic_raiz" || exit 1
-if [ -n "${1:-}" ]; then
+testes_de=""
+if [ "${1:-}" = --testes ]; then
+  testes_de=${2:-}
+  [ -n "$testes_de" ] && [ -f "$testes_de" ] || agentic_falha "--testes: task não encontrada: ${testes_de:-<vazio>}"
+  base=$(git rev-parse -q --verify HEAD)
+elif [ -n "${1:-}" ]; then
   base=$(git merge-base HEAD "$1") || agentic_falha "base inválida: $1"
 else
   base=$(agentic_base)
@@ -52,6 +62,12 @@ fi
 git rev-parse --verify -q "$base^{commit}" >/dev/null || agentic_falha "base inválida: $base"
 
 reds=$(git log --format=%H --grep='^test(red):' "$base..HEAD") || agentic_falha "falha ao listar commits"
+# RED com o teste executado nesta chamada: os da task (AGENTIC_BASE_TASK) ou, sem ela, todos.
+reds_prova=$reds
+if [ -n "${AGENTIC_BASE_TASK:-}" ]; then
+  git rev-parse --verify -q "$AGENTIC_BASE_TASK^{commit}" >/dev/null || agentic_falha "AGENTIC_BASE_TASK inválida: $AGENTIC_BASE_TASK"
+  reds_prova=$(git log --format=%H --grep='^test(red):' "$AGENTIC_BASE_TASK..HEAD") || agentic_falha "falha ao listar commits"
+fi
 # Task da branch: AGENTIC_TASK (exportada pelo verify.sh, inclusive com --task) ou **Branch:** igual ao HEAD.
 vinc_task=""
 if [ -n "${AGENTIC_TASK:-}" ] && [ -f "$AGENTIC_TASK" ]; then
@@ -101,7 +117,8 @@ vinc_reg=$(printf '\t') # separador do registro "consulta": consulta, CA, task e
 #   avisos   um aviso por task com CA e sem nenhuma anotação;
 #   confere  um BLOQUEADO por vínculo inválido, na ordem das tasks. CA1 de uma task não se confunde com o de outra. Task
 #            sem CA, ou sem nenhuma anotação (anterior a esta versão do kit), não é conferida. O arquivo de → test
-#            (existente): que não está em HEAD e na base sai como registro "consulta", para o vinculo_confere.
+#            (existente): que não está em HEAD e na base sai como registro "consulta", para o vinculo_confere;
+#   testes   "n<arquivo>" por → test: e "e<arquivo>" por → test (existente):, sem conferir nada.
 # Pela entrada padrão, em linhas marcadas: t = tocado por commit RED ($vinc_tocados), h = em HEAD, b = na base.
 vinc_le() {
   vinc_ifs=$IFS; IFS=$vinc_nl; set -f
@@ -123,7 +140,7 @@ vinc_le() {
     function e_nenhum(s) { return s ~ /^nenhum($|[ \t(;])/ }
     function anotado(l) { return index(l, NOVO) || index(l, EXIST) }
     # Na série, a linha que não cita a task ganha o caminho dela (CA1 existe em todas).
-    function bloqueia(m) { print "agentic: BLOQUEADO — " m (serie && !index(m, task) ? " (task " task ")" : "") }
+    function bloqueia(m) { if (modo != "testes") print "agentic: BLOQUEADO — " m (serie && !index(m, task) ? " (task " task ")" : "") }
     # Pedaço sem :: que segue um teste com nome é o resto do nome (nome de teste pode ter ";"), salvo quando parece
     # arquivo (tem / sem espaço; a primeira palavra tem extensão; ou tem / e alguma palavra seguinte tem extensão, caminho
     # com espaço) ou é nenhum, sozinho ou com (fonte).
@@ -164,6 +181,7 @@ vinc_le() {
         if (arq == "") { bloqueia(id " com " rot " sem arquivo na task " task); continue }
         if (nome == "") { bloqueia(arq " anotado em " id " sem ::<nome> do teste" dica); continue }
         com_nome = 1
+        if (modo == "testes") { print (rot == NOVO ? "n" : "e") arq; continue }
         if (rot == NOVO) {
           if (!(arq in tocado)) bloqueia(arq " anotado em " id " não foi tocado por commit test(red): (teste que já existia: " EXIST ")")
         } else if (!(arq in head && arq in na_base)) print "consulta" SEP id SEP task SEP arq
@@ -178,7 +196,7 @@ vinc_le() {
       if (modo == "avisos" && n_ca[s] && !anot)
         print "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado" (serie ? " (" task ")" : "")
       for (i = 1; i <= n_ca[s]; i++) {
-        if (modo == "confere" && anot) confere(ca[s, i])
+        if ((modo == "confere" || modo == "testes") && anot) confere(ca[s, i])
         if (modo == "red" && !index(ca[s, i], EXIST) \
             && !(index(ca[s, i], NOVO) && e_nenhum(apara(substr(ca[s, i], index(ca[s, i], NOVO) + length(NOVO)))))) print "red"
       }
@@ -241,6 +259,12 @@ vinculo_confere() {
     echo "agentic: BLOQUEADO — $vinc_a anotado em $vinc_id como existente foi criado na branch fora de commit test: (caracterização): $vinc_cria$vinc_dica$vinc_tt"
   done
 }
+if [ -n "$testes_de" ]; then
+  vinc_tasks=$testes_de
+  vinc_saida=$(vinc_le testes) || agentic_falha "falha ao ler a task (awk): $testes_de"
+  [ -z "$vinc_saida" ] || printf '%s\n' "$vinc_saida" | cut -c2- | awk '!visto[$0]++'
+  exit 0
+fi
 if [ -z "$reds" ]; then
   # GREEN sem RED: task com CA e algum commit desta branch que ainda não está na principal (sem merges; o que um
   # merge da principal trouxe não conta, o que um merge de sub-branch trouxe conta) e que não é registro (docs),
@@ -307,7 +331,7 @@ done
 # Prova por arquivo: há executor ou CMD_TESTE_ARQUIVO. Sem nenhum dos dois, o RED inteiro vai pela suíte (degradado).
 por_arquivo=""
 [ -n "$executores" ] || [ -n "$CMD_TESTE_ARQUIVO" ] && por_arquivo=1
-if [ -z "$por_arquivo" ]; then
+if [ -z "$por_arquivo" ] && [ -n "$reds_prova" ]; then
   echo "degradado: CMD_TESTE_ARQUIVO não configurado — RED provado pela suíte inteira"
 fi
 
@@ -320,13 +344,9 @@ tmpd=$(mktemp -d) || agentic_falha "mktemp falhou"
 trap 'prova_fecha; rm -rf "$tmpd"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-prova_inicia agentic/.estado/verifica-red.log "$tmpd/saida"
+prova_inicia agentic/.estado/verifica-red.log "$tmpd"
 
-# Arquivos tocados por cada RED, numa chamada só: "<sha>\t<arquivo>" em $tmpd/tocados.
-printf '%s\n' "$reds" > "$tmpd/reds"
-git -c core.quotepath=off diff-tree --stdin --name-only -r < "$tmpd/reds" > "$tmpd/diff" \
-  || agentic_falha "falha ao listar arquivos dos commits test(red):"
-awk 'NR == FNR { red[$0]; next } ($0 in red) { sha = $0; next } { print sha "\t" $0 }' "$tmpd/reds" "$tmpd/diff" > "$tmpd/tocados"
+prova_tocados "$reds" > "$tmpd/tocados" || agentic_falha "falha ao listar arquivos dos commits test(red):"
 
 # --- Vínculo CA -> teste (task da branch, ou cada task da série do PR por intent): cada CA da seção precisa de uma
 # anotação do cabeçalho (5), conferida pelo vinculo_confere. Task sem nenhuma anotação (anterior a esta versão do kit)
@@ -342,6 +362,11 @@ if [ -n "$vinc_tasks" ]; then
     exit 1
   fi
 fi
+if [ -z "$reds_prova" ] && [ -n "$vinc_task" ]; then
+  vinc_tasks=$vinc_task
+  herdado=$(vinc_le testes | sed -n 's/^n//p' | sort -u | awk '{ l = l (NR > 1 ? ", " : "") $0 } END { print l }')
+  [ -z "$herdado" ] || echo "RED herdado: $herdado (a task não tem test(red): próprio; o RED é de uma task anterior da série)"
+fi
 
 # conta_assercoes <rev> <arquivo>: imprime o número de linhas com asserção no arquivo naquela revisão
 # (0 se o arquivo não existe nela); retorna 1 se o git grep falhar.
@@ -350,18 +375,6 @@ conta_assercoes() {
   ca_rc=$?
   [ "$ca_rc" -le 1 ] || return 1 # 1 = nenhuma ocorrência (ou arquivo ausente); > 1 = erro
   printf '%s\n' "$ca_saida" | awk -F: 'NF { s += $NF } END { print s + 0 }'
-}
-
-# conta_em <rev> <lista>: "<n> <arquivo>" por arquivo da lista que tem asserção na revisão, com um git grep só (mais de
-# um apenas se a lista não couber na linha de comando); quem não aparece tem zero. Retorna 1 se o git grep falhar.
-conta_em() {
-  [ -s "$2" ] || return 0
-  sed 's/^/:(literal)/' "$2" | tr '\n' '\0' \
-    | CE_REV=$1 CE_MARCADOR=$MARCADOR_ASSERCAO xargs -0 sh -c '
-        git -c core.quotepath=off grep -c -E -e "$CE_MARCADOR" "$CE_REV" -- "$@" 2>/dev/null; [ $? -le 1 ]' sh > "$tmpd/grep" \
-    || return 1
-  CE_REV=$1 awk 'BEGIN { p = length(ENVIRON["CE_REV"]) + 2 }
-    { n = $0; sub(/.*:/, "", n); f = substr($0, p); sub(/:[0-9]+$/, "", f); print n " " f }' "$tmpd/grep"
 }
 
 # ignora_trailer <portador> <motivo> <linha>: explica por que uma declaração não conta (em stderr).
@@ -517,11 +530,16 @@ for c in $reds; do
     status=1
   fi
 
+  prova_deste=""
+  case "$prova_nl$reds_prova$prova_nl" in *"$prova_nl$c$prova_nl"*) prova_deste=1 ;; esac
+
   # Caminho de prova de cada arquivo ($pend: "<tipo>\t<arquivo>"; tipo = n do executor, a = CMD_TESTE_ARQUIVO,
   # s = suíte, no máximo uma por RED). O que já foi provado neste SHA com a assinatura do caminho sai da lista.
   : > "$pend"
-  provas=$(provas_do_red "$c")
-  if [ -z "$por_arquivo" ]; then
+  [ -z "$prova_deste" ] || provas=$(provas_do_red "$c")
+  if [ -z "$prova_deste" ]; then
+    : # RED de uma task anterior: provado na prova dela e no completo
+  elif [ -z "$por_arquivo" ]; then
     prova_assina s
     if red_provado '*suite*' "$prova_sig"; then
       echo "RED $curto: já provado (*suite*) (ok)"

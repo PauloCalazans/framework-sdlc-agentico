@@ -10,10 +10,29 @@ prova_nl='
 '
 prova_wt=""
 
-# prova_inicia <log> <saida>: zera o log (sem diretório gravável, descarta) e guarda onde fica a saída de cada execução.
+# prova_inicia <log> <tmp>: zera o log (sem diretório gravável, descarta) e guarda o diretório temporário de quem chama.
 prova_inicia() {
-  prova_log=$1; prova_saida=$2
+  prova_log=$1; prova_tmp=$2; prova_saida=$2/saida
   { mkdir -p agentic/.estado && : > "$prova_log"; } 2>/dev/null || prova_log=/dev/null
+}
+
+# prova_tocados <shas>: arquivos tocados por cada commit (um sha por linha), "<sha>\t<arquivo>", numa chamada só do git.
+prova_tocados() {
+  printf '%s\n' "$1" > "$prova_tmp/shas"
+  git -c core.quotepath=off diff-tree --stdin --name-only -r < "$prova_tmp/shas" > "$prova_tmp/diff" || return 1
+  awk 'NR == FNR { sha[$0]; next } ($0 in sha) { c = $0; next } { print c "\t" $0 }' "$prova_tmp/shas" "$prova_tmp/diff"
+}
+
+# conta_em <rev> <lista>: "<n> <arquivo>" por arquivo da lista que tem asserção na revisão, com um git grep só (mais de
+# um apenas se a lista não couber na linha de comando); quem não aparece tem zero. Retorna 1 se o git grep falhar.
+conta_em() {
+  [ -s "$2" ] || return 0
+  sed 's/^/:(literal)/' "$2" | tr '\n' '\0' \
+    | CE_REV=$1 CE_MARCADOR=$MARCADOR_ASSERCAO xargs -0 sh -c '
+        git -c core.quotepath=off grep -c -E -e "$CE_MARCADOR" "$CE_REV" -- "$@" 2>/dev/null; [ $? -le 1 ]' sh > "$prova_tmp/grep" \
+    || return 1
+  CE_REV=$1 awk 'BEGIN { p = length(ENVIRON["CE_REV"]) + 2 }
+    { n = $0; sub(/.*:/, "", n); f = substr($0, p); sub(/:[0-9]+$/, "", f); print n " " f }' "$prova_tmp/grep"
 }
 
 # prova_cache_dir: imprime o <git-common-dir>/agentic, compartilhado entre worktrees; vazio se o git não disser.
