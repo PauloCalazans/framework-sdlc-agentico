@@ -35,6 +35,8 @@ else
 fi
 [ -n "$base" ] || agentic_falha "sem base de comparação (a branch principal '$BRANCH_PRINCIPAL' existe?)"
 git rev-parse --verify -q "$base^{commit}" >/dev/null || agentic_falha "base inválida: $base"
+no_meio=$(agentic_principal_no_meio "$base")
+base=$(agentic_base_do_diff "$base")
 
 set -f  # padrões com glob não podem ser expandidos contra o disco
 padroes=$(printf '%s\n' "$tasks" | while IFS= read -r t; do
@@ -72,7 +74,7 @@ if [ -n "$fora" ]; then
   echo "agentic: BLOQUEADO — arquivos fora do escopo $rotulo_fora:"
   printf '%s\n' "$fora"
   echo "Ampliar o escopo é decisão do orquestrador (Ruling): pare e pergunte; ele acrescenta o arquivo em '## Arquivos' da task."
-  [ -z "${AGENTIC_BASE_TASK:-}" ] || echo "Arquivo que veio de um merge da principal não é caso de ampliar: no PR por intent, a principal entra pela branch da primeira task e desce por merge (ciclo, \"PR por intent\")."
+  [ -z "$no_meio" ] || echo "Se é arquivo de outra task, em conflito com a principal integrada aqui: resolva o conflito na branch da task dona do arquivo e desça por merge (ciclo, \"PR por intent\")."
   exit 1
 fi
 echo "escopo: OK ($rotulo)"

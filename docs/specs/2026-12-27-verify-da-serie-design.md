@@ -160,6 +160,6 @@ Testes em sh, no padrão `tl_espera`, com o repositório de teste em série de d
 
 - **Task reaberta antes do fim da série** volta a `pendente`: em `em-revisão`, a prova não rodaria os testes dela.
 - **Correção com o PR aberto:** `publicada` liga a conferência da correção, como `em-revisão`.
-- **Principal no meio da série:** entra pela branch da primeira task e desce por merge; direto numa task do meio, entraria no escopo e na prova dela.
+- **Principal no meio da série:** pode entrar direto em qualquer task (aconteceu duas vezes numa instância); a prova desconta o que veio dela, pela árvore da base já mesclada com a principal (`git merge-tree`). Conflito com arquivo de outra task se resolve na branch da task dona.
 - **Task sem RED próprio nem herdado:** código nela bloqueia, com a mesma regra do GREEN sem RED.
 - **Limite aceito:** teste existente que se pula sozinho no ambiente conta como GREEN na prova da task.

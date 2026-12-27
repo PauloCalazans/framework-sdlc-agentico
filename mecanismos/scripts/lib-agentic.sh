@@ -226,6 +226,28 @@ agentic_base_da_task() {
   printf '%s\n' "$agentic_dt"
 }
 
+# agentic_principal_no_meio <base-da-task>: o ponto da principal que HEAD já contém e a base da task não (a principal
+# integrada direto numa task do meio da série); vazio no caso comum.
+agentic_principal_no_meio() {
+  agentic_pm=$(agentic_base)
+  [ -n "$agentic_pm" ] || return 0
+  git merge-base --is-ancestor "$agentic_pm" "$1" 2>/dev/null || printf '%s\n' "$agentic_pm"
+}
+# agentic_reds_da_task <base-da-task>: os commits test(red): da task, sem os que vieram da principal.
+agentic_reds_da_task() {
+  agentic_rt=$(agentic_principal_no_meio "$1")
+  git log --format=%H --grep='^test(red):' "$1..HEAD" ${agentic_rt:+--not "$agentic_rt"}
+}
+# agentic_base_do_diff <base-da-task>: contra o que comparar para ver só o que a task mudou: a própria base ou, com a
+# principal no meio, a árvore da base já mesclada com ela (git merge-tree). No conflito, o arquivo conflitado difere
+# dessa árvore e aparece. Git sem merge-tree --write-tree (antes do 2.38): a própria base.
+agentic_base_do_diff() {
+  agentic_bd=$(agentic_principal_no_meio "$1")
+  [ -z "$agentic_bd" ] || agentic_bd=$(git merge-tree --write-tree "$1" "$agentic_bd" 2>/dev/null | head -n 1)
+  git rev-parse -q --verify "${agentic_bd:-$1}^{tree}" >/dev/null 2>&1 || agentic_bd=""
+  printf '%s\n' "${agentic_bd:-$1}"
+}
+
 # --- Executores por caminho: blocos TESTE_<n>_* do agentic/config (n = 1, 2, …), com os campos
 # PADROES PREPARO COMANDO RC_RED. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
 # só existe com PADROES. A leitura para no primeiro n sem PADROES.

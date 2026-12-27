@@ -66,7 +66,7 @@ reds=$(git log --format=%H --grep='^test(red):' "$base..HEAD") || agentic_falha 
 reds_prova=$reds
 if [ -n "${AGENTIC_BASE_TASK:-}" ]; then
   git rev-parse --verify -q "$AGENTIC_BASE_TASK^{commit}" >/dev/null || agentic_falha "AGENTIC_BASE_TASK inválida: $AGENTIC_BASE_TASK"
-  reds_prova=$(git log --format=%H --grep='^test(red):' "$AGENTIC_BASE_TASK..HEAD") || agentic_falha "falha ao listar commits"
+  reds_prova=$(agentic_reds_da_task "$AGENTIC_BASE_TASK") || agentic_falha "falha ao listar commits"
 fi
 # Task da branch: AGENTIC_TASK (exportada pelo verify.sh, inclusive com --task) ou **Branch:** igual ao HEAD.
 vinc_task=""

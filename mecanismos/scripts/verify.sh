@@ -265,7 +265,9 @@ etapa decisoes sh "$dir/verifica-decisoes.sh"
 etapa red sh "$dir/verifica-red.sh"
 degradado=0
 if [ -n "$prova" ]; then
-  etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores ${AGENTIC_BASE_TASK:+"$AGENTIC_BASE_TASK"}
+  # Com a principal integrada numa task do meio, os marcadores da série inteira contra ela, como no completo.
+  no_meio=""; [ "$prova" != task ] || no_meio=$(agentic_principal_no_meio "$AGENTIC_BASE_TASK")
+  etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores ${AGENTIC_BASE_TASK:+"${no_meio:-$AGENTIC_BASE_TASK}"}
   if [ "$prova" = task ]; then
     etapa green sh "$dir/verifica-green.sh" "$task"
     degradado=$(grep -c '^degradado: ' "$etapa_saida")

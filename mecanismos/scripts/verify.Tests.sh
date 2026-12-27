@@ -210,8 +210,8 @@ prova_task() {
   pt1=agentic/projeto/specs/x/tasks/001-a.md; pt2=agentic/projeto/specs/x/tasks/002-b.md
   r=$(repo); cont=$(mktemp); : > "$cont"
   mkdir -p "$r/tests" "$r/src" "$r/agentic/projeto/specs/x/tasks"
-  printf 'PR_POR="intent"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nVERIFY_REVISOR="invalido"\nCMD_TESTE="echo SUITE; exit 1"\nCMD_TESTE_ARQUIVO="echo {} >> %s; sh {}"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\n' "'$cont'" > "$r/agentic/config"
-  printf 'agentic/.estado/\n' > "$r/.gitignore"
+  printf 'PR_POR="intent"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nVERIFY_REVISOR="invalido"\nCMD_TESTE="echo SUITE; exit 1"\nCMD_TESTE_ARQUIVO="echo {} >> %s; sh {}"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\nMARCADOR_DESABILITADO="PULA"\n' "'$cont'" > "$r/agentic/config"
+  printf 'agentic/.estado/\n' > "$r/.gitignore"; printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n' > "$r/src/comum.txt"
   echo 'um() { echo 0; }' > "$r/src/um.sh"; echo 'dois() { echo 0; }' > "$r/src/dois.sh"
   printf '# T1\n**Status:** em-revisão\n**Branch:** x/001\n\n## Arquivos\n- src/um.sh\n- tests/t_um.sh\n\n## Critérios de pronto\n- CA1 (R1): um → test: tests/t_um.sh::um\n' > "$r/$pt1"
   printf '# T2\n**Status:** em-andamento\n**Branch:** x/002\n**Base:** x/001\n\n## Arquivos\n- src/dois.sh\n- tests/t_dois.sh\n\n## Critérios de pronto\n- CA1 (R1): dois → test: tests/t_dois.sh::dois\n' > "$r/$pt2"
@@ -282,6 +282,34 @@ git -C "$r" update-ref -d refs/remotes/origin/x/001
 tl_espera 1 "prova da task: **Base:** ausente bloqueia" v "$r" --rapido
 tl_contem "x/001" "**Base:** ausente: nomeia a branch"
 tl_espera 0 "completo: não depende da **Base:**" v "$r"
+
+# Principal integrada direto numa task do meio: o que veio dela (RED, teste pulado, arquivo que a 001 também mexeu) não é
+# da task; o que a task mexe fora do escopo continua bloqueado.
+# principal_no_meio <linha>: a 001 muda a linha 1 de src/comum.txt, a principal a <linha> e traz outro PR; tudo na x/002.
+principal_no_meio() {
+  prova_task
+  git -C "$r" checkout -q x/001; sed -i 's/^1$/um/' "$r/src/comum.txt"; git -C "$r" commit -q -am "refactor: comum"
+  git -C "$r" checkout -q main; sed -i "s/^$1\$/outro/" "$r/src/comum.txt"; mkdir -p "$r/tests"; echo 'confere # PULA' > "$r/tests/t_alheio.sh"
+  git -C "$r" add -A; git -C "$r" commit -q -m "test(red): de outro PR"
+  git -C "$r" checkout -q x/002; git -C "$r" merge -q --no-edit x/001
+}
+principal_no_meio 9
+git -C "$r" merge -q --no-edit main; : > "$cont"
+tl_espera 0 "principal no meio: a prova da task passa" v "$r" --rapido
+tl_contem "VERIFY DA TASK: OK" "principal no meio: linha final"
+tl_nao_contem "t_alheio" "principal no meio: o RED do outro PR não entra na prova"
+tl_espera 0 "principal no meio: o teste da task rodou, no RED e no GREEN" rodou tests/t_dois.sh 2
+sed -i 's/^5$/cinco/' "$r/src/comum.txt"; git -C "$r" commit -q -am "refactor: fora do escopo"
+tl_espera 1 "principal no meio: arquivo que a task mexe fora do escopo segue bloqueado" v "$r" --rapido
+tl_contem "VERIFY DA TASK: FALHOU em: escopo" "principal no meio: só o escopo falha"
+tl_contem "src/comum.txt" "principal no meio: nomeia o arquivo"
+tl_nao_contem "t_alheio" "principal no meio: não acusa o arquivo do outro PR"
+principal_no_meio 1 # conflito com a 001, resolvido na 002
+git -C "$r" merge -q --no-edit main >/dev/null 2>&1; git -C "$r" checkout -q --theirs src/comum.txt; git -C "$r" add -A; git -C "$r" commit -q -m "merge main"
+tl_espera 1 "principal no meio: conflito em arquivo de outra task, resolvido aqui, bloqueia" v "$r" --rapido
+tl_contem "src/comum.txt" "conflito: nomeia o arquivo"
+tl_nao_contem "t_alheio" "conflito: não acusa o que veio limpo da principal"
+tl_contem "resolva o conflito na branch da task dona do arquivo" "conflito: diz o que fazer"
 
 # Degradado na última linha; trilha enxuta e branch sem task seguem o caminho de hoje.
 prova_task

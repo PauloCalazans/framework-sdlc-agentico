@@ -843,9 +843,11 @@ tl_espera 0 "verify da série: spec de uma task só passa pela prova e pelo fim 
 tl_espera 0 "verify da série: publicada também liga a correção no verify" tem $v 'em-revisão|publicada'
 tl_espera 0 "verify da série: publicada também liga a correção no ciclo" tem $c 'em `em-revisão` (ou `publicada`, na correção pedida depois do PR aberto)'
 tl_espera 0 "verify da série: o em-revisão é commitado" tem $c 'num commit `docs(task): <nome> em revisão`'
+tl_espera 0 "verify da série: a principal entra em qualquer task" tem $c 'a prova da task desconta o que veio dela'
 for f in $c mecanismos/scripts/verifica-escopo.sh; do
-  tl_espera 0 "verify da série: por onde a principal entra, em $f" tem $f 'a principal entra pela branch da primeira task e desce por merge'
+  tl_espera 0 "verify da série: onde se resolve o conflito com a principal, em $f" linha $f 'na branch da task dona do arquivo e des(ce|ça) por merge'
 done
+tl_espera 0 "verify da série: a principal não fica presa à primeira task" nenhum 'entra pela branch da primeira task' core mecanismos adapters README.md
 tl_espera 0 "verify da série: código sem RED próprio nem herdado bloqueia" tem $c 'Código da task sem RED próprio nem herdado bloqueia'
 for m in '- Tocar arquivo fora de `## Arquivos` da task (na correção do fim da série, da união dos `## Arquivos` da série)' '- Arquivo fora de `## Arquivos` (na correção do fim da série, da união da série)'; do
   tl_espera 0 "dev: escopo da correção da série: $m" tem core/papeis/dev.md "$m"

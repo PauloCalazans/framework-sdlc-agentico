@@ -35,7 +35,7 @@ trap 'exit 143' TERM
 prova_inicia agentic/.estado/verifica-green.log "$tmpd"
 status=0
 
-reds=$(git log --format=%H --grep='^test(red):' "$base..HEAD") || agentic_falha "falha ao listar commits"
+reds=$(agentic_reds_da_task "$base") || agentic_falha "falha ao listar commits"
 : > "$tmpd/lista"
 if [ -n "$reds" ]; then
   prova_tocados "$reds" > "$tmpd/tocados" || agentic_falha "falha ao listar arquivos dos commits test(red):"
