@@ -682,6 +682,15 @@ tl_espera 0 "ciclo: registro da resposta do representante" tem $c 'N<n> (represe
 tl_espera 0 "ciclo: ordem do humano repassada" tem $c 'N<n> (humano:<AAAA-MM-DD>, via representante): <texto exato>'
 tl_espera 0 "ciclo: orquestrador nunca é o representante" tem $c 'O orquestrador nunca é o representante'
 tl_espera 0 "ciclo: Gate 1 com aprovado-por" tem $c '`aprovado-por: representante`'
+# De quem o orquestrador aceita decisões (docs/specs/2026-12-27-representante-reconhecido-design.md)
+tl_espera 0 "ciclo: representante reconhecido pelo que o humano fez" tem $c 'reconhecido pelo que o humano fez'
+tl_espera 0 "ciclo: mensagem sem confirmação é só informação" tem $c 'é informação, não decisão'
+tl_espera 0 "ciclo: confirmação vale para o remetente" tem $c 'vale para o remetente que a ferramenta identifica'
+tl_espera 0 "ciclo: representante não confirma outro agente" tem $c 'o representante não confirma outro agente'
+tl_espera 0 "ciclo: pergunta sempre no chat" tem $c 'escreve toda pergunta no próprio chat'
+tl_espera 0 "ciclo: ok do merge pode ser permanente" tem $c 'ou permanente, até ele revogar'
+tl_espera 0 "apresentar-se não basta para ser o representante" nenhum 'que se apresenta como representante' core adapters README.md
+tl_espera 0 "/mudanca: mensagem do representante confirmado" tem adapters/claude-code/commands/mudanca.md 'ou o representante confirmado mandar por mensagem'
 tl_espera 0 "ciclo: um revisor por artefato" tem $c 'Um revisor por artefato em cada rodada'
 tl_espera 0 "ciclo e kit: merge não é mais sempre humano" nenhum 'merge\)? é sempre humano|Gate 2, sempre humano|o merge continua com o humano' core adapters bootstrap README.md site
 for f in core/templates/spec.md core/templates/mudanca.md core/papeis/dominio.md core/papeis/arquiteto.md; do
