@@ -43,7 +43,8 @@
 #       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
 #       com o aviso "RED herdado: <arquivos>".
 # verifica-red.sh --testes <task.md>: só lista os arquivos citados na task com → test: e → test (existente):, um por
-# linha, sem repetir.
+# linha, sem repetir. Lê também a anotação em linha sem CA<n> (não regressão que nenhum critério da spec cobre), que não
+# entra no vínculo (5) nem conta como RED herdado; a que não dá para ler (sem arquivo, sem ::<nome>) bloqueia.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"
@@ -118,7 +119,8 @@ vinc_reg=$(printf '\t') # separador do registro "consulta": consulta, CA, task e
 #   confere  um BLOQUEADO por vínculo inválido, na ordem das tasks. CA1 de uma task não se confunde com o de outra. Task
 #            sem CA, ou sem nenhuma anotação (anterior a esta versão do kit), não é conferida. O arquivo de → test
 #            (existente): que não está em HEAD e na base sai como registro "consulta", para o vinculo_confere;
-#   testes   "n<arquivo>" por → test: e "e<arquivo>" por → test (existente):, sem conferir nada.
+#   testes   "n<arquivo>" por → test: e "e<arquivo>" por → test (existente):, sem conferir nada; "s<arquivo>" por
+#            anotação em linha sem CA<n>, e "!<linha>" quando ela não dá para ler (nenhuma outra etapa a confere).
 # Pela entrada padrão, em linhas marcadas: t = tocado por commit RED ($vinc_tocados), h = em HEAD, b = na base.
 vinc_le() {
   vinc_ifs=$IFS; IFS=$vinc_nl; set -f
@@ -140,7 +142,7 @@ vinc_le() {
     function e_nenhum(s) { return s ~ /^nenhum($|[ \t(;])/ }
     function anotado(l) { return index(l, NOVO) || index(l, EXIST) }
     # Na série, a linha que não cita a task ganha o caminho dela (CA1 existe em todas).
-    function bloqueia(m) { if (modo != "testes") print "agentic: BLOQUEADO — " m (serie && !index(m, task) ? " (task " task ")" : "") }
+    function bloqueia(m) { if (solta) ilegivel = 1; else if (modo != "testes") print "agentic: BLOQUEADO — " m (serie && !index(m, task) ? " (task " task ")" : "") }
     # Pedaço sem :: que segue um teste com nome é o resto do nome (nome de teste pode ter ";"), salvo quando parece
     # arquivo (tem / sem espaço; a primeira palavra tem extensão; ou tem / e alguma palavra seguinte tem extensão, caminho
     # com espaço) ou é nenhum, sozinho ou com (fonte).
@@ -181,11 +183,19 @@ vinc_le() {
         if (arq == "") { bloqueia(id " com " rot " sem arquivo na task " task); continue }
         if (nome == "") { bloqueia(arq " anotado em " id " sem ::<nome> do teste" dica); continue }
         com_nome = 1
-        if (modo == "testes") { print (rot == NOVO ? "n" : "e") arq; continue }
+        if (modo == "testes") { print (solta ? "s" : rot == NOVO ? "n" : "e") arq; continue }
         if (rot == NOVO) {
           if (!(arq in tocado)) bloqueia(arq " anotado em " id " não foi tocado por commit test(red): (teste que já existia: " EXIST ")")
         } else if (!(arq in head && arq in na_base)) print "consulta" SEP id SEP task SEP arq
       }
+    }
+    # Linha sem CA<n>: cada anotação dela, das duas formas, lida como a de um CA.
+    function le_solta(l,    n, i, pedaco, texto) {
+      texto = l; gsub(/→ test [(]existente[)]:/, NOVO, l)
+      solta = 1; ilegivel = 0; n = split(l, pedaco, NOVO)
+      for (i = 2; i <= n; i++) if (!e_nenhum(apara(pedaco[i]))) confere("CA0 " NOVO pedaco[i])
+      solta = 0
+      if (ilegivel) print "!" apara(texto)
     }
     # Fim de uma task: a seção lida é a de pronto; a de aceite só vale quando a de pronto não cita nenhum CA.
     function fecha(    s, i, anot) {
@@ -200,6 +210,9 @@ vinc_le() {
         if (modo == "red" && !index(ca[s, i], EXIST) \
             && !(index(ca[s, i], NOVO) && e_nenhum(apara(substr(ca[s, i], index(ca[s, i], NOVO) + length(NOVO)))))) print "red"
       }
+      for (i = 1; i <= n_solta["p"]; i++) le_solta(soltas["p", i])
+      if (s == "a") for (i = 1; i <= n_solta["a"]; i++) le_solta(soltas["a", i])
+      n_solta["p"] = n_solta["a"] = 0
       n_ca["p"] = n_ca["a"] = cita["p"] = cita["a"] = lida["p"] = lida["a"] = 0
     }
     BEGIN { NOVO = "→ test:"; EXIST = "→ test (existente):" }
@@ -226,6 +239,7 @@ vinc_le() {
       }
       if (l ~ /CA[0-9]/) cita[sec] = 1
       if (l ~ /^[ \t]*[-*]?[ \t]*(\[[ xX]\][ \t]*)?CA[0-9]/) ca[sec, ++n_ca[sec]] = l
+      else if (modo == "testes" && anotado(l)) soltas[sec, ++n_solta[sec]] = l
     }
     END { fecha() }
   ' etapa=lista - etapa=tasks "$@"
@@ -262,6 +276,12 @@ vinculo_confere() {
 if [ -n "$testes_de" ]; then
   vinc_tasks=$testes_de
   vinc_saida=$(vinc_le testes) || agentic_falha "falha ao ler a task (awk): $testes_de"
+  vinc_ruins=$(printf '%s\n' "$vinc_saida" | sed -n 's/^!/  /p')
+  if [ -n "$vinc_ruins" ]; then
+    { echo "agentic: BLOQUEADO — anotação sem CA<n> que não dá para ler em $testes_de (use <arquivo>::<nome>[; …]):"
+      printf '%s\n' "$vinc_ruins"; } >&2
+    exit 1
+  fi
   [ -z "$vinc_saida" ] || printf '%s\n' "$vinc_saida" | cut -c2- | awk '!visto[$0]++'
   exit 0
 fi
