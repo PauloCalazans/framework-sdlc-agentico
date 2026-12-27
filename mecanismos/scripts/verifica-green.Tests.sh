@@ -85,6 +85,19 @@ prepara '- CA1 (R1): manual → test: nenhum (humano:2026-01-01 N1)'
 tl_espera 0 "só nenhum: passa" vg "$r"
 tl_contem "nenhum teste a provar" "só nenhum: diz isso"
 
+# Anotação em linha sem CA<n>: não regressão que nenhum critério da spec cobre.
+prepara '- CA1 (R1): manual → test: nenhum (humano:2026-01-01 N1)
+- Não regressão do que a task toca. → test (existente): tests/t_velho.sh::velho; tests/t_um.sh::um'
+tl_espera 0 "sem CA: não regressão é provada" vg "$r"
+tl_contem "passa (tests/t_velho.sh) (ok)" "sem CA: o teste da base rodou"
+tl_contem "passa (tests/t_um.sh) (ok)" "sem CA: o teste do RED de uma task anterior rodou"
+sed -i 's/^um.*/um() { echo 9; }/' "$r/src/f.sh"; commita "$r" "refactor: quebra um"
+tl_espera 1 "sem CA: não regressão que falha bloqueia" vg "$r"
+tl_contem "tests/t_um.sh falha" "sem CA: nomeia o arquivo que falha"
+prepara '- Não regressão. → test (existente): tests/t_velho.sh'
+tl_espera 1 "sem CA: anotação sem ::<nome> bloqueia, em vez de sumir" vg "$r"
+tl_contem "Não regressão. → test (existente): tests/t_velho.sh" "sem CA malformada: mostra a linha"
+
 # 126 (nada rodou), comando inexistente, preparo que falha.
 prepara '- CA1 (R1): um → test: tests/t_um.sh::um' 'CMD_TESTE_ARQUIVO="exit 126"'
 tl_espera 1 "126: bloqueia" vg "$r"

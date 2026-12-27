@@ -1,7 +1,7 @@
 #!/bin/sh
 # verifica-green.sh <task.md> — prova do GREEN de uma task no PR por intent: os testes dela passam no commit HEAD.
 #   Arquivos: os de teste, com asserção, tocados pelos commits test(red): da task, e os citados nela com → test: e
-#   → test (existente): (→ test: nenhum não entra). Cada um roda pelo mesmo caminho da prova do RED (TESTE_<n>_COMANDO;
+#   → test (existente):, em linha de CA<n> ou não (→ test: nenhum não entra). Cada um roda pelo mesmo caminho da prova do RED (TESTE_<n>_COMANDO;
 #   sem executor, CMD_TESTE_ARQUIVO), com o mesmo preparo, num worktree isolado em HEAD: só o código mudou.
 #   Só o código 0 é GREEN; 126 (nada rodou) e 127 (comando ausente) têm mensagem própria. Todos rodam, mesmo depois de uma
 #   falha. Sem executor nem CMD_TESTE_ARQUIVO o arquivo sai como "degradado: <arquivo> sem executor", sem cair na suíte.

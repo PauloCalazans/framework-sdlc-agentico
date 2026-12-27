@@ -1204,6 +1204,21 @@ tl_espera 0 "--testes: lista os arquivos citados" testes_da "$r" agentic/projeto
 tl_espera 0 "--testes: novo e existente, sem repetir, um por linha" sh -c "[ \"\$(cd '$r' && sh '$dir/verifica-red.sh' --testes agentic/projeto/specs/x/tasks/002-y.md)\" = 'tests/t_dobro.sh
 tests/t_velho.sh' ]"
 tl_espera 1 "--testes: task inexistente bloqueia" testes_da "$r" agentic/projeto/specs/x/tasks/009-z.md
+# Anotação fora de linha de CA<n>: não regressão sem critério na spec, ou continuação de um CA na linha de baixo.
+printf '# Task 003\n\n## Critérios de pronto\n%s\n\n## Rulings\n- R-1: → test: tests/t_fora.sh::x\n' \
+  '- CA1 (R1): dobro → test: tests/t_dobro.sh::dobro
+  → test: tests/t_abaixo.sh::a
+- Regra pura → test: tests/t_um.sh::um; dois → test (existente): tests/t_dois.sh::a; b
+- Sem automatizar. → test: nenhum (humano:2026-01-01 N1)
+<!-- - Exemplo → test: tests/t_comentado.sh::x -->' > "$r/agentic/projeto/specs/x/tasks/003-z.md"
+tl_espera 0 "--testes: lê também a anotação em linha sem CA" sh -c "[ \"\$(cd '$r' && sh '$dir/verifica-red.sh' --testes agentic/projeto/specs/x/tasks/003-z.md | sort | tr '\n' ' ')\" = 'tests/t_abaixo.sh tests/t_dobro.sh tests/t_dois.sh tests/t_um.sh ' ]"
+for ruim in 'tests/t_velho.sh' 'tests/t_velho.sh (7 testes) e tests/t_dobro.sh' ''; do
+  printf '# Task 003\n\n## Critérios de pronto\n- CA1 (R1): dobro → test: tests/t_dobro.sh::dobro\n- Fica igual → test (existente): %s\n' "$ruim" \
+    > "$r/agentic/projeto/specs/x/tasks/003-z.md"
+  tl_espera 1 "--testes: anotação sem CA que não dá para ler bloqueia ('$ruim')" testes_da "$r" agentic/projeto/specs/x/tasks/003-z.md
+  tl_contem "- Fica igual → test (existente):" "--testes: mostra a linha ('$ruim')"
+done
+rm -f "$r/agentic/projeto/specs/x/tasks/003-z.md"
 
 # A task 002 tira asserção do teste da 001: a contagem segue na série, e a referência registrada na 001 autoriza.
 grava_t "$r" t_soma.sh "soma 2 3|5"; commita "$r" "test: soma enxuta"
@@ -1218,6 +1233,13 @@ echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): mais"
 tl_espera 0 "RED herdado: task sem RED próprio passa" vt "$r" "$bt"
 tl_contem "RED herdado: tests/t_soma.sh" "RED herdado: nomeia o arquivo"
 tl_espera 0 "RED herdado: não prova de novo" linhas tests/t_soma.sh 0
+
+# Linha sem CA não vira RED herdado: código com CA a provar e sem RED continua bloqueado.
+serie_prova '- CA1 (R1): dobro
+- Não regressão → test: tests/t_soma.sh::soma'
+echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): nota"
+tl_espera 1 "sem CA: teste herdado citado fora de CA não dispensa o RED da task" vt "$r" "$bt"
+tl_contem "sem nenhum test(red):" "sem CA: diz que falta o RED"
 
 # --- Código da task sem RED próprio nem herdado: a série tem RED, a task não.
 serie_prova '- CA1 (R1): dobro'
