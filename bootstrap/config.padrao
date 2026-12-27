@@ -6,6 +6,12 @@ BRANCHES_PROTEGIDAS="main master"
 # empilhadas, só com plataforma de PR (agentic/processo/ciclo.md, "PR por intent"). Ausente ou vazio = task.
 PR_POR="task"
 # Comando que roda build + lint + testes + arquitetura da stack (usado pelo verify.sh).
+# Rode todas as partes mesmo quando uma falha, e saia diferente de zero no fim: parar na primeira esconde os defeitos das
+# outras, e cada um custa um completo. Ex.: CMD_VERIFY_STACK='rc=0; npm run lint || rc=1; npm test || rc=1; exit $rc'
+# Comando com $ vai entre aspas simples (troque as duplas da linha abaixo), para o $ chegar a ele:
+# com aspas duplas, o $rc some e o completo sai sempre verde.
+# Se recortar pelo diff, recorte pela lista $AGENTIC_ALTERADOS (abaixo), nunca pela **Base:** da task: no PR por intent, o
+# completo só testaria o que a última task tocou.
 CMD_VERIFY_STACK="{{CMD_VERIFY_STACK}}"
 # Opcional. Comando rápido do laço (lint e testes tocados). Vazio = o verify --rapido usa o CMD_VERIFY_STACK.
 # O verify passa aos comandos da stack, em $AGENTIC_ALTERADOS, um arquivo com os caminhos alterados contra a base,
@@ -15,13 +21,15 @@ CMD_VERIFY_RAPIDO="{{CMD_VERIFY_RAPIDO}}"
 # Nível do verify do revisor diff (verify.sh --revisor): completo ou rapido. Ausente ou vazio = completo.
 # rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff: o verify --revisor bloqueia se o comando não cita
 # AGENTIC_ALTERADOS. O completo continua uma vez antes do PR (agentic/processo/ciclo.md, "Verificação").
+# Com PR_POR=intent, na trilha padrão, --rapido e --revisor rodam a prova da task e não leem esta chave nem a anterior.
 VERIFY_REVISOR="completo"
 # Comando que roda só os testes (usado pelo verifica-red.sh no commit RED).
 CMD_TESTE="{{CMD_TESTE}}"
 # Opcional: comando que roda só UM arquivo/classe de teste; {} é trocado pelo caminho relativo do arquivo
 # (ex.: npx jest {}, python -m pytest {}, node --test {}). Usado pelo verifica-red.sh para provar que CADA
 # arquivo de teste do RED falhava. Java/Maven (mvn -q test -Dtest={}) espera nome de classe, não caminho:
-# use um wrapper que converta caminho em classe, ou deixe vazio. Vazio = degradado (RED provado pela suíte).
+# use um wrapper que converta caminho em classe, ou deixe vazio. Vazio = degradado (RED provado pela suíte;
+# com PR_POR=intent, o GREEN da task fica sem prova até o fim da série).
 CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 # Opcional: executores por caminho, para projeto com mais de um executor de testes (monorepo). Cada bloco
 # TESTE_<n>_* (n = 1, 2, …, sem buraco: a leitura para no primeiro n sem PADROES) diz que arquivos são dele e

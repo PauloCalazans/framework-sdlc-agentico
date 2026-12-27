@@ -9,6 +9,7 @@
 
 ## Evidência
 - <task NNN>: RED <sha> — saída mostrando a falha (resumo) · GREEN <sha> <!-- por task -->
+- Correção da série: <nenhuma | n defeitos, commits <sha>…> <!-- só com PR_POR=intent: a rodada do fim da série -->
 - `verify.sh` (com PR_POR=intent, o da última branch, que confere a série inteira):
 ```
 <últimas linhas da saída, incluindo VERIFY: OK e, se houver, a seção "fora do git" logo antes dela>
@@ -27,7 +28,7 @@
 ## Parecer do revisor
 - Veredito: <APROVADO>
 - Rodadas: <task NNN: uma por rodada de todos os modos da task: r<k> <modo>: <veredito> · C n I n M n · causas: <valor>=<n> …> <!-- por task -->
-- Achados menores registrados: <lista ou nenhum>
+- Achados menores registrados: <lista ou nenhum> <!-- com PR_POR=intent, os marcados `PR` na lista do fim da série, com o motivo -->
 - Parecer: <local, em agentic/.estado/execucao/ | sem plataforma de PR: agentic/projeto/specs/<nome>/pareceres/<NNN>-diff.md>
 
 ## O que ficou desconfortável

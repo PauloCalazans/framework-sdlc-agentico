@@ -102,6 +102,11 @@ if [ -f agentic/config ] && [ "$(tr -d '\r' < agentic/config | cksum)" != "$(cks
 fi
 if [ -f agentic/config ]; then
   ( . ./agentic/config; [ -n "$CMD_VERIFY_STACK" ] && [ -n "$CMD_TESTE" ] ) || problema "CMD_VERIFY_STACK/CMD_TESTE vazios em agentic/config"
+  # "…; exit $rc" entre aspas duplas: o $rc some quando o config é carregado, e o exit vazio devolve o código do último
+  # comando ("npm test || rc=1" dá 0 mesmo com falha).
+  case "$( . ./agentic/config; printf '%s' "$CMD_VERIFY_STACK" | tr '\n' ' ' | sed 's/[[:space:]]*$//')" in
+    exit|*[\;\ ]exit) problema "CMD_VERIFY_STACK termina em exit sem código: ponha o comando entre aspas simples no agentic/config, para o \$ chegar a ele" ;;
+  esac
 fi
 
 if [ "$problemas" -eq 0 ]; then

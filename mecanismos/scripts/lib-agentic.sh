@@ -85,6 +85,11 @@ agentic_base_da() {
   sed -n 's/^\*\*Base:\*\*[[:space:]]*//p' "$1" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//'
 }
 
+# agentic_campo <arquivo> <Campo>: valor da primeira linha **Campo:** do arquivo, sem crases, \r nem espaço nas pontas.
+agentic_campo() {
+  sed -n "s/^\*\*$2:\*\*[[:space:]]*//p" "$1" | head -n 1 | tr -d '\r`' | sed 's/[[:space:]]*$//'
+}
+
 # agentic_rel <caminho>: o caminho relativo à raiz, sem ./ no início (absoluto dentro da raiz vira relativo), como os
 # caminhos que agentic_task_da_branch devolve; comparar a spec de duas tasks é comparar texto.
 agentic_rel() {
@@ -199,6 +204,50 @@ agentic_base() {
   fi
 }
 
+# agentic_base_da_task <task.md>: SHA de onde a branch da task saiu: o ponto de divergência de HEAD com a **Base:** (local
+# ou origin/; com as duas, a que HEAD já contém mais à frente) ou, sem **Base:**, com a base da série (agentic_base). É
+# a base da prova da task no PR por intent. **Base:** ausente nos dois lugares: BLOQUEADO em stderr e retorno 1.
+agentic_base_da_task() {
+  agentic_dt_b=$(agentic_base_da "$1"); agentic_dt=""
+  if [ -z "$agentic_dt_b" ]; then
+    agentic_dt=$(agentic_base)
+  else
+    for agentic_dt_r in "$agentic_dt_b" "origin/$agentic_dt_b"; do
+      agentic_dt_m=$(git merge-base HEAD "$agentic_dt_r" 2>/dev/null) || continue
+      if [ -z "$agentic_dt" ] || git merge-base --is-ancestor "$agentic_dt" "$agentic_dt_m" 2>/dev/null; then
+        agentic_dt=$agentic_dt_m
+      fi
+    done
+  fi
+  if [ -z "$agentic_dt" ]; then
+    echo "agentic: BLOQUEADO — a **Base:** ${agentic_dt_b:-$BRANCH_PRINCIPAL} de $1 não existe neste clone (nem em origin/): traga a branch (git fetch) para provar a task" >&2
+    return 1
+  fi
+  printf '%s\n' "$agentic_dt"
+}
+
+# agentic_principal_no_meio <base-da-task>: o ponto da principal que HEAD já contém e a base da task não (a principal
+# integrada direto numa task do meio da série); vazio no caso comum.
+agentic_principal_no_meio() {
+  agentic_pm=$(agentic_base)
+  [ -n "$agentic_pm" ] || return 0
+  git merge-base --is-ancestor "$agentic_pm" "$1" 2>/dev/null || printf '%s\n' "$agentic_pm"
+}
+# agentic_reds_da_task <base-da-task>: os commits test(red): da task, sem os que vieram da principal.
+agentic_reds_da_task() {
+  agentic_rt=$(agentic_principal_no_meio "$1")
+  git log --format=%H --grep='^test(red):' "$1..HEAD" ${agentic_rt:+--not "$agentic_rt"}
+}
+# agentic_base_do_diff <base-da-task>: contra o que comparar para ver só o que a task mudou: a própria base ou, com a
+# principal no meio, a árvore da base já mesclada com ela (git merge-tree). No conflito, o arquivo conflitado difere
+# dessa árvore e aparece. Git sem merge-tree --write-tree (antes do 2.38): a própria base.
+agentic_base_do_diff() {
+  agentic_bd=$(agentic_principal_no_meio "$1")
+  [ -z "$agentic_bd" ] || agentic_bd=$(git merge-tree --write-tree "$1" "$agentic_bd" 2>/dev/null | head -n 1)
+  git rev-parse -q --verify "${agentic_bd:-$1}^{tree}" >/dev/null 2>&1 || agentic_bd=""
+  printf '%s\n' "${agentic_bd:-$1}"
+}
+
 # --- Executores por caminho: blocos TESTE_<n>_* do agentic/config (n = 1, 2, …), com os campos
 # PADROES PREPARO COMANDO RC_RED. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
 # só existe com PADROES. A leitura para no primeiro n sem PADROES.
@@ -226,17 +275,19 @@ agentic_executor_campo() {
   printf '%s\n' "$agentic_v"
 }
 
-# agentic_executor <arquivo>: imprime o primeiro n cujo padrão casa o arquivo; 1 se nenhum.
+# agentic_executor <arquivo>: imprime o primeiro n cujo padrão casa o arquivo; 1 se nenhum. Sem abrir processo: roda uma
+# vez por arquivo de teste, e no Windows cada processo custa dezenas de milissegundos.
 agentic_executor() {
   case $- in *f*) agentic_sf=1 ;; *) agentic_sf= ;; esac
-  for agentic_n in $(agentic_executores 2>/dev/null); do
-    agentic_ps=$(agentic_executor_campo "$agentic_n" PADROES)
+  agentic_n=1
+  while eval "agentic_ps=\${TESTE_${agentic_n}_PADROES:-}"; [ -n "$agentic_ps" ]; do
     set -f
     for agentic_p in $agentic_ps; do
       # shellcheck disable=SC2254
       case "$1" in $agentic_p) [ -n "$agentic_sf" ] || set +f; printf '%s\n' "$agentic_n"; return 0 ;; esac
     done
     [ -n "$agentic_sf" ] || set +f
+    agentic_n=$((agentic_n + 1))
   done
   return 1
 }

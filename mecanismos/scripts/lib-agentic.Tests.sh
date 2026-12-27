@@ -156,4 +156,31 @@ git -C "$r" branch -q -D tmp-rem
 git -C "$r" merge -q --no-edit origin/main
 tl_espera 0 "base_task: **Base:** já integrada em origin/main (main local atrás) devolve vazio" lib '[ -z "$(agentic_base_task)" ]'
 tl_espera 0 "agentic_base: empilhada cuja base foi para origin/main e trouxe origin/main compara contra origin/main" lib "[ \"\$(agentic_base)\" = \"\$(git rev-parse origin/main)\" ]"
+# agentic_base_da_task (prova da task no PR por intent): divergência com a **Base:** (local ou origin/) ou a principal.
+cfg 'PR_POR="intent"'
+git -C "$r" add -A; git -C "$r" commit -q -m config
+mkdir -p "$r/agentic/projeto/specs/x/tasks"
+t1=agentic/projeto/specs/x/tasks/001-a.md; t2=agentic/projeto/specs/x/tasks/002-b.md
+base_1=$(git -C "$r" rev-parse HEAD)
+git -C "$r" checkout -q -b x/001
+printf '# T\n**Branch:** x/001\n' > "$r/$t1"
+printf '# T\n**Branch:** x/002\n**Base:** `x/001` \r\n' > "$r/$t2"
+git -C "$r" add -A; git -C "$r" commit -q -m tasks
+base_2=$(git -C "$r" rev-parse HEAD)
+tl_espera 0 "base_da_task: sem **Base:**, a divergência com a principal" lib "[ \"\$(agentic_base_da_task $t1)\" = $base_1 ]"
+git -C "$r" checkout -q -b x/002; git -C "$r" commit -q --allow-empty -m "x/002"
+tl_espera 0 "base_da_task: **Base:** local" lib "[ \"\$(agentic_base_da_task $t2)\" = $base_2 ]"
+git -C "$r" update-ref refs/remotes/origin/x/001 "$base_2"; git -C "$r" branch -q -f x/001 "$base_1"
+tl_espera 0 "base_da_task: **Base:** local atrasada, vale a origin/ que a branch já contém" lib "[ \"\$(agentic_base_da_task $t2)\" = $base_2 ]"
+git -C "$r" branch -q -D x/001
+tl_espera 0 "base_da_task: **Base:** só em origin/" lib "[ \"\$(agentic_base_da_task $t2)\" = $base_2 ]"
+git -C "$r" update-ref -d refs/remotes/origin/x/001
+tl_espera 1 "base_da_task: **Base:** ausente nos dois lugares bloqueia" lib "agentic_base_da_task $t2"
+tl_contem "BLOQUEADO — a **Base:** x/001" "base_da_task: nomeia a branch ausente"
+# A principal integrada pela branch da primeira task, descendo por merge, fica fora do intervalo da task 002.
+git -C "$r" branch -q x/001 "$base_2"
+git -C "$r" checkout -q main; git -C "$r" commit -q --allow-empty -m "outro PR na principal"
+git -C "$r" checkout -q x/001; git -C "$r" merge -q --no-edit main
+git -C "$r" checkout -q x/002; git -C "$r" merge -q --no-edit x/001
+tl_espera 0 "base_da_task: principal que desce pela primeira task fica na base" lib "[ \"\$(agentic_base_da_task $t2)\" = \"\$(git rev-parse x/001)\" ] && git merge-base --is-ancestor main x/001"
 tl_fim

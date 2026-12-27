@@ -25,6 +25,7 @@ Antes de começar, leia `agentic/projeto/papeis/arquiteto.md`: especialização,
 - **Declaração de corpos:** no design (seção "Contrato executável"), a lista de todo corpo do contrato que não é stub, com o porquê. Esperado: vazia ou só acessos triviais.
 - `## Impacto` no design: cada símbolo, rota, schema ou regra alterada; quem usa hoje (`arquivo:linha`, das buscas do `## Impacto` do brief, conferido no trecho, `medido`); em que task está; que teste existente quebra; que regra de outra spec aprovada muda — com a emenda, que vira item do Gate 1.
 - `agentic/projeto/specs/<nome>/tasks/NNN-<nome>.md`: cada task com `**Branch:**`, `## Arquivos` (escopo exato, globs permitidos), interfaces produzidas/consumidas, "N3 aprovados no Gate 1" (quais itens N3 do design ela usa, ou `- Nenhum.`) e critérios de pronto.
+- Com `PR_POR=intent`, a task que mexe em contrato coberto por teste global (OpenAPI, arquitetura) o cita num critério `→ test (existente):`, para ele rodar na prova dela, e não só no fim da série. Só a partir da task em que o arquivo inteiro já pode passar: stub de task futura o reprovaria (citado cedo demais, o orquestrador move a citação por Ruling).
 - Decisão que vale além desta spec: um arquivo novo `agentic/projeto/decisoes/<slug>.md`, pelo template `agentic/processo/templates/decisao.md`, com slug que descreve a decisão (`cache-de-precos`), citado como `D:<slug>`. Decisão nova nunca entra no registro congelado `decisoes.md`.
 
 ## Modo enxuto

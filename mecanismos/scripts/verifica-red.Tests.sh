@@ -1145,4 +1145,92 @@ serie_vinc '- CA1 (R1): a de novo → test (existente): tests/a.sh::um'
 tl_espera 1 "série: existente para teste criado por RED da série bloqueia" vs "$r"
 tl_contem "na série, use → test:" "série: a mensagem aponta a forma certa"
 
+# --- Contagem de asserções em lote: um git grep por revisão, e não um por arquivo (a etapa crescia com a série).
+# lote <repo>: roda o verifica-red com um git que registra em <repo>/.git/greps cada "git grep" chamado.
+lote() {
+  mkdir -p "$1/.git/bin"
+  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo x >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
+  chmod +x "$1/.git/bin/git"; : > "$1/.git/greps"
+  ( cd "$1" && PATH="$1/.git/bin:$PATH" sh "$dir/verifica-red.sh" ) </dev/null
+}
+r=$(prepara_multi); modo_arquivo "$r"
+for f in t_a.sh t_b.sh "t com espaço e ação.sh"; do grava_t "$r" "$f" "soma 2 3|5" "soma 1 1|2"; done
+commita "$r" "test(red): soma em três arquivos"; green_soma "$r"
+tl_espera 0 "lote: três arquivos, um com espaço e acento, passam" lote "$r"
+tl_contem "falhava (tests/t com espaço e ação.sh) (ok)" "lote: o arquivo com espaço e acento foi provado"
+tl_espera 0 "lote: um git grep por revisão (RED e HEAD)" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 2 ]"
+grava_t "$r" "t com espaço e ação.sh" "soma 2 3|5"
+commita "$r" "test: tira asserção"
+tl_espera 1 "lote: asserção tirada do arquivo com espaço e acento bloqueia" lote "$r"
+tl_contem "em tests/t com espaço e ação.sh: 3 -> 2" "lote: nomeia o arquivo e as contagens"
+
+# --- Prova só dos RED da task (AGENTIC_BASE_TASK), com a conferência barata na série inteira.
+# serie_prova <linha-CA-da-task-002>: task 001 com RED, GREEN e Ruling R-1 na branch feat/soma; a branch feat/soma-2 (task
+# 002) sai dela. $bt = base da task 002; $cont registra cada arquivo de teste executado.
+serie_prova() {
+  r=$(prepara_multi); cont=$(mktemp); : > "$cont"
+  git -C "$r" branch -f main HEAD # o teste antigo já está na principal
+  config_extra "$r" "PR_POR=intent
+CMD_TESTE_ARQUIVO=\"echo {} >> '$cont'; sh {}\""
+  mkdir -p "$r/agentic/projeto/specs/x/tasks"
+  printf '# Task 001\n**Branch:** feat/soma\n\n## Critérios de pronto\n- CA1 (R1): soma → test: tests/t_soma.sh::soma\n' \
+    > "$r/agentic/projeto/specs/x/tasks/001-x.md"
+  printf '# Task 002\n**Branch:** feat/soma-2\n**Base:** feat/soma\n\n## Critérios de pronto\n%s\n' "$1" \
+    > "$r/agentic/projeto/specs/x/tasks/002-y.md"
+  ruling "$r" R-1
+  grava_t "$r" t_soma.sh "soma 2 3|5" "soma 1 1|2"
+  commita "$r" "test(red): soma"; green_soma "$r"
+  git -C "$r" checkout -q -b feat/soma-2; bt=$(git -C "$r" rev-parse HEAD)
+}
+# vt <repo> [base-da-task]: o verifica-red como a prova da task 002 o chama.
+vt() {
+  ( cd "$1" && AGENTIC_BASE_TASK=${2:-} AGENTIC_TASK=agentic/projeto/specs/x/tasks/002-y.md \
+      AGENTIC_SERIE='agentic/projeto/specs/x/tasks/001-x.md
+agentic/projeto/specs/x/tasks/002-y.md' sh "$dir/verifica-red.sh" ) </dev/null
+}
+serie_prova '- CA1 (R1): dobro → test: tests/t_dobro.sh::dobro
+- CA2 (R1): antigo → test (existente): tests/t_velho.sh::velho; tests/t_velho.sh::outro'
+grava_t "$r" t_dobro.sh "triplo 2|6"; commita "$r" "test(red): triplo"
+tl_espera 0 "prova da task: o RED da task 002 falhava, passa" vt "$r" "$bt"
+tl_contem "falhava (tests/t_dobro.sh) (ok)" "prova da task: prova o RED da task"
+tl_nao_contem "t_soma.sh" "prova da task: não fala do RED da task 001"
+tl_espera 0 "prova da task: o teste da task 001 não rodou" linhas tests/t_soma.sh 0
+tl_espera 0 "sem AGENTIC_BASE_TASK: prova a série inteira" vt "$r"
+tl_espera 0 "sem AGENTIC_BASE_TASK: o teste da task 001 rodou" linhas tests/t_soma.sh 1
+tl_espera 1 "AGENTIC_BASE_TASK inválida bloqueia" vt "$r" naoexiste
+tl_contem "naoexiste" "AGENTIC_BASE_TASK inválida: diz qual"
+testes_da() { ( cd "$1" && sh "$dir/verifica-red.sh" --testes "$2" ) </dev/null; }
+tl_espera 0 "--testes: lista os arquivos citados" testes_da "$r" agentic/projeto/specs/x/tasks/002-y.md
+tl_espera 0 "--testes: novo e existente, sem repetir, um por linha" sh -c "[ \"\$(cd '$r' && sh '$dir/verifica-red.sh' --testes agentic/projeto/specs/x/tasks/002-y.md)\" = 'tests/t_dobro.sh
+tests/t_velho.sh' ]"
+tl_espera 1 "--testes: task inexistente bloqueia" testes_da "$r" agentic/projeto/specs/x/tasks/009-z.md
+
+# A task 002 tira asserção do teste da 001: a contagem segue na série, e a referência registrada na 001 autoriza.
+grava_t "$r" t_soma.sh "soma 2 3|5"; commita "$r" "test: soma enxuta"
+tl_espera 1 "prova da task: asserção tirada do teste da task 001 bloqueia" vt "$r" "$bt"
+tl_contem "em tests/t_soma.sh: 3 -> 2" "prova da task: nomeia o arquivo da task 001"
+git -C "$r" commit -q --amend -m "test: soma enxuta (R-1)" -m "Assercoes-removidas: tests/t_soma.sh 1 (R-1)"
+tl_espera 0 "prova da task: remoção autorizada por Ruling registrada na task 001 passa" vt "$r" "$bt"
+
+# Task sem test(red): próprio, que só cita teste herdado da série.
+serie_prova '- CA1 (R1): soma de novo → test: tests/t_soma.sh::soma'
+echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): mais"
+tl_espera 0 "RED herdado: task sem RED próprio passa" vt "$r" "$bt"
+tl_contem "RED herdado: tests/t_soma.sh" "RED herdado: nomeia o arquivo"
+tl_espera 0 "RED herdado: não prova de novo" linhas tests/t_soma.sh 0
+
+# --- Código da task sem RED próprio nem herdado: a série tem RED, a task não.
+serie_prova '- CA1 (R1): dobro'
+echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): dobro"
+tl_espera 1 "GREEN sem RED na task: CA sem anotação e código bloqueiam" vt "$r" "$bt"
+tl_contem "002-y.md tem CA e a branch tem código sem nenhum test(red):" "GREEN sem RED na task: nomeia a task"
+tl_contem "$(git -C "$r" rev-parse --short=7 HEAD)" "GREEN sem RED na task: nomeia o commit"
+tl_espera 0 "GREEN sem RED na task: sem AGENTIC_BASE_TASK, só o aviso de sempre" vt "$r"
+serie_prova '- CA1 (R1): dobro'
+commita "$r" "docs: nada"; git -C "$r" commit -q --allow-empty -m "docs: nada"
+tl_espera 0 "GREEN sem RED na task: só documentação passa" vt "$r" "$bt"
+serie_prova '- CA1 (R1): manual → test: nenhum (humano:2026-01-01 N1)'
+echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): manual"
+tl_espera 0 "GREEN sem RED na task: só CA nenhum passa" vt "$r" "$bt"
+
 tl_fim
