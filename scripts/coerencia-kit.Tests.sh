@@ -695,6 +695,8 @@ tl_espera 0 "guia: o representante roda em pasta própria" tem $g 'pasta própri
 tl_espera 0 "guia: confirmação em sessão que já existia" tem $g 'peça ao humano que confirme você no chat'
 tl_espera 0 "guia: o representante acompanha a sessão" tem $g 'Não espere ser chamado'
 tl_espera 0 "guia: ok do merge pode ser permanente" tem $g 'permanente, até ele revogar'
+tl_espera 0 "README: como o representante é reconhecido" tem README.md 'O orquestrador o reconhece quando ele abriu a sessão ou quando o humano o confirmou no chat'
+tl_espera 0 "README: instâncias, mensagem pede confirmação" tem README.md 'quem falava com o orquestrador por mensagem precisa agora da confirmação do humano no chat'
 tl_espera 0 "ciclo: um revisor por artefato" tem $c 'Um revisor por artefato em cada rodada'
 tl_espera 0 "ciclo e kit: merge não é mais sempre humano" nenhum 'merge\)? é sempre humano|Gate 2, sempre humano|o merge continua com o humano' core adapters bootstrap README.md site
 for f in core/templates/spec.md core/templates/mudanca.md core/papeis/dominio.md core/papeis/arquiteto.md; do
