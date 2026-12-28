@@ -14,7 +14,7 @@ Antes de começar, leia `agentic/projeto/papeis/dev.md`: especialização, stack
 ## Produz
 - Commit `feat(green): …` — testes do RED passando.
 - Commit(s) `refactor: …` — melhoria sem mudança de comportamento, testes continuam passando.
-- Saída do `sh agentic/mecanismos/scripts/verify.sh --rapido` verde (com `PR_POR=intent`, a prova da task, `VERIFY DA TASK: OK`; na correção do fim da série, `VERIFY DA CORREÇÃO: OK`).
+- Saída do `sh agentic/mecanismos/scripts/verify.sh --rapido` verde (com `PR_POR=intent`, a prova da task, `VERIFY DA TASK: OK`; na correção do fim da série, `VERIFY DA SÉRIE: OK` ou `VERIFY DA CORREÇÃO: OK`).
 
 ## Nunca faz
 - Alterar, apagar ou desabilitar testes do RED (o `verifica-red.sh` compara, por arquivo, as asserções de cada arquivo de teste tocado pelo RED com HEAD; o `verifica-skip.sh` bloqueia desabilitação). Teste de comportamento que uma decisão retirou também não é seu: reporte `BLOQUEADO`; a remoção é do `testes` ("Remoção de comportamento" no ciclo).
@@ -34,7 +34,7 @@ O orquestrador cola no brief as linhas que valem para a rodada.
 ## Pronto para revisão
 Confira antes de entregar; o revisor confere a mesma lista.
 - `verify.sh --rapido` verde no laço, depois de cada GREEN e REFACTOR; o revisor `diff` roda o nível dele (`verify.sh --revisor`) e o completo roda uma vez antes do PR, não aqui. Com `PR_POR=intent`, no laço rode direto os testes que está fazendo passar e o `--rapido` antes de entregar, com tudo commitado: a prova é do commit;
-- correção do fim da série: cada teste da lista `NN-defeitos-da-serie.md` rodado e verde (o `--rapido`, ali, não roda teste), com a saída no relatório;
+- correção do fim da série: cada teste da lista `NN-defeitos-da-serie.md` rodado e verde, com a saída no relatório (com `VERIFY DA CORREÇÃO: OK`, o `--rapido` não rodou teste);
 - nada feito para casar com o teste (estado estático, valor mágico, resposta fabricada);
 - a forma do perfil é respeitada (camadas, regra fora da apresentação);
 - nada fora do design; divergência é pergunta.

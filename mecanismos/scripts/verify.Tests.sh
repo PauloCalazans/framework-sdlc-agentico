@@ -265,7 +265,7 @@ for fim in em-revisão 'em-revisão ' 'em-revisão\r' publicada; do
   prova_task
   sed -i "s/em-andamento/$fim/" "$r/$pt2"; echo '# nota' >> "$r/src/um.sh"; git -C "$r" commit -q -am "fix: correção da série"
   tl_espera 0 "correção (Status '$fim'): arquivo de outra task da série passa" v "$r" --rapido
-  tl_contem "VERIFY DA CORREÇÃO: OK (testes não rodados; o completo é a prova)" "correção (Status '$fim'): linha final própria"
+  tl_contem "VERIFY DA CORREÇÃO: OK (testes não rodados; falta o completo: " "correção (Status '$fim'): linha final própria"
   tl_nao_contem "== green" "correção (Status '$fim'): sem a etapa green"
 done
 tl_contem "escopo: OK (série:" "correção: escopo pela união da série"

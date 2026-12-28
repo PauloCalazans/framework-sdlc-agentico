@@ -12,8 +12,12 @@
 # stacks e sem ler VERIFY_REVISOR nem CMD_VERIFY_RAPIDO; o completo (sem opção) roda uma vez, no fim da série.
 #   hooks → escopo (só o da task) → decisões → red (só os RED da task) → skip-marcadores → green (verifica-green.sh), contra
 #   a base da task (agentic_base_da_task). Fecha com "VERIFY DA TASK: …"; arquivo sem executor sai contado como degradado.
-#   Task da branch já em **Status:** em-revisão (ou publicada: PR aberto) = correção da série: escopo pela união, base principal, sem o green; fecha
-#   com "VERIFY DA CORREÇÃO: …".
+#   Task da branch já em **Status:** em-revisão (ou publicada: PR aberto) = correção da série: escopo pela união, base
+#   principal, sem o green; fecha com "VERIFY DA CORREÇÃO: …", com o motivo de ainda faltar o completo.
+#   Depois de um completo que foi até o fim e falhou só na stack, a correção é provada: o green roda os testes que ela
+#   mudou e os citados nas linhas "- Correção da série:" da task (verifica-green.sh --correcao), e a última linha é
+#   "VERIFY DA SÉRIE: OK": a suíte não se repete. Cada completo de série que vai até o fim, com a árvore limpa, fica em
+#   <git-common-dir>/agentic/completos-da-serie: "<commit> <base> <assinatura da stack> <etapas que falharam, ou -> <data>".
 # Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
 # (rápido: verify-rapido.log); a etapa que falhou é repetida no fim (últimas linhas), logo antes da linha VERIFY.
@@ -83,7 +87,7 @@ diz() { printf '%s\n' "$*"; printf '%s\n' "$*" >> "$log"; }
 if [ "$prova" = task ]; then
   diz "prova da task (PR por intent): só os testes dela; o completo roda uma vez, no fim da série"
 elif [ "$prova" = correcao ]; then
-  diz "conferência da correção da série (task em-revisão ou publicada): sem rodar teste; o completo é a prova"
+  diz "conferência da correção da série (task em-revisão ou publicada): a stack não roda"
 elif [ "$revisor" -eq 1 ]; then
   if [ "$modo" = rapido ]; then
     diz "nível do revisor: rápido (VERIFY_REVISOR=rapido); o completo roda uma vez antes do PR"
@@ -101,7 +105,7 @@ interrompido() {
 trap 'interrompido INT 130' INT
 trap 'interrompido TERM 143' TERM
 
-falhas=""; trecho_n=0
+falhas=""; trecho_n=0; cortada=0
 # etapa <nome> <comando...>: roda o comando com a saída no terminal e no log, e fecha com o resultado e a duração.
 # A saída de cada etapa que falha fica guardada para o fim (trechos).
 etapa() {
@@ -110,7 +114,9 @@ etapa() {
   e_t0=$(date +%s)
   rm -f "$lock/rc"
   { "$@"; echo $? > "$lock/rc"; } 2>&1 | tee "$etapa_saida"
-  e_rc=$(cat "$lock/rc" 2>/dev/null); e_rc=${e_rc:-1}
+  # Sem código, ou com o de um sinal, a etapa foi morta no meio: o completo não foi até o fim.
+  e_rc=$(cat "$lock/rc" 2>/dev/null); e_rc=${e_rc:-137}
+  [ "$e_rc" -lt 128 ] || cortada=1
   cat "$etapa_saida" >> "$log"
   e_dt=$(( $(date +%s) - e_t0 ))
   if [ "$e_rc" -eq 0 ]; then
@@ -177,23 +183,24 @@ fi
 # Prova do completo: chave = árvore do HEAD + base + assinatura (config efetiva, githooks, task, mensagens dos commits
 # da branch, auto-mode da árvore principal). Só vale com a
 # árvore limpa (agentic/.estado fora), antes e depois das etapas: a stack que suja a árvore não guarda prova.
-prova_arq=""
-if [ "$modo" = completo ]; then
-  p_dir=$(git rev-parse --git-common-dir 2>/dev/null | tr -d '\r')
-  case "$p_dir" in
-    "") ;;
-    /*|?:*) prova_arq="$p_dir/agentic/verify-provados" ;;
-    *) prova_arq="$agentic_raiz/$p_dir/agentic/verify-provados" ;;
-  esac
-fi
+p_dir=$(git rev-parse --git-common-dir 2>/dev/null | tr -d '\r')
+case "$p_dir" in ""|/*|?:*) ;; *) p_dir="$agentic_raiz/$p_dir" ;; esac
+prova_arq=""; completos=""
+[ -z "$p_dir" ] || completos="$p_dir/agentic/completos-da-serie"
+[ "$modo" != completo ] || [ -z "$p_dir" ] || prova_arq="$p_dir/agentic/verify-provados"
+# Executores TESTE_<n>_* (os quatro campos de cada bloco); sem nenhum, a assinatura é a de antes deles.
+p_exec=$(for p_n in $(agentic_executores 2>/dev/null); do
+  for p_k in PADROES PREPARO COMANDO RC_RED; do printf 'TESTE_%s_%s=%s\n' "$p_n" "$p_k" "$(agentic_executor_campo "$p_n" "$p_k")"; done
+done)
+# assina_stack: o que decide o resultado da stack e dos testes, sem o que é da task ou da branch.
+assina_stack() {
+  printf '%s\n' "$CMD_PREPARAR_TESTE" "$CMD_TESTE" "$CMD_TESTE_ARQUIVO" "$CMD_VERIFY_STACK" "$RELATORIO_TESTES" \
+    "$DIRS_TESTE" "$MARCADOR_ASSERCAO" "$MARCADOR_DESABILITADO" ${p_exec:+"$p_exec"} | git hash-object --stdin
+}
 arvore_suja() { git -c core.quotepath=off status --porcelain -- . ':(exclude)agentic/.estado' 2>/dev/null; }
 if [ -n "$prova_arq" ]; then
   p_arvore=$(git rev-parse -q --verify 'HEAD^{tree}' 2>/dev/null)
   p_base=$(agentic_base); p_base=${p_base:--}
-  # Executores TESTE_<n>_* (os quatro campos de cada bloco); sem nenhum, a assinatura é a de antes deles.
-  p_exec=$(for p_n in $(agentic_executores 2>/dev/null); do
-    for p_k in PADROES PREPARO COMANDO RC_RED; do printf 'TESTE_%s_%s=%s\n' "$p_n" "$p_k" "$(agentic_executor_campo "$p_n" "$p_k")"; done
-  done)
   # Mensagens dos commits da branch e o auto-mode da árvore principal: o verifica-decisoes e o verifica-red leem os
   # dois, e nenhum muda a árvore (mensagem emendada, commit vazio docs: N<n>, gate1: revogado) (auditoria A2).
   p_msgs=""
@@ -223,6 +230,11 @@ if [ -n "$prova_arq" ] && [ -n "$(arvore_suja)" ]; then
   diz ""; diz "prova do completo: árvore com alterações não commitadas — roda tudo e não guarda prova"
   prova_arq=""
 fi
+# Só o completo de uma série, com a árvore limpa, fica registrado para a correção dela.
+registra=""
+if [ -n "$prova_arq" ] && [ "$pr_por" = intent ] && [ -n "$task" ] && [ "$(agentic_campo "$task" Trilha)" != enxuta ]; then
+  registra=1
+fi
 if [ -n "$prova_arq" ] && [ "${AGENTIC_VERIFY_SEM_CACHE:-}" != 1 ] && [ -f "$prova_arq" ]; then
   p_quando=$(awk -v a="$p_arvore" -v b="$p_base" -v s="$p_sig" '$1 == a && $2 == b && $3 == s { q = $4 } END { print q }' "$prova_arq")
   if [ -n "$p_quando" ]; then
@@ -244,6 +256,31 @@ a_base=$(agentic_base)
   [ -z "$a_base" ] || git -c core.quotepath=off diff --name-only "$a_base" -- . ':(exclude)agentic/.estado'
   git -c core.quotepath=off ls-files --others --exclude-standard -- . ':(exclude)agentic/.estado'
 } 2>/dev/null | sort -u > "$AGENTIC_ALTERADOS"
+
+# completo_da_serie: o último completo registrado num commit ancestral do HEAD (c_sha), ou por que ele não dispensa outro
+# (c_motivo). A falha que passa sem nada ter mudado é intermitência, não correção: fica de fora.
+completo_da_serie() {
+  c_sha=""; c_motivo=""
+  [ "$(agentic_campo "$task" Status)" != publicada ] || { c_motivo="o PR já está aberto"; return; }
+  for c_c in $(awk '{ l[NR] = $1 } END { for (i = NR; i; i--) if (!v[l[i]]++) print l[i] }' "$completos" 2>/dev/null); do
+    git merge-base --is-ancestor "$c_c" HEAD 2>/dev/null && { c_sha=$c_c; break; }
+  done
+  [ -n "$c_sha" ] || { c_motivo="nenhum completo terminou nesta série"; return; }
+  c_reg=$(awk -v c="$c_sha" '$1 == c { r = $2 " " $3 " " $4 } END { print r }' "$completos")
+  c_curto=$(git rev-parse --short "$c_sha")
+  c_etapas=${c_reg##* }; c_reg=${c_reg% *}
+  c_outras=$(printf '%s\n' "$c_etapas" | tr ',' '\n' | grep -vx stack | tr '\n' ' ' | sed 's/ $//')
+  if [ "$c_etapas" = - ]; then c_motivo="o completo em $c_curto deu verde, e há mudança depois dele"
+  elif [ -n "$c_outras" ]; then c_motivo="o completo em $c_curto falhou também em: $c_outras"
+  elif [ "${c_reg%% *}" != "$(agentic_base)" ]; then c_motivo="a principal entrou depois do completo em $c_curto"
+  elif [ "${c_reg##* }" != "$(assina_stack)" ]; then c_motivo="a configuração da stack mudou depois do completo em $c_curto"
+  elif git diff --quiet "$c_sha" HEAD -- . ':(exclude)docs' ':(exclude)agentic/projeto' 2>/dev/null; then
+    c_motivo="nada mudou desde o completo em $c_curto"
+  elif c_citados=$(sh "$dir/verifica-red.sh" --testes-correcao "$task" 2>/dev/null) && [ -z "$c_citados" ]; then
+    # a linha que não dá para ler segue adiante: a etapa green a mostra e bloqueia
+    c_motivo="nenhuma linha \`- Correção da série:\` com teste em $task"
+  fi
+}
 
 etapa hooks verifica_hooks
 if [ -n "$task" ]; then
@@ -271,6 +308,14 @@ if [ -n "$prova" ]; then
   if [ "$prova" = task ]; then
     etapa green sh "$dir/verifica-green.sh" "$task"
     degradado=$(grep -c '^degradado: ' "$etapa_saida")
+  else
+    completo_da_serie
+    if [ -z "$c_motivo" ]; then
+      etapa green sh "$dir/verifica-green.sh" --correcao "$c_sha" "$task"
+      degradado=$(grep -c '^degradado: ' "$etapa_saida")
+      c_provados=$(grep -cE '^GREEN [0-9a-f]+: (passa|já provado) ' "$etapa_saida")
+      [ "$degradado" -eq 0 ] || c_motivo="arquivo sem prova do GREEN"
+    fi
   fi
 elif [ "$modo" = rapido ]; then
   if [ -z "$CMD_VERIFY_RAPIDO" ]; then
@@ -296,6 +341,12 @@ if [ -z "$falhas" ] && [ -n "$prova_arq" ]; then
   fi
 fi
 
+if [ -n "$registra" ] && [ "$cortada" -eq 0 ]; then
+  mkdir -p "${completos%/*}" 2>/dev/null
+  r_etapas=$(printf '%s' "${falhas# }" | tr ' ' ',')
+  printf '%s %s %s %s %s\n' "$(git rev-parse HEAD)" "$p_base" "$(assina_stack)" "${r_etapas:--}" "$(date +%Y-%m-%dT%H:%M:%S)" >> "$completos" 2>/dev/null
+fi
+
 for t in "$lock/trechos/"*; do
   [ -f "$t" ] || continue
   e_nome=${t##*/}; e_nome=${e_nome#*-}
@@ -307,8 +358,15 @@ diz ""
 diz "log: $log"
 if [ -z "$falhas" ]; then
   fecho=""
-  [ "$prova" != correcao ] || fecho=" (testes não rodados; o completo é a prova)"
   [ "$degradado" -eq 0 ] || fecho=" (degradado: $degradado arquivo(s) sem prova do GREEN)"
+  if [ "$prova" = correcao ] && [ -z "$c_motivo" ]; then
+    rotulo="VERIFY DA SÉRIE"
+    fecho=" (completo em $c_curto, vermelho só na stack; correção provada em $c_provados arquivo(s); suíte não repetida)"
+  elif [ "$prova" = correcao ] && [ "$degradado" -gt 0 ]; then
+    fecho=" (degradado: $degradado arquivo(s) sem prova do GREEN; falta o completo: $c_motivo)"
+  elif [ "$prova" = correcao ]; then
+    fecho=" (testes não rodados; falta o completo: $c_motivo)"
+  fi
   diz "$rotulo: OK$fecho"
 else
   diz "$rotulo: FALHOU em:$falhas"

@@ -801,7 +801,7 @@ tl_espera 0 "ciclo: brief sem instrução de configuração fora do git" tem cor
 
 # Verify da série (docs/specs/2026-12-27-verify-da-serie-design.md): cada regra nos dois lados.
 v=mecanismos/scripts/verify.sh; c=core/processo/ciclo.md
-for m in 'VERIFY DA TASK' 'VERIFY DA CORREÇÃO'; do
+for m in 'VERIFY DA TASK' 'VERIFY DA CORREÇÃO' 'VERIFY DA SÉRIE'; do
   for f in $v $c adapters/claude-code/commands/verify.md adapters/copilot/copilot-instructions.md; do
     tl_espera 0 "verify da série: $f cita $m" tem $f "$m"
   done
@@ -837,6 +837,23 @@ tl_espera 0 "entrevista: não sugere mais encadear a stack com &&" nenhum 'pode 
 tl_espera 0 "ciclo: falta no esqueleto depois do Gate 1" tem $c 'Falta no esqueleto achada depois do Gate 1: o `arquiteto` completa num `chore: contrato executável` antes do RED da task, com Ruling.'
 tl_espera 0 "README: a prova da task" tem README.md 'VERIFY DA TASK'
 
+# Fim da série com um completo (docs/specs/2026-12-28-fim-da-serie-design.md): cada regra nos dois lados.
+tl_espera 0 "ciclo: Menores antes do completo" tem $c 'vêm **antes** do completo'
+tl_espera 0 "brief: Menores antes do completo" tem core/templates/brief.md 'depois de corrigidos os Menores marcados `corrigir`'
+tl_espera 0 "ciclo: não manda mais repetir o completo depois de toda correção" nenhum 'roda o completo de novo: verde, publica|o completo é a prova|não roda teste \(`VERIFY DA CORREÇÃO`\)' core adapters README.md mecanismos/scripts/verify.sh
+for f in $c core/papeis/revisor.md core/templates/brief.md core/templates/task.md mecanismos/scripts/verify.sh mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "linha da correção da série em $f" tem $f 'Correção da série:'
+done
+for f in $c core/papeis/revisor.md; do
+  tl_espera 0 "correção que pede o completo de novo em $f" tem $f 'dependência, build, migração ou configuração comum aos testes'
+  tl_espera 0 "parte da stack que não é teste em $f" tem $f 'que não é teste (lint, tipos, build) que falhou ou que a correção toca'
+done
+tl_espera 0 "ciclo: com o PR aberto, sempre o completo" tem $c 'sempre roda o completo de novo'
+tl_espera 0 "verify: com o PR aberto, falta o completo" tem $v 'o PR já está aberto'
+for f in $c $v; do tl_espera 0 "registro do completo em $f" tem $f 'completos-da-serie'; done
+for f in core/templates/pr.md README.md; do tl_espera 0 "o PR diz como a série fechou, em $f" tem $f 'VERIFY DA SÉRIE: OK'; done
+tl_espera 0 "pr: diz que a suíte não foi repetida" tem core/templates/pr.md 'suíte não repetida'
+
 # Classe base no commit do RED (docs/specs/2026-12-28-fim-da-serie-design.md, §5.7): a mensagem e o contrato dizem o mesmo.
 tl_espera 0 "verifica-red: diz para onde vai a classe base" tem mecanismos/scripts/verifica-red.sh 'classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):'
 tl_espera 0 "testes: produz a classe base num commit test:" tem core/papeis/testes.md 'Classe base ou apoio de teste, sem caso próprio, também vai num commit `test:` antes do `test(red):`'
@@ -858,7 +875,7 @@ tl_espera 0 "verify da série: código sem RED próprio nem herdado bloqueia" te
 for m in '- Tocar arquivo fora de `## Arquivos` da task (na correção do fim da série, da união dos `## Arquivos` da série)' '- Arquivo fora de `## Arquivos` (na correção do fim da série, da união da série)'; do
   tl_espera 0 "dev: escopo da correção da série: $m" tem core/papeis/dev.md "$m"
 done
-tl_espera 0 "brief: Ao receber com a linha da correção" tem core/templates/brief.md '`VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA CORREÇÃO: OK`'
+tl_espera 0 "brief: Ao receber com a linha da correção" tem core/templates/brief.md '`VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA SÉRIE: OK`, que dispensa outro completo, ou `VERIFY DA CORREÇÃO: OK`, que não dispensa'
 tl_espera 0 "README: logs a mover do worktree" tem README.md '`verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log`'
 for f in bootstrap/config.padrao bootstrap/entrevista.md; do
   tl_espera 0 "stack entre aspas simples em $f" tem $f 'com aspas duplas, o $rc some e o completo sai sempre verde'

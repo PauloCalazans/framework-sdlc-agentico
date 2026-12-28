@@ -45,14 +45,17 @@
 # verifica-red.sh --testes <task.md>: só lista os arquivos citados na task com → test: e → test (existente):, um por
 # linha, sem repetir. Lê também a anotação em linha sem CA<n> (não regressão que nenhum critério da spec cobre), que não
 # entra no vínculo (5) nem conta como RED herdado; a que não dá para ler (sem arquivo, sem ::<nome>) bloqueia.
+# verifica-red.sh --testes-correcao <task.md>: o mesmo, só das linhas "- Correção da série:" (ciclo, "Fim da série"); a que
+# não traz teste também bloqueia.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"
 cd "$agentic_raiz" || exit 1
-testes_de=""
-if [ "${1:-}" = --testes ]; then
+testes_de=""; so_correcao=""
+if [ "${1:-}" = --testes ] || [ "${1:-}" = --testes-correcao ]; then
   testes_de=${2:-}
-  [ -n "$testes_de" ] && [ -f "$testes_de" ] || agentic_falha "--testes: task não encontrada: ${testes_de:-<vazio>}"
+  [ "$1" = --testes ] || so_correcao=1
+  [ -n "$testes_de" ] && [ -f "$testes_de" ] || agentic_falha "$1: task não encontrada: ${testes_de:-<vazio>}"
   base=$(git rev-parse -q --verify HEAD)
 elif [ -n "${1:-}" ]; then
   base=$(git merge-base HEAD "$1") || agentic_falha "base inválida: $1"
@@ -136,7 +139,7 @@ vinc_le() {
     printf '%s\n' "$vinc_tocados" | sed 's/^/t/'
     git -c core.quotepath=off ls-tree -r --name-only HEAD | sed 's/^/h/'
     git -c core.quotepath=off ls-tree -r --name-only "$base" | sed 's/^/b/'
-  fi | LC_ALL=C awk -v modo="$vinc_modo" -v serie="${AGENTIC_SERIE:+1}" -v SEP="$vinc_reg" '
+  fi | LC_ALL=C awk -v modo="$vinc_modo" -v so="$so_correcao" -v serie="${AGENTIC_SERIE:+1}" -v SEP="$vinc_reg" '
     function apara(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
     # O texto começa pela palavra nenhum (e não por um arquivo chamado nenhum.sh).
     function e_nenhum(s) { return s ~ /^nenhum($|[ \t(;])/ }
@@ -206,7 +209,7 @@ vinc_le() {
       if (modo == "avisos" && n_ca[s] && !anot)
         print "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado" (serie ? " (" task ")" : "")
       for (i = 1; i <= n_ca[s]; i++) {
-        if ((modo == "confere" || modo == "testes") && anot) confere(ca[s, i])
+        if ((modo == "confere" || modo == "testes") && anot && !so) confere(ca[s, i])
         if (modo == "red" && !index(ca[s, i], EXIST) \
             && !(index(ca[s, i], NOVO) && e_nenhum(apara(substr(ca[s, i], index(ca[s, i], NOVO) + length(NOVO)))))) print "red"
       }
@@ -239,7 +242,10 @@ vinc_le() {
       }
       if (l ~ /CA[0-9]/) cita[sec] = 1
       if (l ~ /^[ \t]*[-*]?[ \t]*(\[[ xX]\][ \t]*)?CA[0-9]/) ca[sec, ++n_ca[sec]] = l
-      else if (modo == "testes" && anotado(l)) soltas[sec, ++n_solta[sec]] = l
+      else if (modo == "testes" && so) {
+        if (l !~ /^[ \t]*[-*]?[ \t]*(\[[ xX]\][ \t]*)?Correção da série:/) next
+        if (anotado(l)) soltas[sec, ++n_solta[sec]] = l; else print "!" apara(l)
+      } else if (modo == "testes" && anotado(l)) soltas[sec, ++n_solta[sec]] = l
     }
     END { fecha() }
   ' etapa=lista - etapa=tasks "$@"
@@ -278,7 +284,7 @@ if [ -n "$testes_de" ]; then
   vinc_saida=$(vinc_le testes) || agentic_falha "falha ao ler a task (awk): $testes_de"
   vinc_ruins=$(printf '%s\n' "$vinc_saida" | sed -n 's/^!/  /p')
   if [ -n "$vinc_ruins" ]; then
-    { echo "agentic: BLOQUEADO — anotação sem CA<n> que não dá para ler em $testes_de (use <arquivo>::<nome>[; …]):"
+    { echo "agentic: BLOQUEADO — anotação sem CA<n> que não dá para ler (ou linha da correção sem teste) em $testes_de (use <arquivo>::<nome>[; …]):"
       printf '%s\n' "$vinc_ruins"; } >&2
     exit 1
   fi

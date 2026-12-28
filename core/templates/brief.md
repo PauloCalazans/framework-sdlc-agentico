@@ -67,7 +67,7 @@ projeto" do perfil que se aplicam. Em forma de ação: "PARE e diga", nunca um l
 
 ## Desde a rodada anterior
 <só em rodada de correção, obrigatória: brief anterior (caminho), o parecer ou relatório que motivou a rodada (caminho
-e IDs dos achados) e o que mudou. Além do caso citado, procure o mesmo defeito nos outros lugares e liste no relatório os que conferiu. Na correção do fim da série (`PR_POR=intent`): o caminho da lista `NN-defeitos-da-serie.md`, todos os itens e o comando de cada teste dela, também no brief do revisor. O autor atualiza o Impacto e a autoconferência para tudo que a correção mudou. Não substitui nenhuma seção acima>
+e IDs dos achados) e o que mudou. Além do caso citado, procure o mesmo defeito nos outros lugares e liste no relatório os que conferiu. Na correção do fim da série (`PR_POR=intent`): o caminho da lista `NN-defeitos-da-serie.md`, todos os itens e o comando de cada teste dela, também no brief do revisor; depois de um completo vermelho, também o log dele, e as linhas `Correção da série:` já escritas na última task. O autor atualiza o Impacto e a autoconferência para tudo que a correção mudou. Não substitui nenhuma seção acima>
 
 ## Assinaturas
 <testes e dev, quando há contrato executável: tipos, métodos e records colados, para o papel não procurar>
@@ -93,8 +93,8 @@ e IDs dos achados) e o que mudou. Além do caso citado, procure o mesmo defeito 
 Ao receber (antes de passar a entrega adiante):
 - [ ] antes do Gate 1 e do revisor de spec, design ou mudanca, sempre (também quando o revisor é opcional na trilha enxuta), na árvore onde o autor escreveu (trilha enxuta: o worktree; trilha padrão: a principal): `cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh <spec|design|mudanca> <caminho>` verde; com falha, o trabalho volta ao autor sem despachar o revisor;
 - [ ] `sh agentic/mecanismos/scripts/verifica-escopo.sh <task.md>` na branch do papel (task com `**Base:**` e `PR_POR=intent`: `verifica-escopo.sh <task.md> <**Base:**>`, o escopo só desta task; o verify confere a série contra a principal; na correção do fim da série, `verifica-escopo.sh <tasks da série, da primeira à última>`, o escopo da série contra a principal);
-- [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`; depois de cada GREEN no laço: `sh agentic/mecanismos/scripts/verify.sh --rapido` (com `PR_POR=intent`, a prova da task: `VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA CORREÇÃO: OK`);
-- [ ] antes do PR: `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez (com `VERIFY_REVISOR=rapido` é o único completo e roda as etapas; com `PR_POR=intent`, no fim da série);
+- [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`; depois de cada GREEN no laço: `sh agentic/mecanismos/scripts/verify.sh --rapido` (com `PR_POR=intent`, a prova da task: `VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA SÉRIE: OK`, que dispensa outro completo, ou `VERIFY DA CORREÇÃO: OK`, que não dispensa);
+- [ ] antes do PR: `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez (com `VERIFY_REVISOR=rapido` é o único completo e roda as etapas; com `PR_POR=intent`, no fim da série, depois de corrigidos os Menores marcados `corrigir`);
 - [ ] revisor, modo diff: `git rev-parse HEAD` no worktree igual ao SHA final do intervalo do brief (o revisor não
   comita) e `git status --porcelain` vazio;
 - [ ] revisor, modos spec, design e mudanca (nada commitado): `git status --porcelain` e

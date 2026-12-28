@@ -1,5 +1,5 @@
 #!/bin/sh
-# verifica-green.sh <task.md> — prova do GREEN de uma task no PR por intent: os testes dela passam no commit HEAD.
+# verifica-green.sh [--correcao <commit>] <task.md> — prova do GREEN de uma task no PR por intent: os testes dela passam no commit HEAD.
 #   Arquivos: os de teste, com asserção, tocados pelos commits test(red): da task, e os citados nela com → test: e
 #   → test (existente):, em linha de CA<n> ou não (→ test: nenhum não entra). Cada um roda pelo mesmo caminho da prova do RED (TESTE_<n>_COMANDO;
 #   sem executor, CMD_TESTE_ARQUIVO), com o mesmo preparo, num worktree isolado em HEAD: só o código mudou.
@@ -8,16 +8,23 @@
 #   A prova é do commit: mudança não commitada fora de agentic/.estado/ e agentic/projeto/ bloqueia.
 #   Reaproveitamento: <git-common-dir>/agentic/green-provados, "<árvore do HEAD> <assinatura do caminho de prova>
 #   <arquivo>" por linha. AGENTIC_VERIFY_SEM_CACHE=1 refaz.
+#   --correcao <commit>: a correção do fim da série, contra o commit do completo. Arquivos: os de teste, com asserção, que
+#   mudaram desde ele, e os citados na task em linhas "- Correção da série: <o quê> → test (existente): <arquivo>::<nome>".
 #   Base da task: AGENTIC_BASE_TASK (exportada pelo verify.sh) ou a divergência com a **Base:** (agentic_base_da_task).
 #   Log: agentic/.estado/verifica-green.log; na falha, as últimas 40 linhas daquela execução são repetidas.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"
 cd "$agentic_raiz" || exit 1
+correcao=""
+if [ "${1:-}" = --correcao ]; then
+  correcao=$(git rev-parse -q --verify "${2:-}^{commit}") || agentic_falha "--correcao: commit inválido: ${2:-<vazio>}"
+  shift 2
+fi
 task=${1:-}
 [ -n "$task" ] && [ -f "$task" ] || agentic_falha "task não encontrada: ${task:-<vazio>}"
 base=${AGENTIC_BASE_TASK:-}
-[ -n "$base" ] || base=$(agentic_base_da_task "$task") || exit 1
+[ -n "$base$correcao" ] || base=$(agentic_base_da_task "$task") || exit 1
 arvore=$(git rev-parse -q --verify 'HEAD^{tree}') || agentic_falha "HEAD sem commit"
 
 suja=$(git -c core.quotepath=off status --porcelain -- . ':(exclude)agentic/.estado' ':(exclude)agentic/projeto' 2>/dev/null)
@@ -35,18 +42,26 @@ trap 'exit 143' TERM
 prova_inicia agentic/.estado/verifica-green.log "$tmpd"
 status=0
 
-reds=$(agentic_reds_da_task "$base") || agentic_falha "falha ao listar commits"
-: > "$tmpd/lista"
-if [ -n "$reds" ]; then
-  prova_tocados "$reds" > "$tmpd/tocados" || agentic_falha "falha ao listar arquivos dos commits test(red):"
-  cut -f2- "$tmpd/tocados" | sort -u > "$tmpd/todos"
+: > "$tmpd/lista"; : > "$tmpd/todos"
+if [ -n "$correcao" ]; then
+  git -c core.quotepath=off diff --name-only --no-renames --diff-filter=d "$correcao" HEAD > "$tmpd/todos" || agentic_falha "falha ao listar o que mudou desde $correcao"
+  citados=--testes-correcao
+else
+  reds=$(agentic_reds_da_task "$base") || agentic_falha "falha ao listar commits"
+  if [ -n "$reds" ]; then
+    prova_tocados "$reds" > "$tmpd/tocados" || agentic_falha "falha ao listar arquivos dos commits test(red):"
+    cut -f2- "$tmpd/tocados" | sort -u > "$tmpd/todos"
+  fi
+  citados=--testes
+fi
+if [ -s "$tmpd/todos" ]; then
   conta_em HEAD "$tmpd/todos" > "$tmpd/com" || agentic_falha "falha ao contar asserções em HEAD (git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"
   while read -r n f; do
     case "$f" in docs/*|agentic/projeto/*) continue ;; esac # documentação não é teste, como na prova do RED
     agentic_e_teste "$f" && printf '%s\n' "$f" >> "$tmpd/lista"
   done < "$tmpd/com"
 fi
-sh "$agentic_scripts/verifica-red.sh" --testes "$task" > "$tmpd/citados" || exit 1
+sh "$agentic_scripts/verifica-red.sh" "$citados" "$task" > "$tmpd/citados" || exit 1
 while IFS= read -r f; do
   if git cat-file -e "HEAD:$f" 2>/dev/null; then
     printf '%s\n' "$f" >> "$tmpd/lista"
@@ -90,16 +105,18 @@ done < "$tmpd/provar"
 
 prova_abre HEAD || agentic_falha "não foi possível criar worktree para o $prova_id"
 prova_prepara "$tmpd/pend" || exit 1
+# passa_em <tipo> <arquivo>: diz que o arquivo passa e guarda a prova.
+passa_em() {
+  echo "$prova_id: passa ($2) (ok)"
+  if prova_assina "$1" && [ -n "$cache_arq" ] && mkdir -p "$cache_dir" 2>/dev/null; then
+    printf '%s %s %s\n' "$arvore" "$prova_sig" "$2" >> "$cache_arq" 2>/dev/null
+  fi
+}
 while IFS="$prova_tab" read -r tipo f; do
   prova_comando "$tipo" "$f"
   prova_executa "$f" "$prova_origem" "$prova_cmd"
   case $prova_rc in
-    0)
-      echo "$prova_id: passa ($f) (ok)"
-      if prova_assina "$tipo" && [ -n "$cache_arq" ] && mkdir -p "$cache_dir" 2>/dev/null; then
-        printf '%s %s %s\n' "$arvore" "$prova_sig" "$f" >> "$cache_arq" 2>/dev/null
-      fi
-      continue ;;
+    0) passa_em "$tipo" "$f"; continue ;;
     126) echo "agentic: BLOQUEADO — nada foi provado no $prova_id ($f, código 126): o executor não rodou caso nenhum, ou o comando não é executável: $prova_cmd" ;;
     127) echo "agentic: BLOQUEADO — comando de teste não encontrado no $prova_id (código 127): $prova_cmd" ;;
     *) echo "agentic: BLOQUEADO — $f falha no $prova_id (código $prova_rc)" ;;
