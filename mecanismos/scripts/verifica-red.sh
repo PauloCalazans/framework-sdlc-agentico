@@ -45,8 +45,8 @@
 # verifica-red.sh --testes <task.md>: só lista os arquivos citados na task com → test: e → test (existente):, um por
 # linha, sem repetir. Lê também a anotação em linha sem CA<n> (não regressão que nenhum critério da spec cobre), que não
 # entra no vínculo (5) nem conta como RED herdado; a que não dá para ler (sem arquivo, sem ::<nome>) bloqueia.
-# verifica-red.sh --testes-correcao <task.md>: o mesmo, só das linhas "- Correção da série:" (ciclo, "Fim da série"); a que
-# não traz teste também bloqueia.
+# verifica-red.sh --testes-correcao <task.md>: o mesmo, só das linhas da "Correção da série" (ciclo, "Fim da série").
+# Nenhuma some calada: a que não rende teste, ou está fora de "Critérios de pronto" com anotação, também bloqueia.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"
@@ -196,7 +196,7 @@ vinc_le() {
     function le_solta(l,    n, i, pedaco, texto) {
       texto = l; gsub(/→ test [(]existente[)]:/, NOVO, l)
       solta = 1; ilegivel = 0; n = split(l, pedaco, NOVO)
-      for (i = 2; i <= n; i++) if (!e_nenhum(apara(pedaco[i]))) confere("CA0 " NOVO pedaco[i])
+      for (i = 2; i <= n; i++) if (!e_nenhum(apara(pedaco[i]))) confere("CA0 " NOVO pedaco[i]); else if (so) ilegivel = 1
       solta = 0
       if (ilegivel) print "!" apara(texto)
     }
@@ -209,7 +209,7 @@ vinc_le() {
       if (modo == "avisos" && n_ca[s] && !anot)
         print "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado" (serie ? " (" task ")" : "")
       for (i = 1; i <= n_ca[s]; i++) {
-        if ((modo == "confere" || modo == "testes") && anot && !so) confere(ca[s, i])
+        if ((modo == "confere" || modo == "testes") && anot) confere(ca[s, i])
         if (modo == "red" && !index(ca[s, i], EXIST) \
             && !(index(ca[s, i], NOVO) && e_nenhum(apara(substr(ca[s, i], index(ca[s, i], NOVO) + length(NOVO)))))) print "red"
       }
@@ -232,6 +232,7 @@ vinc_le() {
       if (sec != "" && lida[sec]++) sec = "" # seção repetida: só a primeira
       com = 0; next
     }
+    so && sec == "" && /Correção da série:/ && anotado($0) { print "!" apara($0) }
     sec != "" {
       l = $0
       while (1) {
@@ -240,12 +241,14 @@ vinc_le() {
         j = index(substr(l, i + 4), "-->")
         if (j) l = substr(l, 1, i - 1) substr(l, i + 4 + j + 2); else { l = substr(l, 1, i - 1); com = 1 }
       }
+      if (so) {
+        if (l !~ /Correção da série/) next
+        if (anotado(l)) soltas[sec, ++n_solta[sec]] = l; else print "!" apara(l)
+        next
+      }
       if (l ~ /CA[0-9]/) cita[sec] = 1
       if (l ~ /^[ \t]*[-*]?[ \t]*(\[[ xX]\][ \t]*)?CA[0-9]/) ca[sec, ++n_ca[sec]] = l
-      else if (modo == "testes" && so) {
-        if (l !~ /^[ \t]*[-*]?[ \t]*(\[[ xX]\][ \t]*)?Correção da série:/) next
-        if (anotado(l)) soltas[sec, ++n_solta[sec]] = l; else print "!" apara(l)
-      } else if (modo == "testes" && anotado(l)) soltas[sec, ++n_solta[sec]] = l
+      else if (modo == "testes" && anotado(l)) soltas[sec, ++n_solta[sec]] = l
     }
     END { fecha() }
   ' etapa=lista - etapa=tasks "$@"

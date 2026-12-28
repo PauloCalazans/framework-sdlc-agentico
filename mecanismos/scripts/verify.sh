@@ -16,8 +16,9 @@
 #   principal, sem o green; fecha com "VERIFY DA CORREÇÃO: …", com o motivo de ainda faltar o completo.
 #   Depois de um completo que foi até o fim e falhou só na stack, a correção é provada: o green roda os testes que ela
 #   mudou e os citados nas linhas "- Correção da série:" da task (verifica-green.sh --correcao), e a última linha é
-#   "VERIFY DA SÉRIE: OK": a suíte não se repete. Cada completo de série que vai até o fim, com a árvore limpa, fica em
-#   <git-common-dir>/agentic/completos-da-serie: "<commit> <base> <assinatura da stack> <etapas que falharam, ou -> <data>".
+#   "VERIFY DA SÉRIE: OK": a suíte não se repete. Cada completo de série, com a árvore limpa, fica em
+#   <git-common-dir>/agentic/completos-da-serie: "<commit> <base> <assinatura da stack> <resultado> <data> <task>", com o
+#   resultado interrompido (ao começar), - (verde), cedo (a task não estava em-revisão) ou as etapas que falharam.
 # Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
 # (rápido: verify-rapido.log); a etapa que falhou é repetida no fim (últimas linhas), logo antes da linha VERIFY.
@@ -257,30 +258,49 @@ a_base=$(agentic_base)
   git -c core.quotepath=off ls-files --others --exclude-standard -- . ':(exclude)agentic/.estado'
 } 2>/dev/null | sort -u > "$AGENTIC_ALTERADOS"
 
-# completo_da_serie: o último completo registrado num commit ancestral do HEAD (c_sha), ou por que ele não dispensa outro
-# (c_motivo). A falha que passa sem nada ter mudado é intermitência, não correção: fica de fora.
+# completo_da_serie: o último completo desta task (c_sha), ou por que ele não dispensa outro (c_motivo). Vale só o último:
+# o vermelho anterior não volta a valer porque o seguinte foi cortado ou saiu da branch, e o de outra task não cobriu esta.
+# A falha que passa sem nada ter mudado é intermitência, não correção: fica de fora.
 completo_da_serie() {
   c_sha=""; c_motivo=""
   [ "$(agentic_campo "$task" Status)" != publicada ] || { c_motivo="o PR já está aberto"; return; }
-  for c_c in $(awk '{ l[NR] = $1 } END { for (i = NR; i; i--) if (!v[l[i]]++) print l[i] }' "$completos" 2>/dev/null); do
-    git merge-base --is-ancestor "$c_c" HEAD 2>/dev/null && { c_sha=$c_c; break; }
-  done
-  [ -n "$c_sha" ] || { c_motivo="nenhum completo terminou nesta série"; return; }
-  c_reg=$(awk -v c="$c_sha" '$1 == c { r = $2 " " $3 " " $4 } END { print r }' "$completos")
-  c_curto=$(git rev-parse --short "$c_sha")
+  c_reg=$(awk -v t="$(agentic_rel "$task")" '$6 == t { r = $1 " " $2 " " $3 " " $4 } END { print r }' "$completos" 2>/dev/null)
+  [ -n "$c_reg" ] || { c_motivo="nenhum completo terminou nesta série"; return; }
+  c_sha=${c_reg%% *}; c_reg=${c_reg#* }
   c_etapas=${c_reg##* }; c_reg=${c_reg% *}
+  c_curto=$(git rev-parse --short "$c_sha" 2>/dev/null) || c_curto=$(printf '%.7s' "$c_sha")
+  if ! git merge-base --is-ancestor "$c_sha" HEAD 2>/dev/null; then
+    c_motivo="o completo em $c_curto não está mais nesta branch"; return
+  fi
+  case "$c_etapas" in
+    -) c_motivo="o completo em $c_curto deu verde, e há mudança depois dele"; return ;;
+    interrompido) c_motivo="o completo em $c_curto foi interrompido, ou a stack saiu com código de sinal"; return ;;
+    cedo) c_motivo="o completo em $c_curto rodou antes de a task ficar em-revisão"; return ;;
+  esac
   c_outras=$(printf '%s\n' "$c_etapas" | tr ',' '\n' | grep -vx stack | tr '\n' ' ' | sed 's/ $//')
-  if [ "$c_etapas" = - ]; then c_motivo="o completo em $c_curto deu verde, e há mudança depois dele"
-  elif [ -n "$c_outras" ]; then c_motivo="o completo em $c_curto falhou também em: $c_outras"
+  if [ -n "$c_outras" ]; then c_motivo="o completo em $c_curto falhou também em: $c_outras"
   elif [ "${c_reg%% *}" != "$(agentic_base)" ]; then c_motivo="a principal entrou depois do completo em $c_curto"
   elif [ "${c_reg##* }" != "$(assina_stack)" ]; then c_motivo="a configuração da stack mudou depois do completo em $c_curto"
   elif git diff --quiet "$c_sha" HEAD -- . ':(exclude)docs' ':(exclude)agentic/projeto' 2>/dev/null; then
     c_motivo="nada mudou desde o completo em $c_curto"
-  elif c_citados=$(sh "$dir/verifica-red.sh" --testes-correcao "$task" 2>/dev/null) && [ -z "$c_citados" ]; then
+  else
+    # Só contam as linhas escritas depois deste completo: as da rodada anterior provaram outra falha.
+    c_t="$agentic_raiz/$lock/task-correcao"
+    git show "$c_sha:$(agentic_rel "$task")" 2>/dev/null | tr -d '\r' > "$c_t.antes"
+    awk '{ l = $0; sub(/\r$/, "", l) } FILENAME == ARGV[1] { antes[l]; next } !(l ~ /Correção da série/ && l in antes)' "$c_t.antes" "$task" > "$c_t"
     # a linha que não dá para ler segue adiante: a etapa green a mostra e bloqueia
-    c_motivo="nenhuma linha \`- Correção da série:\` com teste em $task"
+    if c_citados=$(sh "$dir/verifica-red.sh" --testes-correcao "$c_t" 2>/dev/null) && [ -z "$c_citados" ]; then
+      c_motivo="nenhuma linha \`- Correção da série:\` com teste escrita em $task depois do completo em $c_curto"
+    fi
   fi
 }
+# anota_completo <etapas>: uma linha no registro dos completos da série.
+anota_completo() {
+  mkdir -p "${completos%/*}" 2>/dev/null
+  printf '%s %s %s %s %s %s\n' "$(git rev-parse HEAD)" "$p_base" "$(assina_stack)" "$1" "$(date +%Y-%m-%dT%H:%M:%S)" "$(agentic_rel "$task")" >> "$completos" 2>/dev/null
+}
+# O completo começa anotado como interrompido; só o que chega ao fim troca isso, com a linha seguinte.
+[ -z "$registra" ] || anota_completo interrompido
 
 etapa hooks verifica_hooks
 if [ -n "$task" ]; then
@@ -342,9 +362,9 @@ if [ -z "$falhas" ] && [ -n "$prova_arq" ]; then
 fi
 
 if [ -n "$registra" ] && [ "$cortada" -eq 0 ]; then
-  mkdir -p "${completos%/*}" 2>/dev/null
   r_etapas=$(printf '%s' "${falhas# }" | tr ' ' ',')
-  printf '%s %s %s %s %s\n' "$(git rev-parse HEAD)" "$p_base" "$(assina_stack)" "${r_etapas:--}" "$(date +%Y-%m-%dT%H:%M:%S)" >> "$completos" 2>/dev/null
+  case "$(agentic_campo "$task" Status)" in em-revisão|publicada) ;; *) r_etapas=cedo ;; esac
+  anota_completo "${r_etapas:--}"
 fi
 
 for t in "$lock/trechos/"*; do

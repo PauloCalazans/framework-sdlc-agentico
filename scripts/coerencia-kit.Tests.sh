@@ -848,6 +848,11 @@ for f in $c core/papeis/revisor.md; do
   tl_espera 0 "correção que pede o completo de novo em $f" tem $f 'dependência, build, migração ou configuração comum aos testes'
   tl_espera 0 "parte da stack que não é teste em $f" tem $f 'que não é teste (lint, tipos, build) que falhou ou que a correção toca'
 done
+tl_espera 0 "ciclo: linha nova a cada completo" tem $c 'a que já estava na task não prova a rodada seguinte'
+tl_espera 0 "verify: linha nova a cada completo" tem $v 'Só contam as linhas escritas depois deste completo'
+for f in $c core/papeis/revisor.md; do tl_espera 0 "falha que não é teste cita um teste, em $f" tem $f 'na que não é teste, um que alcança o código corrigido'; done
+tl_espera 0 "Gate 2 sem CI aceita a série corrigida" tem $c 'no PR por intent, o `VERIFY DA SÉRIE: OK`)'
+tl_espera 0 "README: a série para na stack, como no ciclo" tem README.md 'Se ele falhar só na etapa `stack`'
 tl_espera 0 "ciclo: com o PR aberto, sempre o completo" tem $c 'sempre roda o completo de novo'
 tl_espera 0 "verify: com o PR aberto, falta o completo" tem $v 'o PR já está aberto'
 for f in $c $v; do tl_espera 0 "registro do completo em $f" tem $f 'completos-da-serie'; done

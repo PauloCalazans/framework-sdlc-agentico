@@ -75,8 +75,9 @@ Com o revisor `diff` aprovado na última task e ela em `em-revisão`, o orquestr
 
 O comando não muda: `--rapido` e `--revisor`, com a task em `em-revisão`. O mecanismo escolhe pelo registro do último completo.
 
-- **Registro:** todo completo que vai até o fim numa árvore limpa, com task da série, grava em `<git-common-dir>/agentic/` o commit, a base, a assinatura da config da stack e as etapas que falharam. O interrompido não grava.
-- **Vale como prova quando**, para o último registro de um commit ancestral do HEAD:
+- **Registro:** todo completo que vai até o fim numa árvore limpa, com task da série, grava em `<git-common-dir>/agentic/` o commit, a base, a assinatura da config da stack e as etapas que falharam. Ao começar, grava `interrompido`, que só o fim da execução troca. Vale só o último registro da task: o de outra task não cobriu esta, e o cortado não devolve a vez ao anterior.
+- **Vale como prova quando**, para o último registro desta task:
+  - o completo foi até o fim, com a task já em `em-revisão`, e o commit dele continua na branch;
   - só a etapa `stack` falhou;
   - a base é a mesma (a principal não entrou depois do completo);
   - a config da stack e dos executores é a mesma;
@@ -84,13 +85,15 @@ O comando não muda: `--rapido` e `--revisor`, com a task em `em-revisão`. O me
 - **O que roda:** `hooks`, `escopo` pela união, `decisoes`, `red` e `skip-marcadores`, como hoje, e a etapa `green` sobre dois grupos de arquivos:
   - os de teste que mudaram entre o commit do completo e o HEAD;
   - os citados no documento da última task em linhas `- Correção da série: <o quê> → test (existente): <arquivo>::<nome>`. O orquestrador escreve uma por falha do completo e uma por teste que alcança o código corrigido.
-- **Sem nenhuma linha `Correção da série:`**, ou com arquivo `degradado:`, não vale: falta o completo.
+- **A linha é nova a cada completo:** a que já estava na task no commit dele provou outra falha e não conta. A que não rende teste bloqueia.
+- **Sem nenhuma linha `Correção da série:` nova**, ou com arquivo `degradado:`, não vale: falta o completo.
 - **Última linha:** `VERIFY DA SÉRIE: OK (completo em <sha>, vermelho só na stack; correção provada em <n> arquivo(s); suíte não repetida)`. Nos outros casos, `VERIFY DA CORREÇÃO: OK (testes não rodados; falta o completo: <motivo>)`.
 - O revisor, no mesmo commit do `dev`, vê `já provado`, como na prova da task.
 
 ### 5.3 O que só a revisão confere
 
-- Cada falha do log do completo tem linha na lista e na task, e o teste citado é o que falhou.
+- Cada falha do log do completo tem linha na lista e na task, e o teste citado é o que falhou. Na falha que não é teste, um que alcança o código corrigido.
+- Toda parte da stack rodou até o fim. Com `cmd || rc=1; exit $rc`, a parte morta por sinal sai como 1, e o script não a distingue de um vermelho.
 - Parte da stack que não é teste (lint, tipos, build) e falhou, ou que a correção toca: o revisor a roda e cola a saída.
 - A correção que mexe em dependência, build, migração ou configuração comum a testes **repete o completo**. O orquestrador decide, e o revisor aponta quando faltou.
 

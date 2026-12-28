@@ -13,7 +13,7 @@
 - Completo da série: <verde em <sha> | vermelho em <sha> (<testes que falharam>), corrigido em <sha>; suíte não repetida> <!-- só com PR_POR=intent; no segundo caso, cole abaixo a saída que termina em VERIFY DA SÉRIE: OK -->
 - `verify.sh` (com PR_POR=intent, o da última branch, que confere a série inteira):
 ```
-<últimas linhas da saída, incluindo VERIFY: OK e, se houver, a seção "fora do git" logo antes dela>
+<últimas linhas da saída, incluindo VERIFY: OK (ou, na série corrigida, VERIFY DA SÉRIE: OK) e, se houver, a seção "fora do git" logo antes dela>
 ```
 
 ## Tamanho e sensibilidade
