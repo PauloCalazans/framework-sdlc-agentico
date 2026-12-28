@@ -122,6 +122,15 @@ Medido em outra instância, em Java: a etapa `green` levou 603 s com 3 arquivos,
 - **Quem não passou no lote roda sozinho**, pelo `TESTE_<n>_COMANDO`, e vale esse resultado.
 - **Cache por arquivo**, como hoje, com a mesma assinatura: ligar o lote não refaz a prova dos RED.
 - **Só entra no kit com ganho medido**, os mesmos arquivos um a um e em lote.
+
+  | Mesmas 8 classes (4 de integração, 4 unitárias; dois executores) | Um a um | Em lote | Ganho |
+  |---|---|---|---|
+  | 1ª medida, lote primeiro | 876 s | 555 s | 37% |
+  | 2ª medida, um a um primeiro | 835 s | 552 s | 34% |
+
+  As 8 passaram nas quatro execuções. São cerca de 50 s por Maven que deixa de subir (6 a menos); o resto é dos próprios testes, e o lote não mexe nele. Na 2ª medida, outros contêineres de teste podem ter rodado em parte do tempo, mais no um a um.
+
+- **Relatório que serve a dois arquivos** (classes homônimas) não prova nenhum: os dois rodam sozinhos.
 - **Limite:** o teste que só passa por causa de outra classe do lote aparece no completo.
 
 ### 5.7 Classe base no commit do RED (parte C)

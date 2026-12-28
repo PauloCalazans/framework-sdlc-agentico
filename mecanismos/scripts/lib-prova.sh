@@ -23,6 +23,11 @@ prova_confere_executores() {
     [ -n "$(agentic_executor_campo "$prova_n" COMANDO)" ] || agentic_falha "TESTE_${prova_n}_COMANDO vazio em agentic/config"
     prova_v=$(agentic_executor_campo "$prova_n" RC_RED)
     case $prova_v in *[!0-9]*) agentic_falha "TESTE_${prova_n}_RC_RED não numérico em agentic/config: $prova_v" ;; esac
+    # Lote: um relatório comum a todos daria por verde quem não rodou.
+    prova_v=$(agentic_executor_campo "$prova_n" LOTE); prova_r=$(agentic_executor_campo "$prova_n" LOTE_RELATORIO)
+    [ -n "$prova_v$prova_r" ] || continue
+    case "$prova_v" in *"{classes}"*|*"{arquivos}"*) ;; *) agentic_falha "TESTE_${prova_n}_LOTE precisa citar {classes} ou {arquivos} em agentic/config" ;; esac
+    case "$prova_r" in *"{classe}"*|*"{}"*) ;; *) agentic_falha "TESTE_${prova_n}_LOTE_RELATORIO precisa de {classe} ou {} (um relatório por arquivo) em agentic/config" ;; esac
   done
 }
 
@@ -168,4 +173,45 @@ prova_comando() {
     *) prova_cmd=$(comando_arquivo "$(agentic_executor_campo "$1" COMANDO)" "$2" "$prova_wt"); prova_rot=$2
        prova_origem="executor $1" ;;
   esac
+}
+
+# junit_verde <xml>: 0 se o relatório existe, tem caso e nem ele nem o das classes aninhadas (<nome>$<Dentro>.xml) traz
+# falha ou erro; 2 se algum traz; 1 nos outros casos.
+junit_verde() {
+  jv_casos=0
+  for jv_x in "$1" "${1%.xml}"'$'*.xml; do
+    [ -f "$jv_x" ] || continue
+    ! grep -qE '<(failure|error)([[:space:]/>]|$)' "$jv_x" || return 2
+    ! grep -qE '<testcase([[:space:]/>]|$)' "$jv_x" || jv_casos=1
+  done
+  [ -f "$1" ] && [ "$jv_casos" -eq 1 ]
+}
+
+# prova_lote <n> <lista>: roda o TESTE_<n>_LOTE com os arquivos da lista e imprime os que passaram. O relatório de cada um é
+# apagado antes: só conta o que esta execução gravou. Relatório que serve a mais de um arquivo (classes homônimas) não prova
+# nenhum deles. Código diferente de zero que nenhum relatório explica (compilação,
+# queda da JVM) não prova ninguém.
+prova_lote() {
+  pl_modelo=$(agentic_executor_campo "$1" LOTE); pl_rel=$(agentic_executor_campo "$1" LOTE_RELATORIO)
+  pl_arqs=""; pl_classes=""; : > "$prova_tmp/relatorios"
+  while IFS= read -r pl_f; do
+    pl_c=$(classe_jvm "$prova_wt/$pl_f" "$pl_f")
+    pl_arqs="$pl_arqs${pl_arqs:+ }$(aspas "$pl_f")"; pl_classes="$pl_classes${pl_classes:+,}$pl_c"
+    pl_x=$prova_wt/$(troca "$(troca "$pl_rel" '{classe}' "$pl_c")" '{}' "$pl_f")
+    rm -f "$pl_x" "${pl_x%.xml}"'$'*.xml
+    printf '%s\t%s\n' "$pl_x" "$pl_f" >> "$prova_tmp/relatorios"
+  done < "$2"
+  pl_cmd=$(troca "$pl_modelo" '{classes}' "$(aspas "$pl_classes")")
+  pl_cmd=$(troca "$pl_cmd" '{kit}' "$(aspas "$agentic_scripts")")
+  pl_cmd=$(troca "$pl_cmd" '{arquivos}' "$pl_arqs")
+  # Sem diferença de maiúsculas: no Windows e no macOS, é o mesmo arquivo.
+  awk -F '\t' '{ k = tolower($1); n[k]++; r[NR] = $1; f[NR] = $2; c[NR] = k }
+    END { for (i = 1; i <= NR; i++) print (n[c[i]] > 1 ? "repetido" : "so") "\t" r[i] "\t" f[i] }' "$prova_tmp/relatorios" > "$prova_tmp/relatorios.u"
+  prova_executa "lote" "executor $1: $pl_classes" "$pl_cmd"
+  pl_falha=0; : > "$prova_tmp/lote-verdes"
+  while IFS="$prova_tab" read -r pl_u pl_x pl_f; do
+    junit_verde "$pl_x"
+    case $?$pl_u in 0so) printf '%s\n' "$pl_f" >> "$prova_tmp/lote-verdes" ;; 2*) pl_falha=1 ;; esac
+  done < "$prova_tmp/relatorios.u"
+  [ "$prova_rc" -ne 0 ] && [ "$pl_falha" -eq 0 ] || cat "$prova_tmp/lote-verdes"
 }

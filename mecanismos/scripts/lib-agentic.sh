@@ -21,7 +21,7 @@ CAMINHOS_N3=""
 GITLEAKS_BIN="gitleaks"
 PR_POR="task"
 # Executores TESTE_<n>_* só valem do agentic/config (superfície protegida): os herdados do ambiente são apagados.
-for agentic_v in $(set | sed -nE 's/^(TESTE_[0-9]+_(PADROES|PREPARO|COMANDO|RC_RED))=.*/\1/p'); do
+for agentic_v in $(set | sed -nE 's/^(TESTE_[0-9]+_(PADROES|PREPARO|COMANDO|RC_RED|LOTE|LOTE_RELATORIO))=.*/\1/p'); do
   unset "$agentic_v"
 done
 
@@ -249,7 +249,7 @@ agentic_base_do_diff() {
 }
 
 # --- Executores por caminho: blocos TESTE_<n>_* do agentic/config (n = 1, 2, …), com os campos
-# PADROES PREPARO COMANDO RC_RED. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
+# PADROES PREPARO COMANDO RC_RED e, para a prova do GREEN em lote, LOTE LOTE_RELATORIO. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
 # só existe com PADROES. A leitura para no primeiro n sem PADROES.
 
 # agentic_executores: imprime os n válidos, um por linha; um TESTE_<m>_PADROES além do buraco vira aviso em stderr.
@@ -270,7 +270,7 @@ agentic_executores() {
 # agentic_executor_campo <n> <CAMPO>: imprime TESTE_<n>_<CAMPO> (vazio se não definido); n ou CAMPO inválido → 1.
 agentic_executor_campo() {
   case $1 in ''|*[!0-9]*) return 1 ;; esac
-  case " PADROES PREPARO COMANDO RC_RED " in *" $2 "*) ;; *) return 1 ;; esac
+  case " PADROES PREPARO COMANDO RC_RED LOTE LOTE_RELATORIO " in *" $2 "*) ;; *) return 1 ;; esac
   eval "agentic_v=\${TESTE_${1}_${2}:-}"
   printf '%s\n' "$agentic_v"
 }
