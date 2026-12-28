@@ -501,6 +501,7 @@ avalia_rc() {
   case $1 in
     0)
       echo "agentic: BLOQUEADO — os testes PASSAVAM no RED $curto ($2): não é evidência de RED."
+      echo "  Teste que já passa é caracterização, e classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):. Refaça o commit RED sem o arquivo."
       status=1; return 1 ;;
     127)
       echo "agentic: BLOQUEADO — comando de teste não encontrado no RED $curto (código 127): $3"

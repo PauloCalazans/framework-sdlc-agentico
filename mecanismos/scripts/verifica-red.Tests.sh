@@ -39,6 +39,7 @@ git -C "$r" add -A; git -C "$r" commit -q -m "feat: soma antes do teste"
 teste_red "$r"; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 tl_espera 1 "rejeita RED cujos testes passavam" sh -c "cd '$r' && sh '$dir/verifica-red.sh'"
 tl_contem "PASSAVAM" "explica que o RED não falhava"
+tl_contem "classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):" "RED que passa: diz para onde vai a classe base"
 
 # RED tocando produção.
 r=$(prepara); teste_red "$r"; echo '# mexi' >> "$r/src/soma.sh"

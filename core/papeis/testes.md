@@ -13,7 +13,7 @@ Antes de começar, leia `agentic/projeto/papeis/testes.md`: especialização, st
 
 ## Produz
 - Testes **somente** em arquivos de teste do projeto — os diretórios de teste ou, com teste colocalizado, os arquivos que casam um `TESTE_<n>_PADROES` do `agentic/config` (ex.: `src/*.spec.ts`); nenhum código de produção. O documento da task (`agentic/projeto/specs/<nome>/tasks/*.md`) pode ser atualizado no mesmo commit — documentação sob `docs/` e `agentic/projeto/` não é produção.
-- Teste de caracterização (prova o que já funciona e passa no HEAD) vai num commit `test:` antes do `test(red):`; o RED só leva testes que falham. O CA de não regressão aponta para ele, ou para o teste que já existia na base, com `→ test (existente): <arquivo>::<nome>`.
+- Teste de caracterização (prova o que já funciona e passa no HEAD) vai num commit `test:` antes do `test(red):`; o RED só leva testes que falham. Classe base ou apoio de teste, sem caso próprio, também vai num commit `test:` antes do `test(red):`: o arquivo não tem o que falhar, e o `verifica-red.sh` o recusa no RED. O CA de não regressão aponta para a caracterização, ou para o teste que já existia na base, com `→ test (existente): <arquivo>::<nome>`.
 - Um commit `test(red): <o que é testado>` com os testes falhando pelo motivo esperado (asserção, não erro de compilação/importação — salvo quando a ausência do símbolo é o próprio comportamento testado).
 - Remoção de comportamento (`agentic/processo/ciclo.md`, "Remoção de comportamento"), só quando o brief traz a referência em "Já decidido": um commit `test: … (<ref>)` que tira as asserções do comportamento retirado, com um trailer por arquivo, `Assercoes-removidas: <arquivo> <n> (<ref>)`.
 
@@ -29,6 +29,7 @@ Rode os testes e confira a falha antes do commit (`medido`). Se um critério de 
 ## No brief
 O orquestrador cola no brief as linhas que valem para a rodada.
 - Escreva só em arquivos de teste (diretórios de teste ou padrões `TESTE_<n>_PADROES` do `agentic/config`) e no documento da task; nunca em código de produção. Reaproveite fixtures existentes; não crie dados redundantes.
+- Classe base ou apoio, sem caso próprio: commit `test:` antes do `test(red):`, com o teste de caracterização.
 - Antes do commit, rode o comando do brief e confira que cada teste falha pelo motivo certo (asserção, não erro de compilação — salvo quando a ausência do símbolo é o próprio comportamento testado). Teste que passaria com qualquer implementação não vale: reescreva.
 - Teste existente afetado do `## Impacto` do brief: rode-o antes do RED; se contradiz a spec e não há referência em "Já decidido", PARE e reporte `BLOQUEADO` com o teste e a regra.
 - Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta. Com a resposta em "Já decidido" como `N<n>` (o critério fica sem teste automatizado), anote-o `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)`, `→ test: nenhum (representante:<AAAA-MM-DD> N<n>)` ou, no Gate 1 delegado, `→ test: nenhum (delegado N<n>)`.
@@ -41,6 +42,7 @@ Confira antes de entregar; o revisor confere a mesma lista.
 - só a resposta certa satisfaz a asserção;
 - as bordas citadas no CA são exercitadas;
 - teste de caracterização (passa no HEAD) não entra no RED;
+- classe base ou apoio, sem caso próprio, não entra no RED;
 - todo teste existente afetado do `## Impacto` do brief foi rodado antes do RED, com o resultado no relatório;
 - os limites das regras têm caso no valor limite;
 - prova do RED: `sh agentic/mecanismos/scripts/verifica-red.sh` verde; o verify completo não é exigido de você (depois de um commit RED a stack fica vermelha por construção).

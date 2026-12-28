@@ -837,6 +837,12 @@ tl_espera 0 "entrevista: não sugere mais encadear a stack com &&" nenhum 'pode 
 tl_espera 0 "ciclo: falta no esqueleto depois do Gate 1" tem $c 'Falta no esqueleto achada depois do Gate 1: o `arquiteto` completa num `chore: contrato executável` antes do RED da task, com Ruling.'
 tl_espera 0 "README: a prova da task" tem README.md 'VERIFY DA TASK'
 
+# Classe base no commit do RED (docs/specs/2026-12-28-fim-da-serie-design.md, §5.7): a mensagem e o contrato dizem o mesmo.
+tl_espera 0 "verifica-red: diz para onde vai a classe base" tem mecanismos/scripts/verifica-red.sh 'classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):'
+tl_espera 0 "testes: produz a classe base num commit test:" tem core/papeis/testes.md 'Classe base ou apoio de teste, sem caso próprio, também vai num commit `test:` antes do `test(red):`'
+tl_espera 0 "testes: a regra da classe base chega ao brief" tem core/papeis/testes.md 'Classe base ou apoio, sem caso próprio: commit `test:` antes do `test(red):`'
+tl_espera 0 "testes: a classe base está em Pronto para revisão" tem core/papeis/testes.md 'classe base ou apoio, sem caso próprio, não entra no RED'
+
 tl_espera 1 "verify da série: spec de uma task só não fica de fora" tem core/processo/ciclo.md 'Spec de uma task e as trilhas enxuta e rápida não mudam'
 tl_espera 0 "verify da série: spec de uma task só passa pela prova e pelo fim da série" tem core/processo/ciclo.md 'Spec de uma task só também passa pela "Prova da task" e pelo "Fim da série"; as trilhas enxuta e rápida não mudam.'
 
