@@ -633,12 +633,10 @@ tl_espera 0 "spec do RED: Karma medido" tem docs/specs/2026-11-21-red-por-caminh
 tl_espera 0 "spec do RED não generaliza o Gradle para todo JUnit" nenhum 'no JUnit, exceção lançada no corpo do teste também é' docs/specs/2026-11-21-red-por-caminho-design.md mecanismos/scripts/red-junit.sh
 tl_espera 0 "ciclo: prova por executor do caminho" tem core/processo/ciclo.md 'TESTE_<n>_'
 tl_espera 0 "ciclo: log do verifica-red" tem core/processo/ciclo.md 'verifica-red.log'
-tl_espera 0 "ciclo: migração das provas pela suíte" tem core/processo/ciclo.md 'provado antes pela suíte'
 tl_espera 0 "lib: os quatro campos documentados existem" tem mecanismos/scripts/lib-agentic.sh 'PADROES PREPARO COMANDO RC_RED'
 tl_espera 0 "entrevista: pergunta por executor" tem bootstrap/entrevista.md 'TESTE_<n>_'
 tl_espera 0 "README: verifica-red prova pelo executor do caminho" tem README.md 'TESTE_<n>_'
 tl_espera 0 "verifica-red: topo descreve executor, migração e log" sh -c "tr -d '\r' < '$raiz/mecanismos/scripts/verifica-red.sh' | head -n 40 | grep -qF 'TESTE_<n>_COMANDO' && tr -d '\r' < '$raiz/mecanismos/scripts/verifica-red.sh' | head -n 40 | grep -qF 'verifica-red.log'"
-tl_espera 0 "ciclo e verifica-red: mesma mensagem de migração" tem mecanismos/scripts/verifica-red.sh 'provado antes pela suíte (assinatura anterior)'
 tl_espera 0 "config.padrao: exemplo do ng test não fica em modo watch" tem bootstrap/config.padrao '--watch=false'
 tl_espera 0 "config.padrao: exemplo não junta cd com {} relativo à raiz" nenhum 'include=[{][}]' bootstrap/config.padrao docs/specs/2026-11-21-red-por-caminho-design.md
 tl_espera 0 "config.padrao: {} é relativo à raiz do worktree" tem bootstrap/config.padrao '{} = caminho do arquivo, relativo à raiz'

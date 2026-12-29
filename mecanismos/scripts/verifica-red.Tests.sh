@@ -1075,26 +1075,24 @@ soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red):
 tl_espera 1 "red-saida: nada rodou (\\[ERROR\\]) bloqueia o RED, caminho relativo sem red-saida.sh no commit" vrc "$r"
 tl_contem "red-saida: red s nada-rodou s -> 126" "red-saida: o resumo chega à saída do verifica-red"
 
-# --- Assinatura por executor e migração das provas pela suíte.
+# --- Assinatura por executor: ligar executores refaz, por arquivo, o que a suíte tinha provado.
 prepara_mig() {
   prepara_exec; config_extra "$r" "TESTE_1_PADROES=\"\"
 CMD_TESTE=\"echo s >> '$cont'; sh tests/run.sh\""
   soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a"
 }
 prepara_mig
-tl_espera 0 "migração: RED provado no degradado" vrc "$r"
-tl_espera 0 "migração: a suíte rodou" linhas s 1
+tl_espera 0 "sem executor: RED provado no degradado" vrc "$r"
+tl_espera 0 "sem executor: a suíte rodou" linhas s 1
 config_extra "$r" "TESTE_1_PADROES=\"tests/a_*\"
 CMD_TESTE=\"echo S >> '$cont'; sh tests/run.sh\""
-tl_espera 0 "migração: prova *suite* de assinatura antiga vale depois de ligar executores" vrc "$r"
-tl_contem "provado antes pela suíte (assinatura anterior) (ok)" "migração: diz de onde veio a prova"
-tl_espera 0 "migração: nada rodou" sh -c "[ \$(wc -l < '$cont') -eq 1 ]"
-tl_espera 0 "migração: AGENTIC_RED_SEM_CACHE=1 refaz pelo executor" sh -c "cd '$r' && AGENTIC_RED_SEM_CACHE=1 sh '$dir/verifica-red.sh' </dev/null && grep -qx 1 '$cont'"
+tl_espera 0 "executores ligados depois: o RED falha" vrc "$r"
+tl_espera 0 "executores ligados depois: provado pelo executor" linhas 1 1
 r=$(prepara); cont=$(mktemp); : > "$cont"; config_extra "$r" "CMD_TESTE=\"echo s >> '$cont'; sh tests/run.sh\""
 teste_red "$r"; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 vrc "$r" >/dev/null
 config_extra "$r" "CMD_TESTE=\"echo S >> '$cont'; sh tests/run.sh\""
-tl_espera 0 "migração: sem executor, CMD_TESTE novo prova de novo" sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null && grep -qx S '$cont'"
+tl_espera 0 "sem executor, CMD_TESTE novo prova de novo" sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null && grep -qx S '$cont'"
 
 prepara_exec; soma_em "$r" a_soma.sh; soma_em "$r" b_soma.sh
 git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a e b"

@@ -316,14 +316,6 @@ agentic_e_teste() {
   agentic_executor "$1" >/dev/null
 }
 
-# agentic_principal_ref: a branch principal local ou, sem ela, a remota. Vazio se nenhuma existir.
-agentic_principal_ref() {
-  for agentic_p in "$BRANCH_PRINCIPAL" "origin/$BRANCH_PRINCIPAL"; do
-    git rev-parse --verify -q "$agentic_p^{commit}" >/dev/null && { printf '%s\n' "$agentic_p"; return 0; }
-  done
-  return 1
-}
-
 # agentic_fora_do_git: lista, uma por linha ("- ..."), a configuração fora do git que muda o processo do kit, lida da
 # árvore principal (os arquivos não versionados não vão para os worktrees, e a sessão da ferramenta roda na principal).
 # Vazio se não houver nada. Do .claude/settings.local.json, só as chaves de topo (o awk acompanha a profundidade fora

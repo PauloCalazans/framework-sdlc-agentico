@@ -21,8 +21,7 @@
 #       entre a base e o pai de X (registrada antes da remoção). O crédito de X é no máximo a queda de asserções
 #       do arquivo em X, mesmo com várias declarações; o limite passa a ser (asserções no RED - créditos).
 #   (4) cache: a prova de (2) é guardada por SHA do RED e por conteúdo, com a assinatura do caminho de prova: retocar um
-#       teste, ou o documento da task, não refaz a dos outros (ver "Cache (4)" mais abaixo). Ligar executores num projeto
-#       em andamento não refaz o RED já provado pela suíte ("provado antes pela suíte (assinatura anterior)").
+#       teste, ou o documento da task, não refaz a dos outros (ver "Cache (4)" mais abaixo).
 #       AGENTIC_RED_SEM_CACHE=1 ignora a leitura. (1) e (3) não dependem dele.
 #   (5) vínculo CA → teste, conferido antes de (1) a (3) (com erro, para sem provar o RED): cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
 #       task de **Branch:** igual à branch atual; no PR por intent, cada task de AGENTIC_SERIE, com os CA dela) tem
@@ -515,8 +514,7 @@ done < "$tmpd/declaradas"
 # arquivo (lib-prova.sh, prova_conteudo) no lugar do sha: a emenda que não toca o arquivo nem o que ele usa não o refaz. A assinatura depende do caminho
 # de prova: pelo executor n, o hash de TESTE_<n>_PADROES, _PREPARO, _COMANDO e _RC_RED (mudar um executor não
 # invalida a prova dos outros); por CMD_TESTE_ARQUIVO ou pela suíte, o hash de CMD_PREPARAR_TESTE, CMD_TESTE_ARQUIVO
-# e CMD_TESTE. Migração: com executores configurados, um RED que tem prova *suite* guardada, de qualquer assinatura,
-# conta como provado ("provado antes pela suíte (assinatura anterior)"). O diretório comum é compartilhado entre
+# e CMD_TESTE. O diretório comum é compartilhado entre
 # worktrees. Nunca se guarda RED que passava, comando não encontrado, código fora do RC_RED nem preparo com falha.
 # A recusa de produção e a contagem de asserções não dependem do cache. AGENTIC_RED_SEM_CACHE=1 ignora a leitura.
 cache_dir=$(prova_cache_dir) # vazio (sem diretório comum) = cache desligado (nem leitura nem gravação)
@@ -528,14 +526,10 @@ provas_do_red() {
   [ "${AGENTIC_RED_SEM_CACHE:-}" != 1 ] && [ -n "$cache_arq" ] && [ -f "$cache_arq" ] || return 0
   awk -v sha="$1" '{ sub(/\r$/, "") } $1 == sha { print substr($0, length(sha) + 2) }' "$cache_arq"
 }
-# red_provado <arquivo> <assinatura> e red_provado_suite (qualquer assinatura: migração): consultam $provas, sem processo.
+# red_provado <arquivo> <assinatura>: consulta $provas, sem processo.
 red_provado() {
   [ -n "$2" ] || return 1
   case "$prova_nl$provas$prova_nl" in *"$prova_nl$2 $1$prova_nl"*) return 0 ;; esac
-  return 1
-}
-red_provado_suite() {
-  case "$provas$prova_nl" in *" *suite*$prova_nl"*) return 0 ;; esac
   return 1
 }
 
@@ -715,8 +709,7 @@ for c in $reds; do
       printf 's\t*suite*\n' > "$pend"
     fi
   else
-    antiga=""; migrado=""; suite=""
-    [ -n "$executores" ] && red_provado_suite && antiga=1
+    suite=""
     while IFS= read -r f; do
       [ -n "$f" ] || continue
       if tipo=$(agentic_executor "$f"); then
@@ -731,16 +724,10 @@ for c in $reds; do
       prova_assina "$tipo"
       if red_provado "$chave" "$prova_sig"; then
         echo "RED $curto: já provado ($chave) (ok)"; anota_provado "$chave"
-      elif [ -n "$antiga" ]; then
-        migrado=1
       else
         printf '%s\t%s\n' "$tipo" "$chave" >> "$pend"
       fi
     done < "$tmpd/a-provar"
-    if [ -n "$migrado" ]; then
-      echo "RED $curto: provado antes pela suíte (assinatura anterior) (ok)"
-      : > "$pend"
-    fi
   fi
 
   # O que falta pelo commit pode ter sido provado noutro com o mesmo conteúdo (emenda de outro arquivo, rebase, documento).
