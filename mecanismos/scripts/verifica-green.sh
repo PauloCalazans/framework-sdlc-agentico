@@ -1,5 +1,5 @@
 #!/bin/sh
-# verifica-green.sh [--correcao <commit>] <task.md> — prova do GREEN de uma task no PR por intent: os testes dela passam no commit HEAD.
+# verifica-green.sh [--correcao <commit> | --sem-executar] <task.md> — prova do GREEN de uma task no PR por intent: os testes dela passam no commit HEAD.
 #   Arquivos: os de teste, com asserção, tocados pelos commits test(red): da task, e os citados nela com → test: e
 #   → test (existente):, em linha de CA<n> ou não (→ test: nenhum não entra). Cada um roda pelo mesmo caminho da prova do RED (TESTE_<n>_COMANDO;
 #   sem executor, CMD_TESTE_ARQUIVO), com o mesmo preparo, num worktree isolado em HEAD: só o código mudou.
@@ -13,13 +13,16 @@
 #   se nada falhou no lote; quem não passa roda sozinho, e vale esse resultado.
 #   --correcao <commit>: a correção do fim da série, contra o commit do completo. Arquivos: os de teste, com asserção, que
 #   mudaram desde ele, e os citados na task em linhas "- Correção da série: <o quê> → test (existente): <arquivo>::<nome>".
+#   --sem-executar (PROVA_DA_TASK=agente): só o que não depende de rodar teste: a árvore sem mudança por commitar e os testes
+#   citados na task, legíveis e existentes em HEAD.
 #   Base da task: AGENTIC_BASE_TASK (exportada pelo verify.sh) ou a divergência com a **Base:** (agentic_base_da_task).
 #   Log: agentic/.estado/verifica-green.log; na falha, as últimas 40 linhas daquela execução são repetidas.
 . "$(dirname "$0")/lib-agentic.sh"
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"
 cd "$agentic_raiz" || exit 1
-correcao=""
+correcao=""; sem_executar=""
+if [ "${1:-}" = --sem-executar ]; then sem_executar=1; shift; fi
 if [ "${1:-}" = --correcao ]; then
   correcao=$(git rev-parse -q --verify "${2:-}^{commit}") || agentic_falha "--correcao: commit inválido: ${2:-<vazio>}"
   shift 2
@@ -27,10 +30,10 @@ fi
 task=${1:-}
 [ -n "$task" ] && [ -f "$task" ] || agentic_falha "task não encontrada: ${task:-<vazio>}"
 base=${AGENTIC_BASE_TASK:-}
-[ -n "$base$correcao" ] || base=$(agentic_base_da_task "$task") || exit 1
+[ -n "$base$correcao$sem_executar" ] || base=$(agentic_base_da_task "$task") || exit 1
 arvore=$(git rev-parse -q --verify 'HEAD^{tree}') || agentic_falha "HEAD sem commit"
 
-suja=$(git -c core.quotepath=off status --porcelain -- . ':(exclude)agentic/.estado' ':(exclude)agentic/projeto' 2>/dev/null)
+suja=$(git -c core.quotepath=off status --porcelain --untracked-files=normal -- . ':(exclude)agentic/.estado' ':(exclude)agentic/projeto' 2>/dev/null)
 if [ -n "$suja" ]; then
   echo "agentic: BLOQUEADO — mudança não commitada; a prova do GREEN é do commit:"
   printf '%s\n' "$suja" | head -n 20
@@ -46,7 +49,9 @@ prova_inicia agentic/.estado/verifica-green.log "$tmpd"
 status=0
 
 : > "$tmpd/lista"; : > "$tmpd/todos"
-if [ -n "$correcao" ]; then
+if [ -n "$sem_executar" ]; then
+  citados=--testes
+elif [ -n "$correcao" ]; then
   git -c core.quotepath=off diff --name-only --no-renames --diff-filter=d "$correcao" HEAD > "$tmpd/todos" || agentic_falha "falha ao listar o que mudou desde $correcao"
   citados=--testes-correcao
 else
@@ -73,6 +78,10 @@ while IFS= read -r f; do
     status=1
   fi
 done < "$tmpd/citados"
+if [ -n "$sem_executar" ]; then
+  [ "$status" -ne 0 ] || echo "verifica-green: testes citados na task existem em HEAD: $(wc -l < "$tmpd/citados" | tr -d ' ') arquivo(s)"
+  exit $status
+fi
 sort -u "$tmpd/lista" > "$tmpd/provar"
 if [ ! -s "$tmpd/provar" ]; then
   [ "$status" -ne 0 ] || echo "verifica-green: nenhum teste a provar em $task (não cita teste e não tem test(red): com asserção em HEAD)"

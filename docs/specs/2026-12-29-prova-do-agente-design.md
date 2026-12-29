@@ -69,6 +69,7 @@ O completo, sem isso, leva 1h17 numa instância e cerca de 35 min na outra. Na p
 - Quando o HEAD é o commit RED (ou só mudou `agentic/projeto/` desde ele) e a árvore está limpa, o `verifica-red.sh --da-task` roda na própria árvore de trabalho, sem criar a cópia isolada nem repetir o preparo. O ambiente já está pronto. A árvore de trabalho nunca é removida, e relatório versionado não é apagado (nesse caso, sem lote).
 - Vale o mesmo critério de hoje: falha própria no relatório ou no código de saída, em lote quando `TESTE_<n>_LOTE` está configurado, com o motivo em `red-casos.txt`.
 - A prova é guardada como hoje (por commit e por conteúdo), então o verify final a encontra e não roda de novo.
+- Sem `TESTE_<n>_RC_RED`, ambiente despreparado parece RED: o executor vai para a cópia, com o preparo. Árvore mudada durante a execução invalida a prova.
 - Fora dessa condição, a cópia isolada continua sendo usada.
 - Ganho a medir antes de integrar: os mesmos arquivos, no lugar e na cópia.
 
@@ -79,7 +80,7 @@ O completo, sem isso, leva 1h17 numa instância e cerca de 35 min na outra. Na p
 
 ### 5.4 RED reprovado no fim
 Nesse ponto o commit RED já tem código em cima, e a história não é reescrita. Duas saídas:
-- **Teste malfeito:** o `testes` o corrige num commit `test:`. O verify põe a versão corrigida no commit RED e roda: ela tem de falhar ali e passar no HEAD. Não vale se outro RED mudou o mesmo arquivo depois: a falha pode ser dos casos dele.
+- **Teste malfeito:** o `testes` o corrige num commit `test:` com o trailer `RED-corrigido: <arquivo> em <sha>`; só vale com `TESTE_<n>_RC_RED`, que separa "o teste falhou" de "não rodou". O verify põe a versão corrigida no commit RED e roda: ela tem de falhar ali e passar no HEAD. Não vale se outro RED mudou o mesmo arquivo depois: a falha pode ser dos casos dele.
 - **Não havia o que falhar** (classe base, caracterização no commit errado) ou a versão corrigida não compila no commit antigo: o trailer `RED-dispensado: <arquivo> em <sha> (<R-n | D<n> | D:<slug> | Emenda n>)`, com a referência registrada antes, como no `Assercoes-removidas:`. O PR lista cada dispensa.
 
 O completo que falhou só em `red`, em `stack` ou nos dois aceita a correção sem repetir a suíte: a etapa `red` roda de novo só o que faltou, e o resto segue a regra do fim da série (`VERIFY DA SÉRIE: OK`).
@@ -103,6 +104,7 @@ Com 5.2, o pré-PR passa a custar a suíte do projeto. O que cabe ao kit:
 - Coerência: contratos, ciclo, brief, exemplos, adaptadores e README dizem o mesmo.
 
 ## 7. Limites aceitos
+- A prova é por arquivo: caso que já passava, ao lado de outro que falha, só a revisão pega.
 - Task com mais de um commit RED: só o último é provado no lugar; os anteriores, na cópia.
 - Com `PR_POR=task`, completo vermelho só em `red` roda a stack de novo na vez seguinte: a correção sem repetir a suíte é da série.
 - Quebra fora da área da task aparece só no fim da série.

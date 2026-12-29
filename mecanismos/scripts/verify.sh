@@ -20,7 +20,8 @@
 #   <git-common-dir>/agentic/completos-da-serie: "<commit> <base> <assinatura da stack> <resultado> <data> <task>", com o
 #   resultado interrompido (ao começar), - (verde), cedo (a task não estava em-revisão) ou as etapas que falharam.
 # PROVA_DA_TASK=agente (padrão, também ausente), com qualquer PR_POR: numa task, --rapido e --revisor não rodam teste nem
-#   stack; vale a rodada do dev. hooks → escopo → decisões → red sem executar → skip-marcadores, e a última linha diz quantos
+#   stack; vale a rodada do dev. hooks → escopo → decisões → red sem executar → skip-marcadores → testes-citados
+#   (existem em HEAD, e nada por commitar), e a última linha diz quantos
 #   arquivos do RED estão sem prova guardada: o completo os roda. PROVA_DA_TASK=script: os níveis descritos acima.
 #   O completo da série que falhou em red, em stack ou nos dois aceita a correção sem repetir a suíte.
 # Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
@@ -211,7 +212,7 @@ assina_stack() {
   printf '%s\n' "$CMD_PREPARAR_TESTE" "$CMD_TESTE" "$CMD_TESTE_ARQUIVO" "$CMD_VERIFY_STACK" "$RELATORIO_TESTES" \
     "$DIRS_TESTE" "$MARCADOR_ASSERCAO" "$MARCADOR_DESABILITADO" ${p_exec:+"$p_exec"} | git hash-object --stdin
 }
-arvore_suja() { git -c core.quotepath=off status --porcelain -- . ':(exclude)agentic/.estado' 2>/dev/null; }
+arvore_suja() { git -c core.quotepath=off status --porcelain --untracked-files=normal -- . ':(exclude)agentic/.estado' 2>/dev/null; }
 if [ -n "$prova_arq" ]; then
   p_arvore=$(git rev-parse -q --verify 'HEAD^{tree}' 2>/dev/null)
   p_base=$(agentic_base); p_base=${p_base:--}
@@ -231,6 +232,13 @@ if [ -n "$prova_arq" ]; then
     ${p_exec:+"$p_exec"} ${serie:+"serie:$serie"} | git hash-object --stdin)
   [ -n "$p_arvore" ] && [ -n "$p_sig" ] || prova_arq=""
 fi
+# mostra_dispensas: o RED que ficou sem prova por decisão ($r_dispensas), repetido no fim porque o PR leva as últimas linhas.
+r_dispensas=""
+mostra_dispensas() {
+  [ -n "$r_dispensas" ] || return 0
+  diz ""; diz "== RED dispensado de prova (vai no PR)"
+  printf '%s\n' "$r_dispensas" | tee -a "$log"
+}
 # mostra_fora: a configuração fora do git que muda o processo (#37). Não é etapa e não falha. Sai logo antes da linha
 # final, nos dois caminhos (completo e prova reaproveitada), porque o PR leva as últimas linhas da saída do verify:
 # assim ela chega ao humano no Gate 2, e não só à sessão que a configurou.
@@ -255,6 +263,10 @@ if [ -n "$prova_arq" ] && [ "${AGENTIC_VERIFY_SEM_CACHE:-}" != 1 ] && [ -f "$pro
     diz ""
     diz "prova do completo: esta árvore ($(printf '%.8s' "$p_arvore")), com esta base e esta config, já deu VERIFY: OK em $p_quando."
     diz "Nenhuma etapa rodou de novo. AGENTIC_VERIFY_SEM_CACHE=1 refaz tudo."
+    if [ "$p_base" != - ] && [ -n "$(git log -1 --format=%h --grep='^RED-dispensado:' "$p_base..HEAD" 2>/dev/null)" ]; then
+      r_dispensas=$(sh "$dir/verifica-red.sh" --sem-executar 2>/dev/null | grep '^RED [0-9a-f]*: dispensado (')
+      mostra_dispensas
+    fi
     mostra_fora
     diz "log: $log"
     diz "VERIFY: OK (já provado nesta árvore)"
@@ -296,7 +308,13 @@ completo_da_serie() {
   elif [ "${c_reg##* }" != "$(assina_stack)" ]; then c_motivo="a configuração da stack mudou depois do completo em $c_curto"
   elif git diff --quiet "$c_sha" HEAD -- . ':(exclude)docs' ':(exclude)agentic/projeto' 2>/dev/null; then
     # Só o red falhou: a etapa red desta rodada o provou agora (ou foi dispensado), e a stack já tinha passado neste código.
-    if [ "$c_etapas" = red ]; then c_sem_green=1; else c_motivo="nada mudou desde o completo em $c_curto"; fi
+    # A stack pode ler documentação: só agentic/projeto/ (Ruling, dispensa) não a invalida.
+    if [ "$c_etapas" != red ]; then c_motivo="nada mudou desde o completo em $c_curto"
+    elif ! git diff --quiet "$c_sha" HEAD -- . ':(exclude)agentic/projeto' 2>/dev/null; then
+      c_motivo="docs/ mudou desde o completo em $c_curto, e a stack pode lê-la"
+    elif arvore_suja | grep -qv ' "\{0,1\}agentic/projeto/'; then
+      c_motivo="há mudança por commitar depois do completo em $c_curto"
+    else c_sem_green=1; fi
   else
     # Só contam as linhas escritas depois deste completo: as da rodada anterior provaram outra falha.
     c_t="$agentic_raiz/$lock/task-correcao"
@@ -346,7 +364,8 @@ if [ -n "$prova" ]; then
   no_meio=""; [ "$prova" != task ] || no_meio=$(agentic_principal_no_meio "$AGENTIC_BASE_TASK")
   etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores ${AGENTIC_BASE_TASK:+"${no_meio:-$AGENTIC_BASE_TASK}"}
   if [ -n "$por_agente" ] && [ "$prova" != correcao ]; then
-    : # o GREEN da task é a rodada do dev
+    # O GREEN da task é a rodada do dev; aqui, só o que não depende dela.
+    etapa testes-citados sh "$dir/verifica-green.sh" --sem-executar "$task"
   elif [ "$prova" = task ]; then
     etapa green sh "$dir/verifica-green.sh" "$task"
     degradado=$(grep -c '^degradado: ' "$etapa_saida")
@@ -394,10 +413,7 @@ for t in "$lock/trechos/"*; do
   diz ""; diz "== $e_nome (falhou; últimas 40 linhas da etapa)"
   cat "$t" | tee -a "$log"; rm -f "$t"
 done
-if [ -n "$r_dispensas" ]; then
-  diz ""; diz "== RED dispensado de prova (vai no PR)"
-  printf '%s\n' "$r_dispensas" | tee -a "$log"
-fi
+mostra_dispensas
 mostra_fora
 diz ""
 diz "log: $log"

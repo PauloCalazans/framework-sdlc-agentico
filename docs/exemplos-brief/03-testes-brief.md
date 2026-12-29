@@ -39,6 +39,6 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 
 ## Entrega
 - Commits (sem push): `test(red): pedidos/001 — pedido vazio recusado e desconto que não acumula`.
-- Relatório: /home/dev/loja/agentic/.estado/execucao/2026-11-06-pedidos/03-testes-relatorio.md (SHA, caminho do red-casos.txt, mapa CA → teste).
+- Relatório: /home/dev/loja/agentic/.estado/execucao/2026-11-06-pedidos/03-testes-relatorio.md (SHA, saída dos casos que falharam, com o motivo, mapa CA → teste).
 - Retorno, uma linha: `03-testes: <FEITO|BLOQUEADO> | commit <sha> | falham <n> (motivo) | 03-testes-relatorio.md`
 - Dúvida que trava: pergunte ao orquestrador e espere a resposta.

@@ -937,6 +937,8 @@ tl_espera 0 "config: o padrão é o agente" linha bootstrap/config.padrao '^PROV
 for f in $c mecanismos/scripts/verify.sh core/papeis/revisor.md; do tl_espera 0 "a linha do verify da task em $f" tem $f '(testes não rodados: '; done
 for f in $c core/papeis/revisor.md mecanismos/scripts/verifica-red.sh; do tl_espera 0 "RED-dispensado em $f" tem $f 'RED-dispensado:'; done
 for f in core/templates/pr.md mecanismos/scripts/verify.sh; do tl_espera 0 "RED dispensado vai no PR, em $f" tem $f 'RED dispensado de prova'; done
+for f in $c core/papeis/testes.md core/papeis/revisor.md mecanismos/scripts/verifica-red.sh; do tl_espera 0 "RED-corrigido em $f" tem $f 'RED-corrigido:'; done
+for f in $c bootstrap/config.padrao mecanismos/scripts/verifica-red.sh; do tl_espera 0 "na própria árvore só com RC_RED, em $f" linha $f '(própria árvore|executor não tem|RC_RED).*(RC_RED|própria árvore)'; done
 tl_espera 0 "ciclo: sem o completo, só por decisão registrada" tem $c 'Publicar sem o completo também: a decisão fica em `agentic/projeto/decisoes/<slug>.md`'
 
 # O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).

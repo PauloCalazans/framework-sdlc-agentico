@@ -48,14 +48,14 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #   TESTE_<n>_PADROES  padrões do case do sh, separados por espaço (o * cruza /). Também marcam o arquivo como
 #                      teste, o que cobre o teste colocalizado (*.spec.ts ao lado da produção).
 #   TESTE_<n>_PREPARO  opcional; roda uma vez no worktree do RED, só quando o RED toca arquivo desse executor. Não roda no
-#                      primeiro ato do dev, que usa a própria árvore: compilar o teste é do COMANDO, não do preparo.
+#                      primeiro ato do dev, na própria árvore (só com RC_RED): compilar o teste é do COMANDO, não do preparo.
 #   TESTE_<n>_COMANDO  roda na raiz do worktree; {} = caminho do arquivo, relativo à raiz do worktree (quem
 #                      entra num subdiretório tira o prefixo, como no exemplo); {classe} = nome JVM (package +
 #                      nome); {kit} = diretório dos scripts do kit na árvore atual (funciona mesmo em RED
 #                      anterior à atualização do kit). Comando que espera entrada ou fica em modo watch prende.
 #                      Sem cobertura (também no CMD_TESTE_ARQUIVO): ela encarece cada arquivo e a prova não a usa; fica no
 #                      CMD_VERIFY_STACK. Ex.: pytest --no-cov, jest --coverage=false, mvn -Djacoco.skip=true.
-#   TESTE_<n>_RC_RED   opcional; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
+#   TESTE_<n>_RC_RED   opcional, mas é o que deixa o dev provar o RED na própria árvore e a correção de um RED valer; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
 #                      é RED e outro código diferente de zero bloqueia. Com a ajuda red-junit.sh, use "1": ela lê
 #                      o JUnit XML e separa "um teste falhou" (1) de "nada rodou" (126: compilação, coleta, zero casos).
 #                      Maven Surefire: use red-junit.sh --error-red. O Surefire grava como <error>, e não <failure>,
