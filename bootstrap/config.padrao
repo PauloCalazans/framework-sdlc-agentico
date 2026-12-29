@@ -57,11 +57,15 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      prevalece; senão, casou a ERE de RED = 1; senão, o código do comando (0 = 0, outro = 126). Tira
 #                      cores ANSI e troca \r por quebra de linha antes de comparar. As ERE vêm das saídas reais do
 #                      executor no projeto (teste falhando, não compila, zero casos, tudo verde), não de exemplo.
-#   TESTE_<n>_LOTE     opcional, com PR_POR=intent: comando que roda vários arquivos de uma vez na prova do GREEN da task,
-#                      para o executor que demora a subir (Maven, Gradle). {classes} = nomes JVM separados por vírgula;
-#                      {arquivos} = caminhos separados por espaço. O RED segue um arquivo por vez.
-#   TESTE_<n>_LOTE_RELATORIO  obrigatório com o anterior: o JUnit XML de CADA arquivo, com {classe} ou {}. Quem não tem
-#                      relatório, ou falha no lote, roda sozinho pelo TESTE_<n>_COMANDO, e vale esse resultado.
+#   TESTE_<n>_LOTE     opcional: comando que roda vários arquivos de uma vez, na prova do RED e, com PR_POR=intent, na do
+#                      GREEN da task, para o executor que demora a subir (Maven, Gradle, Flutter, pytest com banco).
+#                      {classes} = nomes JVM separados por vírgula; {arquivos} = caminhos separados por espaço. Tem de rodar
+#                      todos, mesmo depois de uma falha.
+#   TESTE_<n>_LOTE_RELATORIO  obrigatório com o anterior: o JUnit XML. Com {classe} ou {}, um por arquivo; sem eles, um só
+#                      para todos, e o kit separa os casos pelo classname, pelo file ou pelo nome da suíte (pytest, node --test,
+#                      vitest; o jest-junit precisa de addFileAttribute="true"). No RED, vale pelo lote quem tem caso e falha;
+#                      no GREEN, quem tem caso e nenhuma falha. Os outros rodam sozinhos pelo TESTE_<n>_COMANDO, e vale esse
+#                      resultado.
 # Exemplo — um executor de arquivo e um por módulo:
 #   TESTE_1_PADROES="frontend/src/*.spec.ts"
 #   TESTE_1_PREPARO="npm ci --ignore-scripts --prefix frontend"
@@ -71,6 +75,9 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #   TESTE_2_RC_RED="1"
 #   (Maven: TESTE_2_COMANDO="sh {kit}/red-junit.sh --error-red 'target/surefire-reports/*.xml' -- mvn -q test -Dtest={classe}")
 #   (Lote no Maven: TESTE_2_LOTE="mvn -q test -Dtest={classes}" e TESTE_2_LOTE_RELATORIO="target/surefire-reports/TEST-{classe}.xml")
+#   (Lote no pytest, numa subpasta; a última opção não deixa um arquivo que não importa derrubar os outros:
+#    TESTE_1_LOTE='sh -c "cd backend && for f do shift; set -- \"\$@\" \"\${f#backend/}\"; done; exec pytest \"\$@\" --no-cov --junitxml=lote.xml --continue-on-collection-errors" _ {arquivos}'
+#    TESTE_1_LOTE_RELATORIO="backend/lote.xml")
 #   (Sem XML, Karma medido em 2026-11-28 — Angular 18, Karma 6.4.4 no builder, reporter progress, sem karma.conf.js:
 #    TESTE_1_COMANDO='sh {kit}/red-saida.sh "Executed [1-9][0-9]* of [0-9]+ \([1-9][0-9]* FAILED\)" "error TS[0-9]+|ERROR \[karma-server\]|\[ERROR\]|Executed 0 of 0 " -- sh -c "cd frontend && npx ng test --watch=false --browsers=ChromeHeadless --include=\"\$1\"" _ "$(printf %s {} | sed s#^frontend/##)"'
 #    e TESTE_1_RC_RED="1". Zero casos é "Executed 0 of 0 ", com o total: "Executed 0 of " sem ele casaria o progresso

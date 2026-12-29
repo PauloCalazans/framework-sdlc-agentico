@@ -41,6 +41,8 @@
 #       execução); no bloqueio, as últimas 40 linhas daquela execução são repetidas. Os casos que falharam e o motivo de
 #       cada um, também dos arquivos reaproveitados, ficam em agentic/.estado/red-casos.txt. Se o primeiro arquivo de um
 #       executor não roda caso nenhum (126) ou o comando não existe (127), os outros dele não rodam.
+#       Lote de (2): com TESTE_<n>_LOTE, dois ou mais arquivos do executor rodam num comando só, e vale quem tem falha
+#       própria no JUnit XML (TESTE_<n>_LOTE_RELATORIO); os outros rodam sozinhos (lib-prova.sh, prova_lote).
 #   (7) prova da task (PR por intent): com AGENTIC_BASE_TASK=<commit>, só os RED depois dele têm o teste executado; o
 #       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
 #       com o aviso "RED herdado: <arquivos>".
@@ -502,7 +504,7 @@ red_provado_suite() {
 # guarda_prova <sha> <arquivo> <assinatura>: acrescenta a prova ao cache (falha de gravação não derruba a verificação).
 guarda_prova() {
   [ -n "$cache_arq" ] && [ -n "$3" ] || return 0
-  mkdir -p "$cache_dir" 2>/dev/null || return 0
+  [ -d "$cache_dir" ] || mkdir -p "$cache_dir" 2>/dev/null || return 0
   printf '%s %s %s\n' "$1" "$3" "$2" >> "$cache_arq" 2>/dev/null
   return 0
 }
@@ -510,7 +512,8 @@ guarda_prova() {
 # guarda_casos <sha> <arquivo> <assinatura>: guarda, com o sha e com a chave de conteúdo em prova_ch, em <cache>/red-casos os casos que falharam e o motivo ("red-junit: failure
 # <caso>: <motivo>" na saída; sem isso, as últimas linhas dela). A linha sem texto abre o registro: a prova refeita o recomeça.
 guarda_casos() {
-  [ -n "$cache_arq" ] && [ -n "$3" ] && mkdir -p "$cache_dir" 2>/dev/null || return 0
+  [ -n "$cache_arq" ] && [ -n "$3" ] || return 0
+  [ -d "$cache_dir" ] || mkdir -p "$cache_dir" 2>/dev/null || return 0
   GC_F=$2 GC_K="$1 $prova_ch" awk -v s="$3" '{ gsub(/\r/, ""); gsub(/\t/, " ") }
     /^red-junit: (failure|error) / { sub(/^red-junit: /, ""); caso[++n] = $0; next }
     /[^ ]/ && !/^red-(junit|saida): / { fim[++m] = substr($0, 1, 300) }
@@ -568,6 +571,9 @@ avalia_rc() {
   anota_provado "$4"
   return 0
 }
+
+# falhava_no_lote <n> <arquivo>: o arquivo falhou no lote (lib-prova.sh, prova_lotes); o motivo está em prova_saida.
+falhava_no_lote() { prova_assina "$1"; avalia_rc 1 "$2" "lote do executor $1" "$2" ""; }
 
 anota_provado() { printf '%s\t%s\t%s\t%s\n' "$curto" "$c" "$prova_sig" "$1" >> "$tmpd/provados"; }
 
@@ -673,6 +679,7 @@ for c in $reds; do
     prova_abre "$c" || agentic_falha "não foi possível criar worktree para $curto"
     # Preparo com falha bloqueia o RED sem rodar os testes.
     if prova_prepara "$pend"; then
+      prova_lotes "$pend" red falhava_no_lote
       while IFS="$prova_tab" read -r tipo f; do
         [ -n "$tipo" ] && ! prova_parado "$tipo" || continue
         rcr=""

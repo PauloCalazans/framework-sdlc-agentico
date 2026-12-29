@@ -188,9 +188,6 @@ tl_espera 0 "lote: um arquivo só não sobe o lote" rodou lote 0
 lote "$roda_lote" ""
 tl_espera 1 "lote sem o relatório bloqueia" vg "$r"
 tl_contem "TESTE_1_LOTE_RELATORIO" "lote sem o relatório: aponta a chave"
-lote "$roda_lote" "rel/todos.xml"
-tl_espera 1 "lote com um relatório para todos bloqueia" vg "$r"
-tl_contem "um relatório por arquivo" "lote com um relatório para todos: explica"
 lote "sh lote.sh"
 tl_espera 1 "lote sem {classes} nem {arquivos} bloqueia" vg "$r"
 # Dois arquivos com o mesmo relatório: o verde de um não prova o outro; os dois rodam sozinhos.

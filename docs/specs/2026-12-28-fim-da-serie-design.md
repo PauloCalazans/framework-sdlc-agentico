@@ -117,7 +117,7 @@ Medido em outra instância, em Java: a etapa `green` levou 603 s com 3 arquivos,
 - **Duas chaves opcionais por executor**, sem as quais nada muda:
   - `TESTE_<n>_LOTE`: o comando, com `{classes}` (nomes JVM separados por vírgula) ou `{arquivos}` (caminhos separados por espaço);
   - `TESTE_<n>_LOTE_RELATORIO`: o JUnit XML de cada arquivo, com `{classe}` ou `{}`. Uma sem a outra bloqueia.
-- **Só na etapa `green`**, com dois ou mais arquivos pendentes do executor. O RED segue por arquivo: ali cada um tem de falhar.
+- **Só na etapa `green`**, com dois ou mais arquivos pendentes do executor. O RED segue por arquivo: ali cada um tem de falhar (mudou na emenda abaixo).
 - **Passa no lote** o arquivo cujo relatório foi gravado naquela execução, tem pelo menos um caso e nenhuma falha ou erro (contando o relatório das classes aninhadas). Se o comando sai diferente de zero e nenhum relatório acusa falha, ninguém passa por ele.
 - **Quem não passou no lote roda sozinho**, pelo `TESTE_<n>_COMANDO`, e vale esse resultado.
 - **Cache por arquivo**, como hoje, com a mesma assinatura: ligar o lote não refaz a prova dos RED.
@@ -132,6 +132,26 @@ Medido em outra instância, em Java: a etapa `green` levou 603 s com 3 arquivos,
 
 - **Relatório que serve a dois arquivos** (classes homônimas) não prova nenhum: os dois rodam sozinhos.
 - **Limite:** o teste que só passa por causa de outra classe do lote aparece no completo.
+
+#### Emenda (2026-12-29): lote também no RED, e relatório único
+
+Origem: uma instância com Flutter leu esta branch e mediu que a maior espera do papel `testes` é a primeira prova do RED, um arquivo por vez, que a versão acima mantinha. E o relatório por arquivo só existe no Maven e no Gradle: pytest, `node --test`, vitest e Flutter gravam um para a execução inteira, e ali o lote não servia nem no GREEN.
+
+- **RED:** o mesmo `TESTE_<n>_LOTE`. Vale pelo lote o arquivo com caso e `<failure>` próprios no relatório; o `<error>` só conta se o `TESTE_<n>_COMANDO` usa `--error-red`, como em quem roda sozinho. Arquivo que passa, só tem erro ou não aparece roda sozinho, e a mensagem é a de sempre. Execução interrompida (código a partir de 124) não prova ninguém. O motivo de cada falha vai para o `red-casos.txt`.
+- **Relatório único:** `TESTE_<n>_LOTE_RELATORIO` sem `{classe}` nem `{}`. O dono de cada caso sai do `classname` (caminho, ou módulo com pontos), do `file`, do nome da suíte ou, sem `classname`, do nome do caso, comparados do fim para o começo. Texto que serve a dois arquivos não prova nenhum. No GREEN, uma falha sem dono não deixa ninguém passar pelo lote.
+- **Sem opção nova:** quem já configurou o lote passa a usá-lo no RED. As provas guardadas continuam valendo.
+- **Limite:** o teste que só falha por causa de outro arquivo do lote conta como RED. O papel `testes` já viu cada caso novo falhar antes do commit, e o motivo fica no `red-casos.txt`, que o revisor lê.
+- **Fora:** rodar arquivos em paralelo (cada processo precisa do seu banco) e um conversor de Flutter no kit; o projeto grava o JUnit.
+
+Medido com Flutter, num clone, no commit de um RED real de 17 arquivos, com relatório único:
+
+  | Prova do RED, mesmos 17 arquivos | Tempo |
+  |---|---|
+  | Em lote | 170 s |
+  | Um a um | 770 s |
+  | Em lote, de novo | 166 s |
+
+  Os 17 falharam nas três execuções. Uma máquina só, com outro trabalho em curso (15% a 29% de CPU antes de começar). O ganho é maior que o do Maven porque ali quase todo o tempo era subir a ferramenta.
 
 ### 5.7 Classe base no commit do RED (parte C)
 
@@ -151,7 +171,7 @@ Em `verify.Tests.sh`, com a série de duas tasks que já existe:
 - a prova da correção não grava prova do completo: `verify.sh` sem opção, em seguida, roda a stack;
 - `publicada` (PR aberto), `PR_POR=task` e trilha enxuta: como hoje.
 
-Em `verifica-green.Tests.sh`, o lote: uma execução para vários arquivos; quem falha ou fica sem relatório roda sozinho; relatório antigo não conta; comando que sai diferente de zero sem falha nos relatórios não prova ninguém; classe aninhada que falha; uma chave sem a outra; um arquivo só não usa lote.
+Em `prova-lote.Tests.sh`, o lote no RED e o relatório único; em `red-junit.Tests.sh`, de quem é cada caso, com os formatos reais de pytest, node e vitest. Em `verifica-green.Tests.sh`, o lote: uma execução para vários arquivos; quem falha ou fica sem relatório roda sozinho; relatório antigo não conta; comando que sai diferente de zero sem falha nos relatórios não prova ninguém; classe aninhada que falha; uma chave sem a outra; um arquivo só não usa lote.
 
 `sh scripts/verify.sh` → `verify: OK`.
 

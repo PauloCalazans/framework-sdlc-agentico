@@ -9,7 +9,7 @@
 #   Reaproveitamento: <git-common-dir>/agentic/green-provados, "<árvore do HEAD> <assinatura do caminho de prova>
 #   <arquivo>" por linha. AGENTIC_VERIFY_SEM_CACHE=1 refaz.
 #   Lote (opcional): com TESTE_<n>_LOTE, dois ou mais arquivos do executor rodam num comando só, e o resultado de cada um
-#   vem do JUnit XML dele (TESTE_<n>_LOTE_RELATORIO). Só passa por ele quem tem relatório gravado ali, com caso e sem falha
+#   vem do JUnit XML (TESTE_<n>_LOTE_RELATORIO), um por arquivo ou um só. Só passa por ele quem tem caso gravado ali, sem falha
 #   nem erro (também nas classes aninhadas); quem não passa roda sozinho, e vale esse resultado.
 #   --correcao <commit>: a correção do fim da série, contra o commit do completo. Arquivos: os de teste, com asserção, que
 #   mudaram desde ele, e os citados na task em linhas "- Correção da série: <o quê> → test (existente): <arquivo>::<nome>".
@@ -134,18 +134,7 @@ passa_em() {
   echo "$prova_id: passa ($2) (ok)"
   prova_viu "$1"; guarda_green "$1" "$2"
 }
-for tipo in $(cut -f1 "$tmpd/pend" | grep -E '^[0-9]+$' | sort -n -u); do
-  [ -n "$(agentic_executor_campo "$tipo" LOTE)" ] || continue
-  awk -v n="$tipo" 'BEGIN { FS = "\t" } $1 == n { print substr($0, length($1) + 2) }' "$tmpd/pend" > "$tmpd/lote"
-  lote_n=$(wc -l < "$tmpd/lote" | tr -d ' ')
-  [ "$lote_n" -ge 2 ] || continue
-  prova_lote "$tipo" "$tmpd/lote" > "$tmpd/verdes"
-  while IFS= read -r f; do passa_em "$tipo" "$f"; done < "$tmpd/verdes"
-  echo "$prova_id: lote do executor $tipo: $(wc -l < "$tmpd/verdes" | tr -d ' ') de $lote_n arquivo(s); quem não passou nele roda sozinho"
-  # FILENAME, e não NR == FNR: com nenhum verde, o primeiro arquivo é vazio e os pendentes sumiriam.
-  awk -v n="$tipo" 'FILENAME == ARGV[1] { verde[n "\t" $0]; next } !($0 in verde)' "$tmpd/verdes" "$tmpd/pend" > "$tmpd/resto"
-  mv "$tmpd/resto" "$tmpd/pend"
-done
+prova_lotes "$tmpd/pend" green passa_em
 while IFS="$prova_tab" read -r tipo f; do
   ! prova_parado "$tipo" || continue
   prova_comando "$tipo" "$f"

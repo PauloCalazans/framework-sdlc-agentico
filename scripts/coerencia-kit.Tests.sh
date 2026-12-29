@@ -858,11 +858,13 @@ tl_espera 0 "verify: com o PR aberto, falta o completo" tem $v 'o PR já está a
 for f in $c $v; do tl_espera 0 "registro do completo em $f" tem $f 'completos-da-serie'; done
 for f in core/templates/pr.md README.md; do tl_espera 0 "o PR diz como a série fechou, em $f" tem $f 'VERIFY DA SÉRIE: OK'; done
 tl_espera 0 "pr: diz que a suíte não foi repetida" tem core/templates/pr.md 'suíte não repetida'
-for f in $c bootstrap/config.padrao bootstrap/entrevista.md README.md mecanismos/scripts/verifica-green.sh; do
+for f in $c bootstrap/config.padrao bootstrap/entrevista.md README.md mecanismos/scripts/verifica-green.sh mecanismos/scripts/verifica-red.sh; do
   tl_espera 0 "lote por executor em $f" tem $f 'TESTE_<n>_LOTE_RELATORIO'
 done
 tl_espera 0 "ciclo: quem não passa no lote roda sozinho" tem $c 'quem não passa no lote, ou não tem relatório, roda sozinho'
-tl_espera 0 "ciclo: o RED segue por arquivo" tem $c 'O RED segue por arquivo'
+tl_espera 0 "ciclo: o RED usa o mesmo lote" tem $c 'A prova do RED usa o mesmo lote: ali vale quem tem falha própria no relatório'
+for f in $c bootstrap/config.padrao; do tl_espera 1 "nada diz que o RED é sempre por arquivo, em $f" tem $f 'O RED segue'; done
+tl_espera 0 "config: relatório único do lote" tem bootstrap/config.padrao 'um só'
 
 # Classe base no commit do RED (docs/specs/2026-12-28-fim-da-serie-design.md, §5.7): a mensagem e o contrato dizem o mesmo.
 tl_espera 0 "verifica-red: diz para onde vai a classe base" tem mecanismos/scripts/verifica-red.sh 'classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):'

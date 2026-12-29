@@ -119,4 +119,56 @@ tl_espera 126 "junit --error-red: sem -- é uso inválido" sh "$dir/red-junit.sh
 tl_contem "uso:" "junit --error-red: explica o uso"
 tl_espera 126 "junit --error-red: sem comando é uso inválido" sh "$dir/red-junit.sh" --error-red "$r/out/*.xml" --
 
+# --lote: de quem é cada caso. Tabela "<xml>\t<arquivo>" (relatório de cada arquivo) ou "\t<arquivo>" e o XML único no fim.
+# Saída, por arquivo: "<casos> <failure> <error> <ambíguo>\t<arquivo>"; a última linha, sem arquivo, é o que não tem dono.
+d=$(mktemp -d)
+lote() { sh "$dir/red-junit.sh" --lote "$d/tab" "$d/casos." ${1:+"$d/$1"}; }
+dono() { tl_espera 0 "$1" lote "${4-u.xml}"; tl_contem "$2$(printf '\t')$3" "$1: $2 $3"; }
+printf '\t%s\n' backend/tests/a/test_x.py backend/tests/b/test_x.py backend/tests/b/test_y.py web/src/x.test.ts web/t/c.test.mjs > "$d/tab"
+cat > "$d/u.xml" <<'FIM'
+<testsuites name="pytest tests"><testsuite name="pytest" failures="1"><testcase classname="tests.a.test_x" name="ok" time="0.1" />
+<testcase classname="tests.a.test_x.TestX" name="p[a.b/c]"><failure message="assert 1 == 2&#10; x">self = &lt;x&gt;</failure></testcase>
+<testcase classname="tests.b.test_x" name="ok"/></testsuite></testsuites>
+FIM
+dono "lote pytest: classname dá o módulo" "2 1 0 0" backend/tests/a/test_x.py
+tl_contem "1 0 0 0$(printf '\t')backend/tests/b/test_x.py" "lote pytest: homônimo noutra pasta é outro arquivo"
+tl_contem "0 0 0 0$(printf '\t')backend/tests/b/test_y.py" "lote pytest: quem não aparece fica com zero"
+tl_espera 0 "lote: motivo guardado por arquivo" grep -qF 'red-junit: failure tests.a.test_x.TestX::p[a.b/c]: assert 1 == 2' "$d/casos.1"
+tl_espera 0 "lote: sem motivo para quem passou" sh -c "! [ -s '$d/casos.2' ]"
+# Erro de coleta: classname vazio, módulo no name.
+echo '<testsuite><testcase classname="" name="tests.b.test_y"><error message="collection failure">x</error></testcase></testsuite>' > "$d/u.xml"
+dono "lote pytest: erro de coleta tem dono" "1 0 1 0" backend/tests/b/test_y.py
+# Caminho absoluto do Windows no file, com describe aninhado (node --test).
+cat > "$d/u.xml" <<'FIM'
+<testsuites><testcase name="um" classname="test" file="C:\tmp\wt\web\t\c.test.mjs"/><testsuite name="g"><testcase name="dois" classname="test" file="C:\tmp\wt\web\t\c.test.mjs"><failure message="1 == 2"/></testcase></testsuite></testsuites>
+FIM
+dono "lote node: file absoluto" "2 1 0 0" web/t/c.test.mjs
+# Caminho relativo à subpasta no nome da suíte e no classname (vitest), e só no nome da suíte.
+echo '<testsuites><testsuite name="src/x.test.ts"><testcase classname="src/x.test.ts" name="a &gt; b"/><testcase classname="título" name="c"><failure/></testcase></testsuite></testsuites>' > "$d/u.xml"
+dono "lote vitest: caminho na suíte" "2 1 0 0" web/src/x.test.ts
+# Depois de fechada, a suíte não é mais dona.
+echo '<testsuites><testsuite name="src/x.test.ts"><testcase name="a"/></testsuite><testcase classname="título" name="c"><failure/></testcase></testsuites>' > "$d/u.xml"
+dono "lote: suíte fechada não é dona do caso seguinte" "1 0 0 0" web/src/x.test.ts
+tl_contem "1 1 0 0$(printf '\t')" "lote: o caso sem dono aparece à parte"
+# Falha da suíte, fora de caso, não é do último caso dela.
+echo '<testsuite name="pytest"><testcase classname="tests.b.test_y" name="a"/><error message="x"/></testsuite>' > "$d/u.xml"
+dono "lote: falha fora de caso não tem dono" "1 0 0 0" backend/tests/b/test_y.py
+tl_contem "0 0 1 0$(printf '\t')" "lote: falha fora de caso aparece à parte"
+# Só o nome do arquivo, que serve a dois: ninguém é dono, e os dois ficam marcados.
+echo '<testsuite name="p"><testcase classname="test_x" name="a"><failure/></testcase></testsuite>' > "$d/u.xml"
+dono "lote: nome que serve a dois é ambíguo" "0 0 0 1" backend/tests/a/test_x.py
+tl_contem "0 0 0 1$(printf '\t')backend/tests/b/test_x.py" "lote: ambíguo nos dois"
+# O texto impresso pelo teste não conta, nem abre suíte.
+echo '<testsuite><testcase classname="tests.b.test_y" name="a"><system-out><![CDATA[<failure/><testsuite name="src/x.test.ts"><testcase/>]]></system-out></testcase></testsuite>' > "$d/u.xml"
+dono "lote: CDATA não conta" "1 0 0 0" backend/tests/b/test_y.py
+# Um relatório por arquivo: tudo o que está nele é do arquivo; as classes aninhadas têm linha própria na tabela.
+echo '<testsuite name="com.x.AIT"><testcase classname="com.x.AIT" name="a"/></testsuite>' > "$d/a.xml"
+echo '<testsuite><testcase classname="z" name="b"><error type="java.lang.NullPointerException"/></testcase></testsuite>' > "$d/a\$Dentro.xml"
+printf '%s\t%s\n' "$d/a.xml" src/AIT.java "$d/a\$Dentro.xml" src/AIT.java "$d/nao-existe.xml" src/BIT.java > "$d/tab"
+dono "lote por arquivo: soma as aninhadas" "2 0 1 0" src/AIT.java ""
+tl_contem "0 0 0 0$(printf '\t')src/BIT.java" "lote por arquivo: sem relatório, zero"
+# O mesmo relatório para dois arquivos não prova nenhum.
+printf '%s\t%s\n' "$d/a.xml" src/a/AIT.java "$d/A.xml" src/b/AIT.java > "$d/tab"
+dono "lote por arquivo: relatório repetido é ambíguo" "0 0 0 1" src/a/AIT.java ""
+rm -rf "$d"
 tl_fim

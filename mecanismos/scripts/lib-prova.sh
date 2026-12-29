@@ -23,11 +23,10 @@ prova_confere_executores() {
     [ -n "$(agentic_executor_campo "$prova_n" COMANDO)" ] || agentic_falha "TESTE_${prova_n}_COMANDO vazio em agentic/config"
     prova_v=$(agentic_executor_campo "$prova_n" RC_RED)
     case $prova_v in *[!0-9]*) agentic_falha "TESTE_${prova_n}_RC_RED não numérico em agentic/config: $prova_v" ;; esac
-    # Lote: um relatório comum a todos daria por verde quem não rodou.
     prova_v=$(agentic_executor_campo "$prova_n" LOTE); prova_r=$(agentic_executor_campo "$prova_n" LOTE_RELATORIO)
     [ -n "$prova_v$prova_r" ] || continue
     case "$prova_v" in *"{classes}"*|*"{arquivos}"*) ;; *) agentic_falha "TESTE_${prova_n}_LOTE precisa citar {classes} ou {arquivos} em agentic/config" ;; esac
-    case "$prova_r" in *"{classe}"*|*"{}"*) ;; *) agentic_falha "TESTE_${prova_n}_LOTE_RELATORIO precisa de {classe} ou {} (um relatório por arquivo) em agentic/config" ;; esac
+    [ -n "$prova_r" ] || agentic_falha "TESTE_${prova_n}_LOTE_RELATORIO vazio em agentic/config: o JUnit XML do lote, um por arquivo ({classe} ou {}) ou um só"
   done
 }
 
@@ -268,43 +267,67 @@ prova_comando() {
   esac
 }
 
-# junit_verde <xml>: 0 se o relatório existe, tem caso e nem ele nem o das classes aninhadas (<nome>$<Dentro>.xml) traz
-# falha ou erro; 2 se algum traz; 1 nos outros casos.
-junit_verde() {
-  jv_casos=0
-  for jv_x in "$1" "${1%.xml}"'$'*.xml; do
-    [ -f "$jv_x" ] || continue
-    ! grep -qE '<(failure|error)([[:space:]/>]|$)' "$jv_x" || return 2
-    ! grep -qE '<testcase([[:space:]/>]|$)' "$jv_x" || jv_casos=1
-  done
-  [ -f "$1" ] && [ "$jv_casos" -eq 1 ]
-}
-
-# prova_lote <n> <lista>: roda o TESTE_<n>_LOTE com os arquivos da lista e imprime os que passaram. O relatório de cada um é
-# apagado antes: só conta o que esta execução gravou. Relatório que serve a mais de um arquivo (classes homônimas) não prova
-# nenhum deles. Código diferente de zero que nenhum relatório explica (compilação,
-# queda da JVM) não prova ninguém.
+# prova_lote <n> <lista> <green|red>: roda o TESTE_<n>_LOTE com os arquivos da lista e imprime "<ordem>\t<arquivo>" de cada um
+# provado: no GREEN, tem caso e nenhuma falha nem erro; no RED, tem caso e falha (o erro só conta se o COMANDO do executor usa
+# --error-red). As falhas de cada um ficam em $prova_tmp/lote.<ordem>. O relatório, um por arquivo ({classe} ou {}) ou um só
+# para todos, é apagado antes: só conta o que esta execução gravou. Relatório que serve a mais de um arquivo não prova nenhum
+# deles. No GREEN, falha sem dono, ou código diferente de zero que nenhuma falha explica (compilação, queda da JVM), não prova
+# ninguém; no RED, execução interrompida (código a partir de 124) também não.
 prova_lote() {
   pl_modelo=$(agentic_executor_campo "$1" LOTE); pl_rel=$(agentic_executor_campo "$1" LOTE_RELATORIO)
-  pl_arqs=""; pl_classes=""; : > "$prova_tmp/relatorios"
+  pl_arqs=""; pl_classes=""; pl_unico=""; : > "$prova_tmp/tabela"
+  case "$pl_rel" in *"{classe}"*|*"{}"*) ;; *) pl_unico=$prova_wt/$pl_rel; rm -f "$pl_unico" ;; esac
   while IFS= read -r pl_f; do
-    pl_c=$(classe_jvm "$prova_wt/$pl_f" "$pl_f")
+    # A classe custa quatro processos por arquivo: só quando o comando ou o relatório a cita.
+    case "$pl_modelo$pl_rel" in *"{classe"*) pl_c=$(classe_jvm "$prova_wt/$pl_f" "$pl_f") ;; *) pl_c="" ;; esac
     pl_arqs="$pl_arqs${pl_arqs:+ }$(aspas "$pl_f")"; pl_classes="$pl_classes${pl_classes:+,}$pl_c"
-    pl_x=$prova_wt/$(troca "$(troca "$pl_rel" '{classe}' "$pl_c")" '{}' "$pl_f")
-    rm -f "$pl_x" "${pl_x%.xml}"'$'*.xml
-    printf '%s\t%s\n' "$pl_x" "$pl_f" >> "$prova_tmp/relatorios"
+    pl_x=""
+    if [ -z "$pl_unico" ]; then
+      pl_x=$prova_wt/$(troca "$(troca "$pl_rel" '{classe}' "$pl_c")" '{}' "$pl_f")
+      rm -f "$pl_x" "${pl_x%.xml}"'$'*.xml
+    fi
+    printf '%s\t%s\n' "$pl_x" "$pl_f" >> "$prova_tmp/tabela"
   done < "$2"
   pl_cmd=$(troca "$pl_modelo" '{classes}' "$(aspas "$pl_classes")")
   pl_cmd=$(troca "$pl_cmd" '{kit}' "$(aspas "$agentic_scripts")")
   pl_cmd=$(troca "$pl_cmd" '{arquivos}' "$pl_arqs")
-  # Sem diferença de maiúsculas: no Windows e no macOS, é o mesmo arquivo.
-  awk -F '\t' '{ k = tolower($1); n[k]++; r[NR] = $1; f[NR] = $2; c[NR] = k }
-    END { for (i = 1; i <= NR; i++) print (n[c[i]] > 1 ? "repetido" : "so") "\t" r[i] "\t" f[i] }' "$prova_tmp/relatorios" > "$prova_tmp/relatorios.u"
-  prova_executa "lote" "executor $1: $pl_classes" "$pl_cmd"
-  pl_falha=0; : > "$prova_tmp/lote-verdes"
-  while IFS="$prova_tab" read -r pl_u pl_x pl_f; do
-    junit_verde "$pl_x"
-    case $?$pl_u in 0so) printf '%s\n' "$pl_f" >> "$prova_tmp/lote-verdes" ;; 2*) pl_falha=1 ;; esac
-  done < "$prova_tmp/relatorios.u"
-  [ "$prova_rc" -ne 0 ] && [ "$pl_falha" -eq 0 ] || cat "$prova_tmp/lote-verdes"
+  prova_executa "lote" "executor $1: $(tr '\n' ' ' < "$2")" "$pl_cmd"
+  [ "$3" = green ] || [ "$prova_rc" -lt 124 ] || return 0
+  # Classes aninhadas: o relatório delas (<nome>$<Dentro>.xml) é do mesmo arquivo.
+  cp "$prova_tmp/tabela" "$prova_tmp/tabela.t"
+  [ -n "$pl_unico" ] || while IFS="$prova_tab" read -r pl_x pl_f; do
+    for pl_d in "${pl_x%.xml}"'$'*.xml; do [ ! -f "$pl_d" ] || printf '%s\t%s\n' "$pl_d" "$pl_f" >> "$prova_tmp/tabela.t"; done
+  done < "$prova_tmp/tabela"
+  pl_erro=0
+  case "$(agentic_executor_campo "$1" COMANDO)" in *--error-red*) pl_erro=1 ;; esac
+  sh "$agentic_scripts/red-junit.sh" --lote "$prova_tmp/tabela.t" "$prova_tmp/lote." ${pl_unico:+"$pl_unico"} > "$prova_tmp/contas" || return 0
+  awk -F '\t' -v m="$3" -v rc="$prova_rc" -v erro="$pl_erro" '
+    { split($1, c, " "); f[NR] = $2; ruim = c[2] + c[3]; falhas += ruim
+      if ($2 == "") { sem_dono = ruim; next }
+      ok[NR] = c[1] && !c[4] && (m == "red" ? c[2] || (erro && c[3]) : !ruim) }
+    END { if (m == "green" && (sem_dono || (rc && !falhas))) exit
+      for (i = 1; i <= NR; i++) if (ok[i]) print i "\t" f[i] }' "$prova_tmp/contas"
+}
+
+# prova_lotes <pendentes> <green|red> <função>: o lote de cada executor que o tem, com dois ou mais arquivos pendentes. Chama a
+# função com <tipo> <arquivo> para cada provado (a saída dela é a do arquivo: prova_saida) e tira os provados dos pendentes.
+prova_lotes() {
+  for pl_t in $(cut -f1 "$1" | grep -E '^[0-9]+$' | sort -n -u); do
+    [ -n "$(agentic_executor_campo "$pl_t" LOTE)" ] || continue
+    awk -v n="$pl_t" 'BEGIN { FS = "\t" } $1 == n { print substr($0, length($1) + 2) }' "$1" > "$prova_tmp/lote"
+    pl_n=$(wc -l < "$prova_tmp/lote" | tr -d ' ')
+    [ "$pl_n" -ge 2 ] || continue
+    prova_lote "$pl_t" "$prova_tmp/lote" "$2" > "$prova_tmp/lote-ok"
+    pl_guarda=$prova_saida; : > "$prova_tmp/lote-fora"
+    while IFS="$prova_tab" read -r pl_k pl_f; do
+      prova_saida=$prova_tmp/lote.$pl_k
+      "$3" "$pl_t" "$pl_f"; prova_viu "$pl_t"
+      printf '%s\t%s\n' "$pl_t" "$pl_f" >> "$prova_tmp/lote-fora"
+    done < "$prova_tmp/lote-ok"
+    prova_saida=$pl_guarda
+    pl_ok=$(wc -l < "$prova_tmp/lote-ok" | tr -d ' '); pl_resto=""
+    [ "$pl_ok" -eq "$pl_n" ] || pl_resto="; quem não foi provado nele roda sozinho"
+    echo "$prova_id: lote do executor $pl_t: $pl_ok de $pl_n arquivo(s) provados numa execução$pl_resto"
+    prova_tira "$1" "$prova_tmp/lote-fora"
+  done
 }
