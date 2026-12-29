@@ -93,11 +93,14 @@ tl_espera 0 "dependência: citado de nome maior passa" vr
 tl_espera 0 "dependência: o nome maior não se perde no menor" rodaram tests/conftest.py $a tests/test_a_b.py tests/x_test.go
 
 # RED: teste que lê documentação depende dela; os outros não.
-prepara; teste $a '# rota "/docs", que não é a pasta'; teste $b '# le docs/guia.md'; teste $c '# Path("..", "docs")'; mkdir -p "$r/docs"; echo um > "$r/docs/guia.md"; commita "$r" "test(red): doc"
+prepara; teste $a '# rota "/docs", que não é a pasta'; teste $b '# le docs/guia.md'; teste tests/test_p.py '# le agentic/projeto/x.md'; teste $c '# Path("..", "docs")'; mkdir -p "$r/docs"; echo um > "$r/docs/guia.md"; commita "$r" "test(red): doc"
 tl_espera 0 "doc: falham" vr; : > "$cont"
+printf '\nNota.\n' >> "$r/$t1"; emenda "$r"
+tl_espera 0 "doc: emenda na task passa" vr
+tl_espera 0 "doc: a task só refaz quem cita agentic/projeto" rodaram tests/test_p.py
 echo dois >> "$r/docs/guia.md"; emenda "$r"
 tl_espera 0 "doc: emenda passa" vr
-tl_espera 0 "doc: só quem cita docs/ roda; a rota /docs não conta" rodaram $b $c
+tl_espera 0 "doc: só quem cita docs/ roda; a rota /docs não conta" rodaram $b $c tests/test_p.py
 # O apoio, com ou sem asserção, a produção e a configuração que citam a documentação levam todos; a task, não.
 for q in "tests/apoio.sh:# le docs/guia.md" "tests/apoio.sh:# assert_igual docs/guia.md" "src/f.sh:# cat docs/guia.md" "pom.xml:dir: docs"; do
   prepara; echo "${q#*:}" >> "$r/${q%%:*}"; mkdir -p "$r/docs"; echo um > "$r/docs/guia.md"
@@ -117,6 +120,12 @@ echo 1 > "$r/docs/taxa.txt"; emenda "$r"
 tl_espera 1 "doc na produção: o RED que passou a passar bloqueia" vr
 tl_contem "PASSAVAM" "doc na produção: explica"
 tl_espera 0 "bloqueio: não sobra o red-casos de outra prova" sh -c "[ ! -e '$r/agentic/.estado/red-casos.txt' ]"
+
+# Erro de vínculo para antes da prova: o red-casos da execução anterior também não fica.
+prepara; teste $a; commita "$r" "test(red): a"; vr >/dev/null 2>&1
+printf -- '- CA2 (R1): dois → test: tests/nao_existe.py::x\n' >> "$r/$t1"; commita "$r" "docs: task"
+tl_espera 1 "vínculo: bloqueia" vr
+tl_espera 0 "vínculo: não sobra o red-casos anterior" sh -c "[ ! -e '$r/agentic/.estado/red-casos.txt' ]"
 
 # git grep que falha não é "ninguém cita": sem chave, prova de novo.
 prepara; tres; vr >/dev/null 2>&1; : > "$cont"; echo '# retoque' >> "$r/$b"; emenda "$r"

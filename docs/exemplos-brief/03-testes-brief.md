@@ -30,7 +30,7 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 - Nenhum (só arquivos novos): `## Impacto` do design aprovado, sem linha para a task 001.
 
 ## Comandos
-- Antes do commit, só os casos novos: `<comando de um caso do AGENTS.md> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
+- Antes do commit, só os casos novos: `<comando de um caso só, da stack do projeto> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
 - Antes de entregar: `sh agentic/mecanismos/scripts/verifica-red.sh` verde; a prova do RED é sua (o verify completo não: depois do RED a stack fica vermelha por construção).
 - Proibido: tocar em src/, rodar o verify.sh, ler código de dependência, git push.
 

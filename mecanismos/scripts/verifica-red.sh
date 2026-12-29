@@ -376,6 +376,7 @@ trap 'prova_fecha; rm -rf "$tmpd"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 prova_inicia agentic/.estado/verifica-red.log "$tmpd"
+rm -f agentic/.estado/red-casos.txt 2>/dev/null # o de outra execução não explica esta
 
 prova_tocados "$reds" > "$tmpd/tocados" || agentic_falha "falha ao listar arquivos dos commits test(red):"
 
@@ -509,7 +510,7 @@ guarda_prova() {
 # guarda_casos <sha> <arquivo> <assinatura>: guarda, com o sha e com a chave de conteúdo em prova_ch, em <cache>/red-casos os casos que falharam e o motivo ("red-junit: failure
 # <caso>: <motivo>" na saída; sem isso, as últimas linhas dela). A linha sem texto abre o registro: a prova refeita o recomeça.
 guarda_casos() {
-  [ -n "$cache_arq" ] && [ -n "$3" ] || return 0
+  [ -n "$cache_arq" ] && [ -n "$3" ] && mkdir -p "$cache_dir" 2>/dev/null || return 0
   GC_F=$2 GC_K="$1 $prova_ch" awk -v s="$3" '{ gsub(/\r/, ""); gsub(/\t/, " ") }
     /^red-junit: (failure|error) / { sub(/^red-junit: /, ""); caso[++n] = $0; next }
     /[^ ]/ && !/^red-(junit|saida): / { fim[++m] = substr($0, 1, 300) }
@@ -572,7 +573,6 @@ anota_provado() { printf '%s\t%s\t%s\t%s\n' "$curto" "$c" "$prova_sig" "$1" >> "
 
 status=0
 : > "$tmpd/provados"
-rm -f agentic/.estado/red-casos.txt 2>/dev/null # o de outra execução não explica esta
 lista=$tmpd/lista
 pend=$tmpd/pend
 marcador_erro="(git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"

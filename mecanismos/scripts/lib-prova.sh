@@ -102,13 +102,16 @@ prova_conteudo() {
   git -c core.quotepath=off grep -I -l -E -e "docs[/\\\\]|(^|[^A-Za-z0-9_/-]|[^\"']/)docs(\$|[^A-Za-z0-9_-])|agentic[\"'/\\\\, ]+projeto" \
     "$1" > "$prova_tmp/le-doc" 2>/dev/null
   [ $? -le 1 ] || return 1
+  git -c core.quotepath=off grep -I -l -E -e "agentic[\"'/\\\\, ]+projeto" "$1" > "$prova_tmp/le-projeto" 2>/dev/null
+  [ $? -le 1 ] || return 1
   rm -rf "$prova_tmp/partes"; mkdir "$prova_tmp/partes" || return 1
   PC_P=$1 awk -F '\t' -v base="$prova_tmp/partes/base" -v docs="$prova_tmp/partes/docs" -v tarefa="$prova_tmp/partes/tarefa" '
     BEGIN { p = length(ENVIRON["PC_P"]) + 2; printf "" > base; printf "" > docs; printf "" > tarefa }
     FILENAME ~ /nomes$/ { stem[$2] = $1; next }
     FILENAME ~ /citacoes$/ { f = substr($1, p); t = substr($0, length($1) + 2)
       for (x in stem) if (x != f && !(x in citado) && index(t, stem[x])) citado[x]; next }
-    FILENAME ~ /le-doc$/ { ledoc[substr($0, p)]; next }
+    FILENAME ~ /le-doc$/ { ledoc[substr($0, p)] = 1; next }
+    FILENAME ~ /le-projeto$/ { ledoc[substr($0, p)] = 2; next }
     FILENAME ~ /arvore$/ { f = $2; split($1, m, " ")
       if (f ~ /^agentic\/projeto\/(.*\/)?tasks\//) { print > tarefa; next }
       if (f ~ /^(docs|agentic\/projeto)\//) { print > docs; next }
@@ -117,8 +120,8 @@ prova_conteudo() {
       print > base
       if ((f in ledoc) && f !~ /\.md$/ && (f == "agentic/config" || f !~ /^(agentic|\.claude|\.agents|\.codex|\.github)\//)) todos = 1
       next }
-    $1 != "s" && ($2 in blob) { print $2 "\t" blob[$2] "\t" (($2 in ledoc) ? 2 : todos + 0) }
-  ' "$prova_tmp/nomes" "$prova_tmp/citacoes" "$prova_tmp/le-doc" "$prova_tmp/arvore" "$3" > "$prova_tmp/blobs" || return 1
+    $1 != "s" && ($2 in blob) { print $2 "\t" blob[$2] "\t" (($2 in ledoc) && ledoc[$2] > todos ? ledoc[$2] : todos + 0) }
+  ' "$prova_tmp/nomes" "$prova_tmp/citacoes" "$prova_tmp/le-doc" "$prova_tmp/le-projeto" "$prova_tmp/arvore" "$3" > "$prova_tmp/blobs" || return 1
   pc_h=$(cd "$prova_tmp/partes" && git hash-object --no-filters -- base docs tarefa) || return 1
   pc_h=$(printf '%s' "$pc_h" | tr -s '\r\n' '  ')
   awk -F '\t' -v h="$pc_h" 'BEGIN { split(h, x, " ") }
