@@ -82,7 +82,7 @@ red-unico)
   echo '#' >> "$r/$a"; echo '#' >> "$r/$b"; commita "test(red): dois"; git -C "$r" rm -q --cached t.xml
   tl_espera 0 "red: relatório velho não conta" vr
   tl_espera 0 "red: relatório velho, os dois rodam sozinhos" rodaram lote $a $b
-  prepara "$unico; exit 130" t.xml
+  prepara "$unico; cp t.xml o.xml; exit 130" t.xml
   teste test_a 1; teste test_b 1; commita "test(red): dois"
   tl_espera 0 "red: lote interrompido não prova" vr
   tl_espera 0 "red: lote interrompido, os dois rodam sozinhos" rodaram lote $a $b
@@ -134,16 +134,20 @@ green)
   tl_espera 1 "green: quem falha bloqueia" vg
   tl_contem "$c falha" "green: nomeia quem falha"
   tl_contem "já provado ($a) (ok)" "green: o que o lote provou vale pelo conteúdo"
-  # A ferramenta parou na primeira falha: quem ficou com caso pulado não passou.
-  prepara "$unico; echo \"<testsuite><testcase classname=\\\"tests.test_a\\\"><failure/></testcase><testcase classname=\\\"tests.test_b\\\"/><testcase classname=\\\"tests.test_b\\\"><skipped/></testcase></testsuite>\" > t.xml; exit 1" t.xml
+  # A ferramenta parou na primeira falha, e o relatório não traz o que deixou de rodar: ninguém passa por ele.
+  prepara "$unico; echo \"<testsuite><testcase classname=\\\"tests.test_a\\\"><failure/></testcase><testcase classname=\\\"tests.test_b\\\"/></testsuite>\" > t.xml; exit 1" t.xml
   teste test_a 1; teste test_b 1; commita "test(red): dois"
   sed -i 's/echo 0/echo 1/' "$r/app/f.sh"; commita "feat(green): um"
-  tl_espera 0 "green: caso pulado depois de uma falha" vg
-  tl_espera 0 "green: caso pulado, roda sozinho" rodaram lote $a $b
+  tl_espera 0 "green: uma falha no lote" vg
+  tl_espera 0 "green: uma falha no lote, todos rodam sozinhos" rodaram lote $a $b
+  # Caminho que sai do worktree, ou com *: o kit apaga o relatório, e não pode apagar o dos outros.
   prepara "$unico" 'rel/*.xml'
   teste test_a 1; teste test_b 1; commita "test(red): dois"
-  tl_espera 1 "lote com * no relatório bloqueia" vr
-  tl_contem "TESTE_1_LOTE_RELATORIO com * ou ?" "lote com * no relatório: diz a chave"
+  for x in 'rel/*.xml' '../x.xml' 'rel/../../{classe}.xml' '/tmp/x.xml' 'C:/x.xml'; do
+    sed -i "s#^TESTE_1_LOTE_RELATORIO=.*#TESTE_1_LOTE_RELATORIO='$x'#" "$r/agentic/config"
+    tl_espera 1 "relatório do lote em $x bloqueia" vr
+    tl_contem "TESTE_1_LOTE_RELATORIO inválido" "relatório do lote em $x: diz a chave"
+  done
   # Falha que não se sabe de quem é: ninguém passa pelo lote.
   prepara "$unico; echo \"<testsuite><testcase classname=\\\"tests.test_a\\\"/><testcase classname=\\\"tests.test_b\\\"/><testcase classname=\\\"outro\\\"><failure/></testcase></testsuite>\" > t.xml; exit 1" t.xml
   teste test_a 1; teste test_b 1; commita "test(red): dois"

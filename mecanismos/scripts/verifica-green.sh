@@ -9,8 +9,8 @@
 #   Reaproveitamento: <git-common-dir>/agentic/green-provados, "<árvore do HEAD> <assinatura do caminho de prova>
 #   <arquivo>" por linha. AGENTIC_VERIFY_SEM_CACHE=1 refaz.
 #   Lote (opcional): com TESTE_<n>_LOTE, dois ou mais arquivos do executor rodam num comando só, e o resultado de cada um
-#   vem do JUnit XML (TESTE_<n>_LOTE_RELATORIO), um por arquivo ou um só. Só passa por ele quem tem caso gravado ali, sem falha
-#   nem erro (também nas classes aninhadas); quem não passa roda sozinho, e vale esse resultado.
+#   vem do JUnit XML (TESTE_<n>_LOTE_RELATORIO), um por arquivo ou um só. Só passa por ele quem tem caso gravado ali, e
+#   se nada falhou no lote; quem não passa roda sozinho, e vale esse resultado.
 #   --correcao <commit>: a correção do fim da série, contra o commit do completo. Arquivos: os de teste, com asserção, que
 #   mudaram desde ele, e os citados na task em linhas "- Correção da série: <o quê> → test (existente): <arquivo>::<nome>".
 #   Base da task: AGENTIC_BASE_TASK (exportada pelo verify.sh) ou a divergência com a **Base:** (agentic_base_da_task).

@@ -162,12 +162,12 @@ verde "$r" dois 9
 tl_espera 1 "lote: um que falha bloqueia" vg "$r"
 tl_contem "tests/t_dois.sh falha" "lote: nomeia quem falha"
 tl_contem "esperado 2, obtido 9" "lote: mostra a saída de quem falha, rodado sozinho"
-tl_contem "passa (tests/t_tres.sh) (ok)" "lote: quem passou no lote vale"
-tl_espera 0 "lote: só quem falhou roda sozinho" sozinhos 1
+tl_contem "passa (tests/t_tres.sh) (ok)" "lote: os outros passam sozinhos"
+tl_espera 0 "lote: com uma falha, os três rodam sozinhos" sozinhos 3
 # Classe que só falha junto das outras: vale o resultado dela sozinha.
 lote "$roda_lote; echo \"<testcase/><error/>\" > rel/tests/t_dois.sh.xml; exit 1"
 tl_espera 0 "lote: quem só falha junto passa sozinho" vg "$r"
-tl_espera 0 "lote: só ele roda sozinho" rodou tests/t_dois.sh 1
+tl_espera 0 "lote: ele roda sozinho" rodou tests/t_dois.sh 1
 # Sem relatório, relatório sem caso, relatório velho (versionado) que o lote não regravou, classe aninhada que falha.
 lote "$roda_lote; rm rel/tests/t_dois.sh.xml; echo \"<testsuite/>\" > rel/tests/t_tres.sh.xml; echo \"<testcase/><failure/>\" > \"rel/tests/t_velho.sh\\\$Dentro.xml\"; exit 1"
 tl_espera 0 "lote: sem relatório, sem caso ou com aninhada falhando, roda sozinho" vg "$r"

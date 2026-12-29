@@ -66,7 +66,7 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      do vitest e o do jest-junit com addFileAttribute="true"; conversor próprio (Flutter) grava o caminho do
 #                      arquivo no nome da suíte. O do node --test não serve: não diz qual arquivo rodou. No RED, vale pelo lote
 #                      quem tem caso e falha (<error> também, se o COMANDO usa --error-red);
-#                      no GREEN, quem tem caso e nenhuma falha. Os outros rodam sozinhos pelo TESTE_<n>_COMANDO, e vale esse
+#                      no GREEN, quem tem caso, se nada falhou no lote. Os outros rodam sozinhos pelo TESTE_<n>_COMANDO, e vale esse
 #                      resultado.
 # Exemplo — um executor de arquivo e um por módulo:
 #   TESTE_1_PADROES="frontend/src/*.spec.ts"

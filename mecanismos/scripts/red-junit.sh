@@ -14,9 +14,9 @@
 # red-junit.sh --lote <tabela> <prefixo> [<xml>] — uso do lib-prova.sh (prova em lote): não roda nada, diz de que arquivo é cada caso.
 # Tabela: "<xml>\t<arquivo>" (relatório de cada arquivo) ou "\t<arquivo>", com o <xml> único no fim. No único, as pistas são o file, o
 # classname (caminho; em Python, Dart e JVM, também o módulo com pontos) e o nome da suíte; sem classname, o do caso (erro de
-# coleta do pytest). Têm de apontar o mesmo arquivo: discordando, o caso fica sem dono e os arquivos, ambíguos. O node --test não
+# coleta do pytest). O file de fora do lote deixa o caso sem dono. As pistas têm de apontar o mesmo arquivo: discordando, o caso fica sem dono e os arquivos, ambíguos. O node --test não
 # serve (classname "test"): o file dele é onde o test() foi escrito, e não o arquivo que rodou.
-# Imprime "<casos> <failure> <error> <1 se ambíguo> <pulados>\t<arquivo>", na ordem da tabela, e por último, sem arquivo, o que não
+# Imprime "<casos> <failure> <error> <1 se ambíguo>\t<arquivo>", na ordem da tabela, e por último, sem arquivo, o que não
 # tem dono; grava em <prefixo><ordem> as linhas dos casos que falharam. Ambíguo: não prova nada.
 # Limite declarado: o Gradle grava como <failure> também a exceção lançada no corpo do teste, e o --error-red
 # deixa o Surefire igual; nos dois, ver se o teste falha pelo motivo certo é dever do `testes` e do revisor.
@@ -84,8 +84,10 @@ rj_le() {
       if (dono_xml[tolower(FILENAME)] != "") return dono_xml[tolower(FILENAME)]
       c = decod(atr(r, "classname")); if (c == "test") return ""
       eleito = ""; briga = 0
-      junta(acha(decod(atr(r, "file")), "c")); junta(acha(c, "c")); junta(acha(c, "m"))
-      for (i = nivel; i > 0; i--) if ((q = acha(s_file[i], "c")) != "" || (q = acha(s_nome[i], "c")) != "") { junta(q); break }
+      q = decod(atr(r, "file"))
+      if (q != "" && (eleito = acha(q, "c")) == "") return ""
+      junta(acha(c, "c")); junta(acha(c, "m"))
+      for (i = nivel; i > 0; i--) { junta(acha(s_file[i], "c")); junta(acha(s_nome[i], "c")) }
       if (c == "") junta(acha(decod(atr(r, "name")), "m"))
       return briga ? "" : eleito }
     function mostra(   c, caso) {
@@ -112,7 +114,6 @@ rj_le() {
     lote != "" && $1 ~ /^testsuite([\/>]|$)/ { if ($0 !~ /\/>[ \t\n]*$/) { nivel++; s_file[nivel] = decod(atr($0, "file")); s_nome[nivel] = decod(atr($0, "name")) }
       next }
     lote != "" && /^\/testsuite[ \t\n]*>/ { nivel--; next }
-    lote != "" && $1 ~ /^skipped([\/>]|$)/ { pulado[dono]++; next }
     $1 ~ /^(failure|error)([\/>]|$)/ { mostra(); tipo = ($1 ~ /^f/ ? "failure" : "error"); n[tipo, dono]++; motivo = limpa(atr($0, "message"))
       if (motivo == "") { t = $0; if (sub(/^[^>]*>/, "", t)) motivo = limpa(t) }
       next }
@@ -121,7 +122,7 @@ rj_le() {
       arq[nf + 1] = ""
       for (k = 1; k <= nf + 1; k++) { f = arq[k]
         printf "%s", txt[f] > (ENVIRON["RJ_CASOS"] k); close(ENVIRON["RJ_CASOS"] k)
-        print nc[f] + 0, n["failure", f] + 0, n["error", f] + 0, (f in ambiguo) " " pulado[f] + 0 "\t" f } }' "$@" </dev/null
+        print nc[f] + 0, n["failure", f] + 0, n["error", f] + 0, (f in ambiguo) "\t" f } }' "$@" </dev/null
 }
 if [ "${1-}" = "--lote" ]; then
   RJ_TABELA=$2 RJ_CASOS=$3
