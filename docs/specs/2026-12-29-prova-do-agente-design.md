@@ -111,4 +111,4 @@ Com 5.2, o pré-PR passa a custar a suíte do projeto. O que cabe ao kit:
 - Quebra fora da área da task aparece só no fim da série.
 - O GREEN da task é a palavra do `dev`, com a saída no relatório, até o completo.
 - Se o `dev` pular o primeiro ato, nada bloqueia na task: o fim da série prova, e a espera aparece lá. A linha do `verify.sh --rapido` mostra quantos arquivos faltam.
-- A prova no lugar usa o ambiente do agente: sobra local pode fazer um teste falhar por outro motivo. O motivo fica no `red-casos.txt`, que o `dev` e o revisor leem.
+- A prova no lugar usa o ambiente do agente: sobra local (banco velho, `.env`, compilação antiga) pode fazer um teste falhar por outro motivo, e o preparo não roda: com o ambiente fora do ar, a exceção gravada como `<failure>` (Gradle, ou conexão aberta no corpo do teste) conta como RED. O motivo fica no `red-casos.txt`, que o `dev` e o revisor leem.

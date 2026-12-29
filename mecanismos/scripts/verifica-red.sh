@@ -702,7 +702,7 @@ esta_no_red() {
 # os dois (red-junit.sh, red-saida.sh ou a do projeto) imprimiu o resumo dela, "red-<nome>: … -> <código>".
 conclui() { [ -n "$1" ] && [ "$prova_rc" -eq "$1" ] && grep -qE "^red-[a-z0-9-]+: .*-> *$1[[:space:]]*\$" "$prova_saida"; }
 # so_erro <n>: a falha é só <error> (--error-red) e o executor tem preparo: na própria árvore, pode ser o ambiente. Sem preparo,
-# a cópia não diria nada a mais.
+# vale: a cópia também pode não ter o ambiente, e a sobra local é limite aceito.
 so_erro() {
   [ -n "$(agentic_executor_campo "$1" PREPARO)" ] && grep -q '^red-junit: error ' "$prova_saida" \
     && ! grep -q '^red-junit: failure ' "$prova_saida"

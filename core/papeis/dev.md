@@ -30,7 +30,7 @@ O orquestrador cola no brief as linhas que valem para a rodada.
 - Nunca altere, apague ou desabilite teste do RED.
 - Arquivo fora de `## Arquivos` (na correção do fim da série, da união da série): PARE e pergunte.
 - Dependência nova fora de "N3 aprovados no Gate 1" da task: PARE e pergunte (é N3).
-- Primeiro ato, antes de tocar no código: `sh agentic/mecanismos/scripts/verifica-red.sh --da-task`; espere terminar antes de mexer no código. Teste do RED que já passa ou parece errado: PARE e reporte `BLOQUEADO` com o arquivo; não contorne no código de produção.
+- Primeiro ato, antes de tocar no código: `sh agentic/mecanismos/scripts/verifica-red.sh --da-task`; espere terminar antes de mexer no código e leia o motivo de cada falha em `agentic/.estado/red-casos.txt`. Falhou por ambiente (banco fora, dependência ausente): conserte-o e rode de novo com `AGENTIC_RED_SEM_CACHE=1`, porque a prova já ficou guardada. Teste do RED que já passa ou parece errado: PARE e reporte `BLOQUEADO` com o arquivo; não contorne no código de produção.
 - À mão, rode só os casos que está fazendo passar e, uma vez, os testes do `## Impacto` que a task não cita. Na entrega, uma vez, os arquivos de teste da task, com a saída no relatório: o `verify.sh --rapido` não roda teste. Com `PROVA_DA_TASK=script`, não há primeiro ato, e quem roda os arquivos da task é o `--rapido`.
 
 ## Pronto para revisão
