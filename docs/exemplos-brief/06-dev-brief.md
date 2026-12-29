@@ -16,7 +16,7 @@ src/pedidos/criar_pedido.*, src/pedidos/desconto.*, src/pedidos/erros.*. Nunca t
 - CA2 — humano:2026-11-06 N2. R-1 — `## Rulings` da task.
 
 ## Nunca faz
-- Teste do RED parece errado: PARE e reporte `BLOQUEADO`; não contorne no código de produção.
+- Teste do RED que já passa ou parece errado: PARE e reporte `BLOQUEADO`; não contorne no código de produção.
 - Nunca altere, apague ou desabilite teste do RED.
 - Arquivo fora de `## Arquivos`: PARE e pergunte.
 - Dependência nova: PARE e pergunte (é N3).
@@ -30,7 +30,7 @@ src/pedidos/criar_pedido.*, src/pedidos/desconto.*, src/pedidos/erros.*. Nunca t
 
 ## Comandos
 - A cada passo, só o caso que está fazendo passar: `<comando de um caso só, da stack do projeto> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
-- No fim: `sh agentic/mecanismos/scripts/verify.sh --rapido 2>&1 | tail -20` (VERIFY RÁPIDO: OK); o completo é do revisor `diff` e do orquestrador antes do PR.
+- No fim: os arquivos de teste da task, uma vez, com a saída no relatório, e `sh agentic/mecanismos/scripts/verify.sh --rapido 2>&1 | tail -20` (VERIFY DA TASK: OK); o completo é do orquestrador, antes do PR.
 - Proibido: tocar em tests/, ler código de dependência, git push.
 
 ## Teto

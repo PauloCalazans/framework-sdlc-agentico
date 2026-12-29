@@ -5,6 +5,11 @@ BRANCHES_PROTEGIDAS="main master"
 # PR por task ou por intent: "task" = um PR por task; "intent" = um PR por spec, com as tasks numa série de branches
 # empilhadas, só com plataforma de PR (agentic/processo/ciclo.md, "PR por intent"). Ausente ou vazio = task.
 PR_POR="task"
+# Quem prova os testes dentro da task (agentic/processo/ciclo.md, "Prova do agente"). agente = o dev os vê falhar antes de
+# codar (verifica-red.sh --da-task) e passar na entrega; o verify --rapido e o --revisor não rodam teste numa task, e o completo
+# prova o RED que faltar. script = o verify da task roda os testes dela. Ausente ou vazio = agente. Com agente, VERIFY_REVISOR e
+# CMD_VERIFY_RAPIDO só valem em branch sem task (trilha rápida).
+PROVA_DA_TASK="agente"
 # Comando que roda build + lint + testes + arquitetura da stack (usado pelo verify.sh).
 # Rode todas as partes mesmo quando uma falha, e saia diferente de zero no fim: parar na primeira esconde os defeitos das
 # outras, e cada um custa um completo. Ex.: CMD_VERIFY_STACK='rc=0; npm run lint || rc=1; npm test || rc=1; exit $rc'
@@ -12,6 +17,9 @@ PR_POR="task"
 # parte foi até o fim.)
 # Comando com $ vai entre aspas simples (troque as duplas da linha abaixo), para o $ chegar a ele:
 # com aspas duplas, o $rc some e o completo sai sempre verde.
+# É ele que decide a espera antes do PR. Se a ferramenta roda a suíte em paralelo (pytest -n auto, jest --maxWorkers, forks do
+# Surefire, --parallel do Gradle), ligue aqui. Teste com banco exige um banco, ou schema, por processo: sem isso, um processo
+# apaga o dado do outro.
 # Se recortar pelo diff, recorte pela lista $AGENTIC_ALTERADOS (abaixo), nunca pela **Base:** da task: no PR por intent, o
 # completo só testaria o que a última task tocou.
 CMD_VERIFY_STACK="{{CMD_VERIFY_STACK}}"
@@ -23,7 +31,7 @@ CMD_VERIFY_RAPIDO="{{CMD_VERIFY_RAPIDO}}"
 # Nível do verify do revisor diff (verify.sh --revisor): completo ou rapido. Ausente ou vazio = completo.
 # rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff: o verify --revisor bloqueia se o comando não cita
 # AGENTIC_ALTERADOS. O completo continua uma vez antes do PR (agentic/processo/ciclo.md, "Verificação").
-# Com PR_POR=intent, na trilha padrão, --rapido e --revisor rodam a prova da task e não leem esta chave nem a anterior.
+# Com PR_POR=intent, na trilha padrão, ou PROVA_DA_TASK=agente, --rapido e --revisor não leem esta chave nem a anterior.
 VERIFY_REVISOR="completo"
 # Comando que roda só os testes (usado pelo verifica-red.sh no commit RED).
 CMD_TESTE="{{CMD_TESTE}}"
@@ -39,7 +47,8 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 # CMD_TESTE_ARQUIVO e, sem ele, na suíte inteira (CMD_TESTE), uma vez por RED.
 #   TESTE_<n>_PADROES  padrões do case do sh, separados por espaço (o * cruza /). Também marcam o arquivo como
 #                      teste, o que cobre o teste colocalizado (*.spec.ts ao lado da produção).
-#   TESTE_<n>_PREPARO  opcional; roda uma vez no worktree do RED, só quando o RED toca arquivo desse executor.
+#   TESTE_<n>_PREPARO  opcional; roda uma vez no worktree do RED, só quando o RED toca arquivo desse executor. Não roda no
+#                      primeiro ato do dev, que usa a própria árvore: compilar o teste é do COMANDO, não do preparo.
 #   TESTE_<n>_COMANDO  roda na raiz do worktree; {} = caminho do arquivo, relativo à raiz do worktree (quem
 #                      entra num subdiretório tira o prefixo, como no exemplo); {classe} = nome JVM (package +
 #                      nome); {kit} = diretório dos scripts do kit na árvore atual (funciona mesmo em RED

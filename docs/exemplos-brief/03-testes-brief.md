@@ -17,7 +17,7 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 
 ## Nunca faz
 - Escreva só nos diretórios de teste (e no documento da task); nunca em código de produção.
-- Antes do commit, rode à mão só os casos novos ou retocados e confira que cada um falha pelo motivo certo. Depois, a lista "Pronto para revisão", o commit e o `verifica-red.sh`, uma vez.
+- Antes do commit, rode à mão só os casos novos ou retocados e confira que cada um falha pelo motivo certo. Depois, a lista "Pronto para revisão" e o commit.
 - Teste que passaria com qualquer implementação não vale: reescreva.
 - Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta.
 - Reaproveite as fixtures de tests/pedidos/fixtures/; não crie dados redundantes.
@@ -31,7 +31,7 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 
 ## Comandos
 - Antes do commit, só os casos novos: `<comando de um caso só, da stack do projeto> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
-- Antes de entregar: `sh agentic/mecanismos/scripts/verifica-red.sh` verde; a prova do RED é sua (o verify completo não: depois do RED a stack fica vermelha por construção).
+- Não rode o verify: quem prova o RED é o `dev`, antes de codar (`verifica-red.sh --da-task`), e a stack fica vermelha por construção depois do RED.
 - Proibido: tocar em src/, rodar o verify.sh, ler código de dependência, git push.
 
 ## Teto

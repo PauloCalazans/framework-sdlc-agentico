@@ -749,7 +749,8 @@ tl_espera 0 "antigravity: inicio.sh sem \t de GNU sed" nenhum "s/.t/ /g" adapter
 tl_espera 0 "site: decisão como D:<slug>" nenhum 'decisões <code>D&lt;n&gt;</code>' site
 tl_espera 0 "site: verify da instância" nenhum '\$ sh scripts/verify\.sh' site
 tl_espera 0 "exemplos de brief: CA<n> sem hífen" nenhum 'CA-[0-9]' docs/exemplos-brief
-tl_espera 0 "exemplos de brief: testes prova o RED" tem docs/exemplos-brief/03-testes-brief.md 'a prova do RED é sua'
+tl_espera 0 "exemplos de brief: o dev prova o RED (testes)" tem docs/exemplos-brief/03-testes-brief.md 'quem prova o RED é o `dev`, antes de codar'
+tl_espera 0 "exemplos de brief: o dev prova o RED (dev)" tem docs/exemplos-brief/04-dev-brief.md 'verifica-red.sh --da-task'
 tl_espera 0 "exemplos de brief: dev no laço usa --rapido" tem docs/exemplos-brief/04-dev-brief.md 'verify.sh --rapido'
 tl_espera 0 "exemplos de brief: parecer com a coluna Causa" tem docs/exemplos-brief/07-revisor-diff-parecer.md '| ID | Classe | Causa | Onde | Problema | Evidência |'
 for e in python-cli-novo node-servico-existente; do
@@ -852,7 +853,8 @@ tl_espera 0 "ciclo: linha nova a cada completo" tem $c 'a que já estava na task
 tl_espera 0 "verify: linha nova a cada completo" tem $v 'Só contam as linhas escritas depois deste completo'
 for f in $c core/papeis/revisor.md; do tl_espera 0 "falha que não é teste cita um teste, em $f" tem $f 'na que não é teste, um que alcança o código corrigido'; done
 tl_espera 0 "Gate 2 sem CI aceita a série corrigida" tem $c 'no PR por intent, o `VERIFY DA SÉRIE: OK`)'
-tl_espera 0 "README: a série para na stack, como no ciclo" tem README.md 'Se ele falhar só na etapa `stack`'
+tl_espera 0 "README: a série para no red e na stack, como no ciclo" tem README.md 'Se ele falhar só nas etapas `red` e `stack`'
+tl_espera 0 "ciclo: a série para no red e na stack" tem $c 'falhou só em `red`, em `stack` ou nos dois'
 tl_espera 0 "ciclo: com o PR aberto, sempre o completo" tem $c 'sempre roda o completo de novo'
 tl_espera 0 "verify: com o PR aberto, falta o completo" tem $v 'o PR já está aberto'
 for f in $c $v; do tl_espera 0 "registro do completo em $f" tem $f 'completos-da-serie'; done
@@ -924,6 +926,20 @@ tl_espera 0 "nada manda a prova em primeiro plano" nenhum 'em primeiro plano' co
 tl_espera 0 "ciclo: correção só passa pelo testes se faltar teste" tem $c 'passa antes pelo `testes` só quando falta teste ou o teste está errado'
 for f in $c core/templates/brief.md; do tl_espera 0 "correção volta à sessão aberta em $f" tem $f 'Se a sessão do autor ainda está aberta'; done
 for f in README.md bootstrap/config.padrao bootstrap/entrevista.md; do tl_espera 0 "cobertura fora da prova em $f" linha $f 'cobertura.*(fica na stack|encarece)'; done
+
+# Prova do agente (docs/specs/2026-12-29-prova-do-agente-design.md): cada regra nos dois lados.
+for f in $c bootstrap/config.padrao bootstrap/entrevista.md README.md core/papeis/testes.md core/papeis/dev.md core/papeis/revisor.md \
+  core/templates/brief.md adapters/claude-code/commands/verify.md adapters/copilot/copilot-instructions.md mecanismos/scripts/lib-agentic.sh; do
+  tl_espera 0 "PROVA_DA_TASK em $f" tem $f 'PROVA_DA_TASK'
+done
+for f in $c core/papeis/dev.md core/papeis/revisor.md core/templates/brief.md README.md mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "primeiro ato do dev em $f" tem $f 'da-task'
+done
+tl_espera 0 "config: o padrão é o agente" linha bootstrap/config.padrao '^PROVA_DA_TASK="agente"'
+for f in $c mecanismos/scripts/verify.sh core/papeis/revisor.md; do tl_espera 0 "a linha do verify da task em $f" tem $f '(testes não rodados: '; done
+for f in $c core/papeis/revisor.md mecanismos/scripts/verifica-red.sh; do tl_espera 0 "RED-dispensado em $f" tem $f 'RED-dispensado:'; done
+for f in core/templates/pr.md mecanismos/scripts/verify.sh; do tl_espera 0 "RED dispensado vai no PR, em $f" tem $f 'RED dispensado de prova'; done
+tl_espera 0 "ciclo: sem o completo, só por decisão registrada" tem $c 'Publicar sem o completo também: a decisão fica em `agentic/projeto/decisoes/<slug>.md`'
 
 # O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
 # (O [_] impede esta própria linha de casar.)

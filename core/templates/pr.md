@@ -17,6 +17,7 @@
 ```
 
 ## Tamanho e sensibilidade
+- RED dispensado de prova: <nenhum | arquivo, RED e referência, da seção "RED dispensado de prova" do verify>
 - Arquivos alterados: <n> · Linhas: +<a> −<r>
 - Caminhos sensíveis tocados: <nenhum | lista>
 - Supressões novas (`agentic:permitir-segredo`, skips no baseline…): <nenhuma | lista com justificativa>

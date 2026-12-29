@@ -1,7 +1,7 @@
 # A prova da task é a do agente, e o verify final confere — Design
 
 **Data:** 2026-12-29
-**Status:** proposto
+**Status:** aprovado (2026-12-29: prova por task configurável; dispensar o completo, só por decisão registrada)
 **Autor:** mantenedor do framework (decisões) · Claude (redação e análise)
 **Origem:** pedido do dono em 2026-12-29: parar de cobrar a prova por script em cada task, ficar com a do agente, rodar o completo no fim, e o verify do fim conferir que os testes falhavam antes do código. Sem que o pré-PR vire o novo gargalo. Continua `2026-12-28-fim-da-serie-design.md` e `2026-12-28-prova-sem-repeticao-design.md`.
 
@@ -58,7 +58,7 @@ O completo, sem isso, leva 1h17 numa instância e cerca de 35 min na outra. Na p
 | Papel | Roda |
 |---|---|
 | `testes` | os casos novos ou retocados, antes do commit, e vê cada um falhar pelo motivo certo. Não roda mais o `verifica-red.sh` |
-| `dev` | **primeiro ato:** `verifica-red.sh`, sobre o commit RED, antes de tocar no código. Depois, os casos que está fazendo passar; na entrega, os arquivos de teste da task e, uma vez, os do `## Impacto` que ela não cita, com a saída no relatório |
+| `dev` | **primeiro ato:** `verifica-red.sh --da-task`, sobre o commit RED, antes de tocar no código. Depois, os casos que está fazendo passar; na entrega, os arquivos de teste da task e, uma vez, os do `## Impacto` que ela não cita, com a saída no relatório |
 | `revisor` | os ataques dele; lê a saída do `dev`, sem repetir |
 | Verify final | o completo: os RED que ainda não têm prova e a stack |
 
@@ -66,7 +66,7 @@ O completo, sem isso, leva 1h17 numa instância e cerca de 35 min na outra. Na p
 - `verify.sh --rapido` e `--revisor`, na task, não rodam teste: `hooks`, `escopo`, `decisoes`, `red` sem execução (RED sem código de produção, vínculo CA → teste, asserção removida) e `skip-marcadores`. Segundos, e não minutos. A última linha diz isso: `VERIFY DA TASK: OK (testes não rodados: a prova é a do dev; <n> arquivo(s) do RED sem prova guardada)`.
 
 ### 5.2 A prova no lugar
-- Quando o HEAD é o commit RED (ou só mudou documentação desde ele) e a árvore está limpa, o `verifica-red.sh` roda na própria árvore de trabalho, sem criar a cópia isolada nem repetir o preparo. O ambiente já está pronto e compilado.
+- Quando o HEAD é o commit RED (ou só mudou `agentic/projeto/` desde ele) e a árvore está limpa, o `verifica-red.sh --da-task` roda na própria árvore de trabalho, sem criar a cópia isolada nem repetir o preparo. O ambiente já está pronto. A árvore de trabalho nunca é removida, e relatório versionado não é apagado (nesse caso, sem lote).
 - Vale o mesmo critério de hoje: falha própria no relatório ou no código de saída, em lote quando `TESTE_<n>_LOTE` está configurado, com o motivo em `red-casos.txt`.
 - A prova é guardada como hoje (por commit e por conteúdo), então o verify final a encontra e não roda de novo.
 - Fora dessa condição, a cópia isolada continua sendo usada.
@@ -74,12 +74,12 @@ O completo, sem isso, leva 1h17 numa instância e cerca de 35 min na outra. Na p
 
 ### 5.3 O verify final
 - A etapa `red` do completo já percorre a série inteira. Ela passa a ser a única que bloqueia por falta de prova: o que o `dev` provou sai `já provado`; o que falta roda ali, em lote quando houver.
-- Antes de rodar, diz quantos arquivos faltam, para a espera não ser surpresa.
+- Em cada RED, diz antes quantos arquivos vai provar; a última linha do verify da task já dava o total.
 - A `stack` roda mesmo com o `red` vermelho, como hoje: uma passada mostra tudo.
 
 ### 5.4 RED reprovado no fim
 Nesse ponto o commit RED já tem código em cima, e a história não é reescrita. Duas saídas:
-- **Teste malfeito:** o `testes` o corrige num commit `test:`. O verify põe a versão corrigida no commit RED e roda: ela tem de falhar ali e passar no HEAD.
+- **Teste malfeito:** o `testes` o corrige num commit `test:`. O verify põe a versão corrigida no commit RED e roda: ela tem de falhar ali e passar no HEAD. Não vale se outro RED mudou o mesmo arquivo depois: a falha pode ser dos casos dele.
 - **Não havia o que falhar** (classe base, caracterização no commit errado) ou a versão corrigida não compila no commit antigo: o trailer `RED-dispensado: <arquivo> em <sha> (<R-n | D<n> | D:<slug> | Emenda n>)`, com a referência registrada antes, como no `Assercoes-removidas:`. O PR lista cada dispensa.
 
 O completo que falhou só em `red`, em `stack` ou nos dois aceita a correção sem repetir a suíte: a etapa `red` roda de novo só o que faltou, e o resto segue a regra do fim da série (`VERIFY DA SÉRIE: OK`).
@@ -87,6 +87,7 @@ O completo que falhou só em `red`, em `stack` ou nos dois aceita a correção s
 ### 5.5 Configuração
 - `PROVA_DA_TASK` no `agentic/config`: `agente` (também quando ausente) ou `script`, que mantém a prova por script em cada task, como está hoje nesta branch.
 - Vale com qualquer `PR_POR`. Com `PR_POR=task`, o completo já roda antes do PR de cada task.
+- Publicar sem o completo segue possível, por decisão do humano em `agentic/projeto/decisoes/<slug>.md`, citada no PR. Sem script novo.
 - O lote e a prova por conteúdo continuam: encurtam o primeiro ato do `dev` e o que sobrar para o fim.
 
 ### 5.6 O pré-PR
@@ -102,6 +103,8 @@ Com 5.2, o pré-PR passa a custar a suíte do projeto. O que cabe ao kit:
 - Coerência: contratos, ciclo, brief, exemplos, adaptadores e README dizem o mesmo.
 
 ## 7. Limites aceitos
+- Task com mais de um commit RED: só o último é provado no lugar; os anteriores, na cópia.
+- Com `PR_POR=task`, completo vermelho só em `red` roda a stack de novo na vez seguinte: a correção sem repetir a suíte é da série.
 - Quebra fora da área da task aparece só no fim da série.
 - O GREEN da task é a palavra do `dev`, com a saída no relatório, até o completo.
 - Se o `dev` pular o primeiro ato, nada bloqueia na task: o fim da série prova, e a espera aparece lá. A linha do `verify.sh --rapido` mostra quantos arquivos faltam.
