@@ -35,6 +35,24 @@ printf '<testsuite><testcase name="b"><failure/></testcase></testsuite>
 tl_espera 1 "junit: soma os arquivos do glob" sh "$dir/red-junit.sh" "$r/out/*.xml" -- sh -c "cp '$r/x1' '$r/out/TEST-1.xml'; cp '$r/x2' '$r/out/TEST-2.xml'"
 tl_contem "casos 2 failure 1 error 0 -> 1" "junit: contagem somada"
 
+# Casos que falharam, com a primeira linha do motivo.
+tl_espera 1 "motivo: do atributo message" rj '<testsuite><testcase classname="pkg.T" name="a &lt;b&gt;" time="1"><failure message="esperado &quot;1&quot; &amp; 2&#10;  segunda" type="X">pilha</failure></testcase><testcase name="ok"/></testsuite>'
+tl_contem 'red-junit: failure pkg.T::a <b>: esperado "1" & 2' "motivo: caso e primeira linha, sem escape"
+tl_nao_contem "segunda" "motivo: só a primeira linha"
+tl_nao_contem "::ok" "motivo: caso que passa não aparece"
+tl_espera 1 "motivo: do texto" rj '<testsuite><testcase name="t"><failure type="X">
+  java.lang.AssertionError: faltou
+	at x</failure></testcase></testsuite>'
+tl_contem "red-junit: failure t: java.lang.AssertionError: faltou" "motivo: sem message, vai a primeira linha do texto"
+tl_espera 1 "motivo: do CDATA" rj '<testsuite><testcase name="t"><failure><![CDATA[1 < 2 falhou
+at x]]></failure></testcase></testsuite>'
+tl_contem "red-junit: failure t: 1 " "motivo: lê o CDATA"
+tl_espera 1 "motivo: ausente" rj '<testsuite><testcase name="t"><failure/></testcase></testsuite>'
+tl_contem "red-junit: failure t: sem motivo no relatório" "motivo: ausente, diz"
+tl_espera 126 "motivo: só error" rj '<testsuite><testcase name="t"><error message="sem banco"/></testcase></testsuite>'
+tl_contem "red-junit: error t: sem banco" "motivo: o error aparece como error"
+tl_contem "casos 1 failure 0 error 1 -> 126" "motivo: e não muda o código"
+
 # Auditoria A1: só conta o XML que o comando gravou. No mesmo worktree, o XML de um arquivo anterior (Surefire sem
 # clean: um XML por classe) não vira RED do arquivo seguinte.
 rm -rf "$r/out"; mkdir -p "$r/out"

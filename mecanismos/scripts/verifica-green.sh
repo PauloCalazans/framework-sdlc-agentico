@@ -106,14 +106,33 @@ while IFS= read -r f; do
 done < "$tmpd/provar"
 [ -s "$tmpd/pend" ] || exit $status
 
+# guarda_green <tipo> <arquivo>: guarda a prova pela árvore e pelo conteúdo (lib-prova.sh, prova_conteudo).
+guarda_green() {
+  prova_assina "$1" && [ -n "$cache_arq" ] && mkdir -p "$cache_dir" 2>/dev/null || return 0
+  prova_chave "$2"
+  { printf '%s %s %s\n' "$arvore" "$prova_sig" "$2"
+    [ -z "$prova_ch" ] || printf '%s %s %s\n' "$prova_ch" "$prova_sig" "$2"; } >> "$cache_arq" 2>/dev/null
+  return 0
+}
+
+# O que falta pela árvore pode ter sido provado noutra com o mesmo conteúdo (retoque de outro teste, documento).
+if [ -n "$cache_arq" ] && prova_conteudo HEAD "$tmpd/provar" "$tmpd/pend" \
+  && [ "${AGENTIC_VERIFY_SEM_CACHE:-}" != 1 ] && [ -f "$cache_arq" ]; then
+  prova_achadas "$cache_arq" "$tmpd/pend" > "$tmpd/achadas"
+  while IFS="$prova_tab" read -r tipo f; do
+    echo "$prova_id: já provado ($f) (ok), noutro commit com o mesmo conteúdo"
+    guarda_green "$tipo" "$f"
+  done < "$tmpd/achadas"
+  prova_tira "$tmpd/pend" "$tmpd/achadas"
+fi
+[ -s "$tmpd/pend" ] || exit $status
+
 prova_abre HEAD || agentic_falha "não foi possível criar worktree para o $prova_id"
 prova_prepara "$tmpd/pend" || exit 1
 # passa_em <tipo> <arquivo>: diz que o arquivo passa e guarda a prova.
 passa_em() {
   echo "$prova_id: passa ($2) (ok)"
-  if prova_assina "$1" && [ -n "$cache_arq" ] && mkdir -p "$cache_dir" 2>/dev/null; then
-    printf '%s %s %s\n' "$arvore" "$prova_sig" "$2" >> "$cache_arq" 2>/dev/null
-  fi
+  prova_viu "$1"; guarda_green "$1" "$2"
 }
 for tipo in $(cut -f1 "$tmpd/pend" | grep -E '^[0-9]+$' | sort -n -u); do
   [ -n "$(agentic_executor_campo "$tipo" LOTE)" ] || continue
@@ -128,6 +147,7 @@ for tipo in $(cut -f1 "$tmpd/pend" | grep -E '^[0-9]+$' | sort -n -u); do
   mv "$tmpd/resto" "$tmpd/pend"
 done
 while IFS="$prova_tab" read -r tipo f; do
+  ! prova_parado "$tipo" || continue
   prova_comando "$tipo" "$f"
   prova_executa "$f" "$prova_origem" "$prova_cmd"
   case $prova_rc in
@@ -136,6 +156,7 @@ while IFS="$prova_tab" read -r tipo f; do
     127) echo "agentic: BLOQUEADO — comando de teste não encontrado no $prova_id (código 127): $prova_cmd" ;;
     *) echo "agentic: BLOQUEADO — $f falha no $prova_id (código $prova_rc)" ;;
   esac
-  prova_trecho; status=1
+  case $prova_rc in 126|127) prova_ambiente "$tipo" "$f" "$tmpd/pend" ;; esac
+  prova_viu "$tipo"; prova_trecho; status=1
 done < "$tmpd/pend"
 exit $status

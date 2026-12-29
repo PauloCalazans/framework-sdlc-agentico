@@ -44,6 +44,8 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      entra num subdiretório tira o prefixo, como no exemplo); {classe} = nome JVM (package +
 #                      nome); {kit} = diretório dos scripts do kit na árvore atual (funciona mesmo em RED
 #                      anterior à atualização do kit). Comando que espera entrada ou fica em modo watch prende.
+#                      Sem cobertura (também no CMD_TESTE_ARQUIVO): ela encarece cada arquivo e a prova não a usa; fica no
+#                      CMD_VERIFY_STACK. Ex.: pytest --no-cov, jest --coverage=false, mvn -Djacoco.skip=true.
 #   TESTE_<n>_RC_RED   opcional; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
 #                      é RED e outro código diferente de zero bloqueia. Com a ajuda red-junit.sh, use "1": ela lê
 #                      o JUnit XML e separa "um teste falhou" (1) de "nada rodou" (126: compilação, coleta, zero casos).

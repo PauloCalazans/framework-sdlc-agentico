@@ -780,8 +780,8 @@ for f in intent mudanca nova-task; do
   tl_espera 0 "comando $f: registro de execução na árvore principal" linha adapters/claude-code/commands/$f.md 'agentic/\.estado/execucao/<AAAA-MM-DD>-<nome>/.*árvore principal'
 done
 tl_espera 0 "nova-task: confere o registro antes do git worktree remove" tem adapters/claude-code/commands/nova-task.md 'confira que não há `agentic/.estado/execucao` dentro do worktree'
-tl_espera 0 "ciclo: logs do verify saem do worktree antes do remove" tem core/processo/ciclo.md 'move os logs do worktree (`agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log`)'
-tl_espera 0 "nova-task: logs do verify saem do worktree antes do remove" tem adapters/claude-code/commands/nova-task.md 'mova `agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log` do worktree'
+tl_espera 0 "ciclo: logs do verify saem do worktree antes do remove" tem core/processo/ciclo.md 'move os logs do worktree (`agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log`, `verifica-green.log` e `red-casos.txt`)'
+tl_espera 0 "nova-task: logs do verify saem do worktree antes do remove" tem adapters/claude-code/commands/nova-task.md 'mova `agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log`, `verifica-green.log` e `red-casos.txt` do worktree'
 tl_espera 0 "status-projeto: avisa registro dentro do worktree" tem mecanismos/scripts/status-projeto.sh 'registro de execução dentro do worktree'
 # Githook desligado é bloqueio e falha do verify não é classificada no brief (#36).
 tl_espera 0 "ciclo: BLOQUEIO no status para o despacho" tem core/processo/ciclo.md 'Com `BLOQUEIO:` no status (githooks desligados neste clone'
@@ -886,11 +886,36 @@ for m in '- Tocar arquivo fora de `## Arquivos` da task (na correção do fim da
   tl_espera 0 "dev: escopo da correção da série: $m" tem core/papeis/dev.md "$m"
 done
 tl_espera 0 "brief: Ao receber com a linha da correção" tem core/templates/brief.md '`VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA SÉRIE: OK`, que dispensa outro completo, ou `VERIFY DA CORREÇÃO: OK`, que não dispensa'
-tl_espera 0 "README: logs a mover do worktree" tem README.md '`verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log`'
+tl_espera 0 "README: logs a mover do worktree" tem README.md '`verify.log`, `verify-rapido.log`, `verifica-red.log`, `verifica-green.log` e `red-casos.txt`'
 for f in bootstrap/config.padrao bootstrap/entrevista.md; do
   tl_espera 0 "stack entre aspas simples em $f" tem $f 'com aspas duplas, o $rc some e o completo sai sempre verde'
 done
 tl_espera 0 "entrevista: recorta pela lista" tem bootstrap/entrevista.md 'recorta pela lista `$AGENTIC_ALTERADOS`, nunca pela `**Base:**`'
+
+# Execução sem repetição (docs/specs/2026-12-28-prova-sem-repeticao-design.md): cada regra nos dois lados.
+for f in $c README.md core/papeis/testes.md core/templates/brief.md mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "casos e motivos do RED em $f" tem $f 'agentic/.estado/red-casos.txt'
+done
+tl_espera 0 "escopo ignora o red-casos" tem mecanismos/scripts/verifica-escopo.sh 'agentic/.estado/red-casos.txt'
+tl_espera 0 "red-junit: imprime o que o verifica-red lê" tem mecanismos/scripts/red-junit.sh '"red-junit: " tipo " "'
+for f in $c mecanismos/scripts/verifica-red.sh mecanismos/scripts/verifica-green.sh; do
+  tl_espera 0 "prova por conteúdo em $f" tem $f 'noutro commit com o mesmo conteúdo'
+done
+tl_espera 0 "ciclo: o que fica fora da prova por conteúdo" tem $c 'nenhum arquivo o cita pelo nome; na dúvida, conta como usado'
+tl_espera 0 "ciclo: primeiro arquivo sem caso é ambiente" tem $c 'Se o primeiro arquivo de um executor não roda caso nenhum'
+tl_espera 0 "testes: à mão, só casos novos ou retocados" tem core/papeis/testes.md 'rode à mão só os casos novos ou retocados'
+tl_espera 0 "testes: a lista vem antes do commit" tem core/papeis/testes.md 'Confira antes do commit do RED, e não depois da prova'
+tl_espera 0 "testes: o existente afetado é lido" tem core/papeis/testes.md 'leia-o, sem rodar'
+tl_espera 0 "ninguém manda rodar o existente antes do RED" nenhum 'rode-o antes do RED|rodado antes do RED' core adapters README.md docs/exemplos-brief
+tl_espera 0 "dev: à mão, só os casos da vez" tem core/papeis/dev.md 'À mão, rode só os casos que está fazendo passar'
+tl_espera 0 "revisor: já provado basta" tem core/papeis/revisor.md 'não roda de novo. À mão, só os seus ataques'
+tl_espera 0 "ciclo: o que se roda à mão" tem $c '**O que se roda à mão:**'
+tl_espera 0 "brief: teste à mão, só por caso" tem core/templates/brief.md 'Teste à mão, só por caso'
+for f in $c core/templates/brief.md; do tl_espera 0 "prova longa sem timeout em $f" tem $f 'sem `timeout`'; done
+tl_espera 0 "nada manda a prova em primeiro plano" nenhum 'em primeiro plano' core adapters README.md docs/exemplos-brief
+tl_espera 0 "ciclo: correção só passa pelo testes se faltar teste" tem $c 'passa antes pelo `testes` só quando falta teste ou o teste está errado'
+for f in $c core/templates/brief.md; do tl_espera 0 "correção volta à sessão aberta em $f" tem $f 'Se a sessão do autor ainda está aberta'; done
+for f in README.md bootstrap/config.padrao bootstrap/entrevista.md; do tl_espera 0 "cobertura fora da prova em $f" linha $f 'cobertura.*(fica na stack|encarece)'; done
 
 # O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
 # (O [_] impede esta própria linha de casar.)

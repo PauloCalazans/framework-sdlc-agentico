@@ -29,7 +29,7 @@ src/pedidos/criar_pedido.*, src/pedidos/desconto.*. Nunca toque em tests/. Outro
 
 ## Comandos
 - `<CMD_TESTE_ARQUIVO> tests/pedidos/criar_pedido_test.* 2>&1 | tail -15` a cada passo.
-- No fim, em primeiro plano: `sh agentic/mecanismos/scripts/verify.sh --rapido 2>&1 | tail -20` (VERIFY RÁPIDO: OK); o completo é do revisor `diff` e do orquestrador antes do PR.
+- No fim: `sh agentic/mecanismos/scripts/verify.sh --rapido 2>&1 | tail -20` (VERIFY RÁPIDO: OK); o completo é do revisor `diff` e do orquestrador antes do PR.
 - Proibido: tocar em tests/, ler código de dependência, git push.
 
 ## Teto

@@ -20,10 +20,10 @@
 #       X vem depois do RED e não depois do commit do trailer; a referência foi acrescentada sob agentic/projeto/
 #       entre a base e o pai de X (registrada antes da remoção). O crédito de X é no máximo a queda de asserções
 #       do arquivo em X, mesmo com várias declarações; o limite passa a ser (asserções no RED - créditos).
-#   (4) cache: a prova de (2) é guardada por SHA do RED e assinatura do caminho de prova, e reaproveitada (ver
-#       "Cache (4)" mais abaixo); ligar executores num projeto em andamento não refaz o RED já provado pela suíte
-#       ("provado antes pela suíte (assinatura anterior)"). AGENTIC_RED_SEM_CACHE=1 ignora a leitura. (1) e (3)
-#       não dependem dele.
+#   (4) cache: a prova de (2) é guardada por SHA do RED e por conteúdo, com a assinatura do caminho de prova: retocar um
+#       teste, ou o documento da task, não refaz a dos outros (ver "Cache (4)" mais abaixo). Ligar executores num projeto
+#       em andamento não refaz o RED já provado pela suíte ("provado antes pela suíte (assinatura anterior)").
+#       AGENTIC_RED_SEM_CACHE=1 ignora a leitura. (1) e (3) não dependem dele.
 #   (5) vínculo CA → teste, conferido antes de (1) a (3) (com erro, para sem provar o RED): cada CA da task (AGENTIC_TASK, exportada pelo verify.sh, inclusive com --task; ou a
 #       task de **Branch:** igual à branch atual; no PR por intent, cada task de AGENTIC_SERIE, com os CA dela) tem
 #       uma anotação, numa destas formas:
@@ -38,7 +38,9 @@
 #       só de documentação, chore e test: só de teste (GREEN sem RED), salvo task de remoção de comportamento
 #       (trailer Assercoes-removidas:); task só com existente e nenhum não exige RED, e o vínculo é conferido assim mesmo.
 #   (6) log: a saída do preparo e de cada execução fica em agentic/.estado/verifica-red.log (reescrito a cada
-#       execução); no bloqueio, as últimas 40 linhas daquela execução são repetidas.
+#       execução); no bloqueio, as últimas 40 linhas daquela execução são repetidas. Os casos que falharam e o motivo de
+#       cada um, também dos arquivos reaproveitados, ficam em agentic/.estado/red-casos.txt. Se o primeiro arquivo de um
+#       executor não roda caso nenhum (126) ou o comando não existe (127), os outros dele não rodam.
 #   (7) prova da task (PR por intent): com AGENTIC_BASE_TASK=<commit>, só os RED depois dele têm o teste executado; o
 #       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
 #       com o aviso "RED herdado: <arquivos>".
@@ -468,7 +470,8 @@ removidas_autorizadas() {
 }
 
 # Cache (4): uma prova legítima (o teste falhou no RED) é guardada em <git-common-dir>/agentic/red-provados, uma
-# linha "<sha do RED> <assinatura> <arquivo>" (prova pela suíte: arquivo = *suite*). A assinatura depende do caminho
+# linha "<sha do RED> <assinatura> <arquivo>" (prova pela suíte: arquivo = *suite*) e outra com a chave de conteúdo do
+# arquivo (lib-prova.sh, prova_conteudo) no lugar do sha: a emenda que não toca o arquivo nem o que ele usa não o refaz. A assinatura depende do caminho
 # de prova: pelo executor n, o hash de TESTE_<n>_PADROES, _PREPARO, _COMANDO e _RC_RED (mudar um executor não
 # invalida a prova dos outros); por CMD_TESTE_ARQUIVO ou pela suíte, o hash de CMD_PREPARAR_TESTE, CMD_TESTE_ARQUIVO
 # e CMD_TESTE. Migração: com executores configurados, um RED que tem prova *suite* guardada, de qualquer assinatura,
@@ -503,6 +506,34 @@ guarda_prova() {
   return 0
 }
 
+# guarda_casos <sha> <arquivo> <assinatura>: guarda, com o sha e com a chave de conteúdo em prova_ch, em <cache>/red-casos os casos que falharam e o motivo ("red-junit: failure
+# <caso>: <motivo>" na saída; sem isso, as últimas linhas dela). A linha sem texto abre o registro: a prova refeita o recomeça.
+guarda_casos() {
+  [ -n "$cache_arq" ] && [ -n "$3" ] || return 0
+  GC_F=$2 GC_K="$1 $prova_ch" awk -v s="$3" '{ gsub(/\r/, ""); gsub(/\t/, " ") }
+    /^red-junit: (failure|error) / { sub(/^red-junit: /, ""); caso[++n] = $0; next }
+    /[^ ]/ && !/^red-(junit|saida): / { fim[++m] = substr($0, 1, 300) }
+    END { q = split(ENVIRON["GC_K"], k, " ")
+      for (i = 1; i <= q; i++) { p = k[i] "\t" s "\t" ENVIRON["GC_F"] "\t"; print p
+        for (j = 1; j <= n; j++) print p caso[j]
+        if (!n) for (j = (m > 5 ? m - 4 : 1); j <= m; j++) print p "saída: " fim[j] } }' "$prova_saida" >> "$cache_dir/red-casos" 2>/dev/null
+  return 0
+}
+# mostra_casos: escreve agentic/.estado/red-casos.txt com os casos e motivos de cada prova desta execução ($tmpd/provados:
+# "<curto>\t<sha>\t<assinatura>\t<arquivo>").
+mostra_casos() {
+  [ -s "$tmpd/provados" ] && [ -n "$cache_dir" ] && [ -d agentic/.estado ] || return 0
+  mc_c=$cache_dir/red-casos; [ -f "$mc_c" ] || mc_c=/dev/null
+  awk -F '\t' 'FILENAME == ARGV[1] { n++; id[n] = $1; k = $2 FS $3 FS $4; ch[n] = k; arq[n] = $4; quer[k]; next }
+    { k = $1 FS $2 FS $3 } !(k in quer) { next }
+    { t = substr($0, length(k) + 2); if (t == "") txt[k] = ""; else txt[k] = txt[k] "  " t "\n" }
+    END { for (i = 1; i <= n; i++) { print "== RED " id[i] " " arq[i]
+      printf "%s", (txt[ch[i]] != "" ? txt[ch[i]] : "  sem registro do motivo (prova anterior a este formato)\n") } }
+  ' "$tmpd/provados" "$mc_c" > agentic/.estado/red-casos.txt 2>/dev/null \
+    && echo "verifica-red: casos que falharam e o motivo de cada um em agentic/.estado/red-casos.txt"
+  return 0
+}
+
 # avalia_rc <rc> <rotulo> <comando> <chave-do-cache> [rc_red]: interpreta o código de saída de uma execução de teste no
 # RED (com rc_red, só esse código é RED); só a falha legítima é guardada no cache, com a assinatura em $prova_sig.
 # Retorna 1 quando a execução bloqueia.
@@ -527,11 +558,19 @@ avalia_rc() {
   fi
   echo "RED $curto: falhava ($2) (ok)"
   # rc >= 124 é timeout (124) ou sinal (>= 128): execução interrompida não é prova permanente.
-  [ "$1" -ge 124 ] || guarda_prova "$c" "$4" "$prova_sig"
+  [ "$1" -lt 124 ] || return 0
+  guarda_prova "$c" "$4" "$prova_sig"
+  prova_chave "$4"
+  [ -z "$prova_ch" ] || guarda_prova "$prova_ch" "$4" "$prova_sig"
+  guarda_casos "$c" "$4" "$prova_sig"
+  anota_provado "$4"
   return 0
 }
 
+anota_provado() { printf '%s\t%s\t%s\t%s\n' "$curto" "$c" "$prova_sig" "$1" >> "$tmpd/provados"; }
+
 status=0
+: > "$tmpd/provados"
 lista=$tmpd/lista
 pend=$tmpd/pend
 marcador_erro="(git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"
@@ -577,7 +616,7 @@ for c in $reds; do
   elif [ -z "$por_arquivo" ]; then
     prova_assina s
     if red_provado '*suite*' "$prova_sig"; then
-      echo "RED $curto: já provado (*suite*) (ok)"
+      echo "RED $curto: já provado (*suite*) (ok)"; anota_provado '*suite*'
     else
       printf 's\t*suite*\n' > "$pend"
     fi
@@ -597,7 +636,7 @@ for c in $reds; do
       fi
       prova_assina "$tipo"
       if red_provado "$chave" "$prova_sig"; then
-        echo "RED $curto: já provado ($chave) (ok)"
+        echo "RED $curto: já provado ($chave) (ok)"; anota_provado "$chave"
       elif [ -n "$antiga" ]; then
         migrado=1
       else
@@ -610,18 +649,40 @@ for c in $reds; do
     fi
   fi
 
+  # O que falta pelo commit pode ter sido provado noutro com o mesmo conteúdo (emenda de outro arquivo, rebase, documento).
+  prova_chaves=""
+  if [ -s "$pend" ] && [ -n "$cache_arq" ] && grep -qv "^s$prova_tab" "$pend" && prova_conteudo "$c" "$lista" "$pend" \
+    && [ "${AGENTIC_RED_SEM_CACHE:-}" != 1 ] && [ -f "$cache_arq" ]; then
+    prova_achadas "$cache_arq" "$pend" > "$tmpd/achadas"
+    while IFS="$prova_tab" read -r tipo f; do
+      echo "RED $curto: já provado ($f) (ok), noutro commit com o mesmo conteúdo"
+      prova_assina "$tipo"; prova_chave "$f"
+      guarda_prova "$c" "$f" "$prova_sig"
+      [ ! -f "$cache_dir/red-casos" ] || {
+        CP_F=$f awk -F '\t' -v k="$prova_ch" -v s="$prova_sig" -v c="$c" '$1 == k && $2 == s && $3 == ENVIRON["CP_F"] {
+          print c substr($0, length($1) + 1) }' "$cache_dir/red-casos" > "$tmpd/copia" && cat "$tmpd/copia" >> "$cache_dir/red-casos"; } 2>/dev/null
+      anota_provado "$f"
+    done < "$tmpd/achadas"
+    prova_tira "$pend" "$tmpd/achadas"
+  fi
+
+  prova_vistos=" "; prova_parados=" "
   if [ -s "$pend" ]; then
     prova_abre "$c" || agentic_falha "não foi possível criar worktree para $curto"
     # Preparo com falha bloqueia o RED sem rodar os testes.
     if prova_prepara "$pend"; then
       while IFS="$prova_tab" read -r tipo f; do
-        [ -n "$tipo" ] || continue
+        [ -n "$tipo" ] && ! prova_parado "$tipo" || continue
         rcr=""
         case $tipo in a|s) ;; *) rcr=$(agentic_executor_campo "$tipo" RC_RED) ;; esac
         prova_comando "$tipo" "$f"
         prova_assina "$tipo"
         prova_executa "$f" "$prova_origem" "$prova_cmd"
-        avalia_rc "$prova_rc" "$prova_rot" "$prova_cmd" "$f" "$rcr" || prova_trecho
+        avalia_rc "$prova_rc" "$prova_rot" "$prova_cmd" "$f" "$rcr" || {
+          case $prova_rc in 126|127) prova_ambiente "$tipo" "$f" "$pend" ;; esac
+          prova_trecho
+        }
+        prova_viu "$tipo"
       done < "$pend"
     else
       status=1
@@ -651,5 +712,6 @@ for c in $reds; do
     fi
   done < "$tmpd/quedas"
 done
+mostra_casos
 
 exit $status

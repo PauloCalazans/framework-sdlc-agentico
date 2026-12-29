@@ -74,6 +74,77 @@ prova_assina() {
   eval "prova_sig_$1=\$prova_sig"
 }
 
+# prova_conteudo <commit> <lista> <pendentes>: grava em $prova_tmp/chaves, "<arquivo>\t<chave>", a chave de conteúdo de cada
+# pendente ("<tipo>\t<arquivo>"; a suíte não tem). A chave junta o arquivo e a árvore do commit sem a documentação (docs/,
+# agentic/projeto/) e sem os testes independentes da lista. Independente: a linguagem obriga a citar o arquivo para reusar o
+# que está nele, e nenhum outro arquivo da árvore, fora a documentação, traz o nome dele (sem extensão). A documentação entra
+# na chave de quem a cita ("/docs", entre aspas, é rota, e não a pasta), ou de todos quando um apoio (arquivo de teste sem asserção) ou um teste não independente a cita.
+# Limite: dependência que não cita o arquivo (teste de arquitetura que varre as classes) só aparece no completo.
+# 1 se o git falhar: sem chave, não há reaproveitamento nem gravação por conteúdo.
+prova_conteudo() {
+  : > "$prova_tmp/chaves"; prova_chaves=""
+  git -c core.quotepath=off ls-tree -r --full-tree "$1" > "$prova_tmp/arvore" || return 1
+  awk '{ n = $0; sub(/.*\//, "", n) }
+    n ~ /\.(py|js|jsx|mjs|cjs|ts|tsx|dart|java)$/ && n !~ /^(conftest|__init__|index|setup)\./ {
+      sub(/\.[^.]*$/, "", n); print n "\t" $0 }' "$2" > "$prova_tmp/nomes"
+  : > "$prova_tmp/citacoes"
+  if [ -s "$prova_tmp/nomes" ]; then
+    cut -f1 "$prova_tmp/nomes" | sort -u > "$prova_tmp/nomes.u"
+    git -c core.quotepath=off grep -I -F -z -f "$prova_tmp/nomes.u" "$1" -- . ':(exclude,top)docs' ':(exclude,top)agentic/projeto' \
+      2>/dev/null | tr '\000' '\t' > "$prova_tmp/citacoes"
+  fi
+  git -c core.quotepath=off grep -I -l -E -e "docs[/\\\\]|(^|[^/]|[^\"']/)docs[\"']|agentic/projeto" "$1" 2>/dev/null > "$prova_tmp/le-doc"
+  git -c core.quotepath=off grep -I -l -E -e "$MARCADOR_ASSERCAO" "$1" 2>/dev/null > "$prova_tmp/com-assercao"
+  rm -rf "$prova_tmp/partes"; mkdir "$prova_tmp/partes" || return 1
+  PC_P=$1 PC_DIRS=$DIRS_TESTE awk -F '\t' -v base="$prova_tmp/partes/base" -v docs="$prova_tmp/partes/docs" '
+    function doc(f) { return f ~ /^(docs|agentic\/projeto)\// }
+    BEGIN { p = length(ENVIRON["PC_P"]) + 2; nd = split(ENVIRON["PC_DIRS"], dir, " "); printf "" > base; printf "" > docs }
+    FILENAME ~ /nomes$/ { stem[$2] = $1; next }
+    FILENAME ~ /citacoes$/ { f = substr($1, p); t = substr($0, length($1) + 2)
+      for (x in stem) if (x != f && !(x in citado) && index(t, stem[x])) citado[x]; next }
+    FILENAME ~ /le-doc$/ { ledoc[substr($0, p)]; next }
+    FILENAME ~ /com-assercao$/ { assercao[substr($0, p)]; next }
+    FILENAME ~ /arvore$/ { f = $2; split($1, m, " ")
+      if (doc(f)) { print > docs; next }
+      blob[f] = m[3]; ind = (f in stem) && !(f in citado)
+      if (!ind) print > base
+      if (!(f in ledoc) || ind) next
+      if (f in lista) { todos = 1; next }
+      if (!(f in assercao)) for (i = 1; i <= nd; i++) if (index(f, dir[i]) == 1) todos = 1
+      next }
+    FILENAME ~ /lista$|provar$/ { lista[$0]; next }
+    { if ($1 != "s" && ($2 in blob)) print $2 "\t" blob[$2] "\t" (todos || ($2 in ledoc) ? 1 : 0) }
+  ' "$prova_tmp/nomes" "$prova_tmp/citacoes" "$prova_tmp/le-doc" "$prova_tmp/com-assercao" "$2" "$prova_tmp/arvore" "$3" > "$prova_tmp/blobs" || return 1
+  pc_h=$(cd "$prova_tmp/partes" && git hash-object --no-filters -- base docs) || return 1
+  awk -F '\t' -v h="$pc_h" 'BEGIN { split(h, x, /[ \n]+/) }
+    { print $1 "\tc" substr(x[1], 1, 20) "." substr($2, 1, 20) ($3 ? "." substr(x[2], 1, 20) : "") }' "$prova_tmp/blobs" > "$prova_tmp/chaves"
+  prova_chaves=$prova_nl$(cat "$prova_tmp/chaves")$prova_nl
+}
+# prova_chave <arquivo>: deixa em prova_ch a chave de conteúdo dele, calculada antes pela prova_conteudo; vazia se não
+# houver. Sem processo: roda uma vez por arquivo.
+prova_chaves=""
+prova_chave() {
+  prova_ch=${prova_chaves#*"$prova_nl$1$prova_tab"}
+  if [ "$prova_ch" = "$prova_chaves" ]; then prova_ch=""; else prova_ch=${prova_ch%%"$prova_nl"*}; fi
+}
+# prova_achadas <cache> <pendentes>: os pendentes provados noutro commit com a mesma chave e a mesma assinatura.
+prova_achadas() {
+  : > "$prova_tmp/assinaturas"
+  for pa_t in $(cut -f1 "$2" | sort -u); do
+    prova_assina "$pa_t" && printf '%s\t%s\n' "$pa_t" "$prova_sig" >> "$prova_tmp/assinaturas"
+  done
+  awk '{ sub(/\r$/, "") }
+    FILENAME ~ /chaves$/ { split($0, c, "\t"); chave[c[1]] = c[2]; next }
+    FILENAME ~ /assinaturas$/ { split($0, c, "\t"); sig[c[1]] = c[2]; next }
+    FILENAME == ARGV[3] { tem[$0]; next }
+    { split($0, c, "\t"); if ((c[2] in chave) && ((chave[c[2]] " " sig[c[1]] " " c[2]) in tem)) print }
+  ' "$prova_tmp/chaves" "$prova_tmp/assinaturas" "$1" "$2"
+}
+# prova_tira <pendentes> <arquivo com linhas>: tira dos pendentes essas linhas.
+prova_tira() {
+  awk 'FILENAME == ARGV[1] { fora[$0]; next } !($0 in fora)' "$2" "$1" > "$prova_tmp/resto" && mv "$prova_tmp/resto" "$1"
+}
+
 # aspas <texto>: o texto entre aspas simples, pronto para eval.
 aspas() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
@@ -164,6 +235,19 @@ prova_prepara() {
   fi
   return 0
 }
+
+# prova_ambiente <tipo> <arquivo> <pendentes>: chamada quando a execução não rodou caso nenhum (126, 127). Se foi a primeira do
+# tipo, a causa é o ambiente ou o comando: os outros arquivos dele não rodam (prova_parado), e a mensagem diz quantos.
+prova_vistos=" "; prova_parados=" "
+prova_ambiente() {
+  case "$prova_vistos" in *" $1 "*) return 0 ;; esac
+  pa_n=$(($(grep -c "^$1$prova_tab" "$3") - 1))
+  [ "$pa_n" -gt 0 ] || return 0
+  prova_parados="$prova_parados$1 "
+  echo "  Nenhum caso rodou já no primeiro arquivo: ambiente ou comando. $pa_n arquivo(s) do $prova_origem não rodaram; corrija e rode de novo."
+}
+prova_viu() { prova_vistos="$prova_vistos$1 "; }
+prova_parado() { case "$prova_parados" in *" $1 "*) return 0 ;; esac; return 1; }
 
 # prova_comando <tipo> <arquivo>: deixa o comando em prova_cmd, o rótulo em prova_rot e a origem em prova_origem.
 prova_comando() {

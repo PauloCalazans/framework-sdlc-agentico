@@ -30,10 +30,11 @@ O orquestrador cola no brief as linhas que valem para a rodada.
 - Nunca altere, apague ou desabilite teste do RED.
 - Arquivo fora de `## Arquivos` (na correção do fim da série, da união da série): PARE e pergunte.
 - Dependência nova fora de "N3 aprovados no Gate 1" da task: PARE e pergunte (é N3).
+- À mão, rode só os casos que está fazendo passar e, uma vez, os testes do `## Impacto` que a task não cita. Os arquivos de teste da task quem roda é o `verify.sh --rapido`.
 
 ## Pronto para revisão
 Confira antes de entregar; o revisor confere a mesma lista.
-- `verify.sh --rapido` verde no laço, depois de cada GREEN e REFACTOR; o revisor `diff` roda o nível dele (`verify.sh --revisor`) e o completo roda uma vez antes do PR, não aqui. Com `PR_POR=intent`, no laço rode direto os testes que está fazendo passar e o `--rapido` antes de entregar, com tudo commitado: a prova é do commit;
+- `verify.sh --rapido` verde no laço, depois de cada GREEN e REFACTOR; o revisor `diff` roda o nível dele (`verify.sh --revisor`) e o completo roda uma vez antes do PR, não aqui. Com `PR_POR=intent`, no laço rode à mão só os casos que está fazendo passar, uma vez os testes do `## Impacto` do brief que a task não cita, e o `--rapido` antes de entregar, com tudo commitado: ele roda os arquivos da task, e a prova é do commit;
 - correção do fim da série: cada teste da lista `NN-defeitos-da-serie.md` rodado e verde, com a saída no relatório (com `VERIFY DA CORREÇÃO: OK`, o `--rapido` não rodou teste);
 - nada feito para casar com o teste (estado estático, valor mágico, resposta fabricada);
 - a forma do perfil é respeitada (camadas, regra fora da apresentação);
