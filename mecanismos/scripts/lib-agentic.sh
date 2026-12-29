@@ -20,8 +20,9 @@ CMD_VALIDA_CONTRATO=""
 CAMINHOS_N3=""
 GITLEAKS_BIN="gitleaks"
 PR_POR="task"
+PROVA_DA_TASK=""
 # Executores TESTE_<n>_* só valem do agentic/config (superfície protegida): os herdados do ambiente são apagados.
-for agentic_v in $(set | sed -nE 's/^(TESTE_[0-9]+_(PADROES|PREPARO|COMANDO|RC_RED))=.*/\1/p'); do
+for agentic_v in $(set | sed -nE 's/^(TESTE_[0-9]+_(PADROES|PREPARO|COMANDO|RC_RED|LOTE|LOTE_RELATORIO))=.*/\1/p'); do
   unset "$agentic_v"
 done
 
@@ -67,6 +68,17 @@ agentic_pr_por() {
     ""|task) echo task ;;
     intent) echo intent ;;
     *) echo "agentic: BLOQUEADO — PR_POR inválido: '$agentic_pp' (aceitos: task, intent)" >&2; return 1 ;;
+  esac
+}
+
+# agentic_prova_da_task: "agente" (padrão; ausente ou vazio: na task vale a rodada do dev, e o completo prova o RED que faltar)
+# ou "script" (o verify da task roda os testes dela).
+agentic_prova_da_task() {
+  agentic_pt=$(printf '%s' "${PROVA_DA_TASK:-}" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  case "$agentic_pt" in
+    ""|agente) echo agente ;;
+    script) echo script ;;
+    *) echo "agentic: BLOQUEADO — PROVA_DA_TASK inválido: '$agentic_pt' (aceitos: agente, script)" >&2; return 1 ;;
   esac
 }
 
@@ -249,7 +261,7 @@ agentic_base_do_diff() {
 }
 
 # --- Executores por caminho: blocos TESTE_<n>_* do agentic/config (n = 1, 2, …), com os campos
-# PADROES PREPARO COMANDO RC_RED. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
+# PADROES PREPARO COMANDO RC_RED e, para a prova em lote, LOTE LOTE_RELATORIO. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
 # só existe com PADROES. A leitura para no primeiro n sem PADROES.
 
 # agentic_executores: imprime os n válidos, um por linha; um TESTE_<m>_PADROES além do buraco vira aviso em stderr.
@@ -270,7 +282,7 @@ agentic_executores() {
 # agentic_executor_campo <n> <CAMPO>: imprime TESTE_<n>_<CAMPO> (vazio se não definido); n ou CAMPO inválido → 1.
 agentic_executor_campo() {
   case $1 in ''|*[!0-9]*) return 1 ;; esac
-  case " PADROES PREPARO COMANDO RC_RED " in *" $2 "*) ;; *) return 1 ;; esac
+  case " PADROES PREPARO COMANDO RC_RED LOTE LOTE_RELATORIO " in *" $2 "*) ;; *) return 1 ;; esac
   eval "agentic_v=\${TESTE_${1}_${2}:-}"
   printf '%s\n' "$agentic_v"
 }
@@ -302,14 +314,6 @@ agentic_e_teste() {
   done
   [ -n "$agentic_sf" ] || set +f
   agentic_executor "$1" >/dev/null
-}
-
-# agentic_principal_ref: a branch principal local ou, sem ela, a remota. Vazio se nenhuma existir.
-agentic_principal_ref() {
-  for agentic_p in "$BRANCH_PRINCIPAL" "origin/$BRANCH_PRINCIPAL"; do
-    git rev-parse --verify -q "$agentic_p^{commit}" >/dev/null && { printf '%s\n' "$agentic_p"; return 0; }
-  done
-  return 1
 }
 
 # agentic_fora_do_git: lista, uma por linha ("- ..."), a configuração fora do git que muda o processo do kit, lida da

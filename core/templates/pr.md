@@ -10,12 +10,14 @@
 ## Evidência
 - <task NNN>: RED <sha> — saída mostrando a falha (resumo) · GREEN <sha> <!-- por task -->
 - Correção da série: <nenhuma | n defeitos, commits <sha>…> <!-- só com PR_POR=intent: a rodada do fim da série -->
+- Completo da série: <verde em <sha> | vermelho em <sha> (<testes que falharam>), corrigido em <sha>; suíte não repetida> <!-- só com PR_POR=intent; no segundo caso, cole abaixo a saída que termina em VERIFY DA SÉRIE: OK -->
 - `verify.sh` (com PR_POR=intent, o da última branch, que confere a série inteira):
 ```
-<últimas linhas da saída, incluindo VERIFY: OK e, se houver, a seção "fora do git" logo antes dela>
+<últimas linhas da saída, incluindo VERIFY: OK (ou, na série corrigida, VERIFY DA SÉRIE: OK) e, se houver, a seção "fora do git" logo antes dela>
 ```
 
 ## Tamanho e sensibilidade
+- RED dispensado de prova: <nenhum | arquivo, RED e referência, da seção "RED dispensado de prova" do verify>
 - Arquivos alterados: <n> · Linhas: +<a> −<r>
 - Caminhos sensíveis tocados: <nenhum | lista>
 - Supressões novas (`agentic:permitir-segredo`, skips no baseline…): <nenhuma | lista com justificativa>

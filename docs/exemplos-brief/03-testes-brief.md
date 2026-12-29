@@ -17,7 +17,7 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 
 ## Nunca faz
 - Escreva só nos diretórios de teste (e no documento da task); nunca em código de produção.
-- Antes do commit, rode o comando do brief e confira que cada teste falha pelo motivo certo.
+- Antes do commit, rode à mão só os casos novos ou retocados e confira que cada um falha pelo motivo certo. Depois, a lista "Pronto para revisão" e o commit.
 - Teste que passaria com qualquer implementação não vale: reescreva.
 - Critério de aceite que não dá para testar como está escrito: PARE e reporte `BLOQUEADO` com a pergunta.
 - Reaproveite as fixtures de tests/pedidos/fixtures/; não crie dados redundantes.
@@ -30,8 +30,8 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 - Nenhum (só arquivos novos): `## Impacto` do design aprovado, sem linha para a task 001.
 
 ## Comandos
-- O comando de teste por arquivo do AGENTS.md: `<CMD_TESTE_ARQUIVO> tests/pedidos/criar_pedido_test.* 2>&1 | tail -15`.
-- Antes de entregar: `sh agentic/mecanismos/scripts/verifica-red.sh` verde; a prova do RED é sua (o verify completo não: depois do RED a stack fica vermelha por construção).
+- Antes do commit, só os casos novos: `<comando de um caso só, da stack do projeto> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
+- Não rode o verify: quem prova o RED é o `dev`, antes de codar (`verifica-red.sh --da-task`), e a stack fica vermelha por construção depois do RED.
 - Proibido: tocar em src/, rodar o verify.sh, ler código de dependência, git push.
 
 ## Teto
@@ -39,6 +39,6 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 
 ## Entrega
 - Commits (sem push): `test(red): pedidos/001 — pedido vazio recusado e desconto que não acumula`.
-- Relatório: /home/dev/loja/agentic/.estado/execucao/2026-11-06-pedidos/03-testes-relatorio.md (SHA, saída da falha, mapa CA → teste).
+- Relatório: /home/dev/loja/agentic/.estado/execucao/2026-11-06-pedidos/03-testes-relatorio.md (SHA, saída dos casos que falharam, com o motivo, mapa CA → teste).
 - Retorno, uma linha: `03-testes: <FEITO|BLOQUEADO> | commit <sha> | falham <n> (motivo) | 03-testes-relatorio.md`
 - Dúvida que trava: pergunte ao orquestrador e espere a resposta.

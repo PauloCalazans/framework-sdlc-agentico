@@ -5,11 +5,21 @@ BRANCHES_PROTEGIDAS="main master"
 # PR por task ou por intent: "task" = um PR por task; "intent" = um PR por spec, com as tasks numa série de branches
 # empilhadas, só com plataforma de PR (agentic/processo/ciclo.md, "PR por intent"). Ausente ou vazio = task.
 PR_POR="task"
+# Quem prova os testes dentro da task (agentic/processo/ciclo.md, "Prova do agente"). agente = o dev os vê falhar antes de
+# codar (verifica-red.sh --da-task) e passar na entrega; o verify --rapido e o --revisor não rodam teste numa task, e o completo
+# prova o RED que faltar. script = o verify da task roda os testes dela. Ausente ou vazio = agente. Com agente, VERIFY_REVISOR e
+# CMD_VERIFY_RAPIDO só valem em branch sem task (trilha rápida).
+PROVA_DA_TASK="agente"
 # Comando que roda build + lint + testes + arquitetura da stack (usado pelo verify.sh).
 # Rode todas as partes mesmo quando uma falha, e saia diferente de zero no fim: parar na primeira esconde os defeitos das
 # outras, e cada um custa um completo. Ex.: CMD_VERIFY_STACK='rc=0; npm run lint || rc=1; npm test || rc=1; exit $rc'
+# (Essa forma troca por 1 o código da parte morta por sinal: uma suíte cortada passa por vermelha. Confira no log que cada
+# parte foi até o fim.)
 # Comando com $ vai entre aspas simples (troque as duplas da linha abaixo), para o $ chegar a ele:
 # com aspas duplas, o $rc some e o completo sai sempre verde.
+# É ele que decide a espera antes do PR. Se a ferramenta roda a suíte em paralelo (pytest -n auto, jest --maxWorkers, forks do
+# Surefire, --parallel do Gradle), ligue aqui. Teste com banco exige um banco, ou schema, por processo: sem isso, um processo
+# apaga o dado do outro.
 # Se recortar pelo diff, recorte pela lista $AGENTIC_ALTERADOS (abaixo), nunca pela **Base:** da task: no PR por intent, o
 # completo só testaria o que a última task tocou.
 CMD_VERIFY_STACK="{{CMD_VERIFY_STACK}}"
@@ -21,7 +31,7 @@ CMD_VERIFY_RAPIDO="{{CMD_VERIFY_RAPIDO}}"
 # Nível do verify do revisor diff (verify.sh --revisor): completo ou rapido. Ausente ou vazio = completo.
 # rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff: o verify --revisor bloqueia se o comando não cita
 # AGENTIC_ALTERADOS. O completo continua uma vez antes do PR (agentic/processo/ciclo.md, "Verificação").
-# Com PR_POR=intent, na trilha padrão, --rapido e --revisor rodam a prova da task e não leem esta chave nem a anterior.
+# Com PR_POR=intent, na trilha padrão, ou PROVA_DA_TASK=agente, --rapido e --revisor não leem esta chave nem a anterior.
 VERIFY_REVISOR="completo"
 # Comando que roda só os testes (usado pelo verifica-red.sh no commit RED).
 CMD_TESTE="{{CMD_TESTE}}"
@@ -37,22 +47,49 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 # CMD_TESTE_ARQUIVO e, sem ele, na suíte inteira (CMD_TESTE), uma vez por RED.
 #   TESTE_<n>_PADROES  padrões do case do sh, separados por espaço (o * cruza /). Também marcam o arquivo como
 #                      teste, o que cobre o teste colocalizado (*.spec.ts ao lado da produção).
-#   TESTE_<n>_PREPARO  opcional; roda uma vez no worktree do RED, só quando o RED toca arquivo desse executor.
+#   TESTE_<n>_PREPARO  opcional; roda uma vez no worktree do RED, só quando o RED toca arquivo desse executor. Não roda no
+#                      primeiro ato do dev, na própria árvore (só com RC_RED): compilar o teste é do COMANDO, não do preparo.
 #   TESTE_<n>_COMANDO  roda na raiz do worktree; {} = caminho do arquivo, relativo à raiz do worktree (quem
 #                      entra num subdiretório tira o prefixo, como no exemplo); {classe} = nome JVM (package +
 #                      nome); {kit} = diretório dos scripts do kit na árvore atual (funciona mesmo em RED
 #                      anterior à atualização do kit). Comando que espera entrada ou fica em modo watch prende.
-#   TESTE_<n>_RC_RED   opcional; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
+#                      Sem cobertura (também no CMD_TESTE_ARQUIVO): ela encarece cada arquivo e a prova não a usa; fica no
+#                      CMD_VERIFY_STACK. Ex.: pytest --no-cov, jest --coverage=false, mvn -Djacoco.skip=true.
+#   TESTE_<n>_RC_RED   opcional, mas só com ele, e com uma ajuda que separe "o teste falhou" de
+#                      "nada rodou" (red-junit.sh, red-saida.sh ou a do projeto, que termina com a linha
+#                      "red-<nome>: … -> <código>"), o dev prova o RED na própria árvore e a correção de um RED vale; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
 #                      é RED e outro código diferente de zero bloqueia. Com a ajuda red-junit.sh, use "1": ela lê
 #                      o JUnit XML e separa "um teste falhou" (1) de "nada rodou" (126: compilação, coleta, zero casos).
 #                      Maven Surefire: use red-junit.sh --error-red. O Surefire grava como <error>, e não <failure>,
 #                      toda exceção que não é asserção (stub que lança, NullPointerException); sem a opção, esse RED
-#                      sai 126. Com ela, fixture quebrada também conta como RED, como no Gradle. Não use no pytest.
+#                      sai 126. Com ela, fixture quebrada também conta como RED, como no Gradle. Se há PREPARO, o RED só
+#                      com <error> é provado na cópia, com o preparo. Não use no pytest. Ambiente fora do ar gravado
+#                      como <failure> não se distingue: o dev confere o motivo em agentic/.estado/red-casos.txt.
 #                      Sem JUnit XML (Karma sem reporter JUnit, Mocha, script próprio): ajuda red-saida.sh, com "1".
 #                      Ela decide pela saída de texto: casou a ERE de nada rodou (compilação, zero casos) = 126 e
 #                      prevalece; senão, casou a ERE de RED = 1; senão, o código do comando (0 = 0, outro = 126). Tira
 #                      cores ANSI e troca \r por quebra de linha antes de comparar. As ERE vêm das saídas reais do
 #                      executor no projeto (teste falhando, não compila, zero casos, tudo verde), não de exemplo.
+#   TESTE_<n>_LOTE     opcional: comando que roda vários arquivos de uma vez, na prova do RED e, com PR_POR=intent, na do
+#                      GREEN da task, para o executor que demora a subir (Maven, Gradle, Flutter, pytest com banco).
+#                      {classes} = nomes JVM separados por vírgula; {arquivos} = caminhos separados por espaço. Tem de rodar
+#                      todos, mesmo depois de uma falha.
+#   TESTE_<n>_LOTE_RELATORIO  obrigatório com o anterior: o JUnit XML. Com {classe} ou {}, um por arquivo; sem eles, um só
+#                      para todos, e o kit separa os casos pelo classname, pelo file ou pelo nome da suíte: serve o do pytest, o
+#                      do vitest e o do jest-junit com addFileAttribute="true". O do node --test não serve: não diz qual arquivo rodou; ele e o
+#                      executor sem JUnit XML (Flutter, por exemplo) precisam de um conversor, descrito abaixo. No RED, vale pelo lote
+#                      quem tem caso e falha (<error> também, se o COMANDO usa --error-red);
+#                      no GREEN, quem tem caso, se nada falhou no lote. Os outros rodam sozinhos pelo TESTE_<n>_COMANDO, e vale esse
+#                      resultado.
+# Conversor do lote — o kit não traz um por stack: o agente do projeto escreve o dele, num script do projeto, quando o executor
+# demora a subir e não grava um JUnit XML que sirva. O que ele precisa fazer:
+#   1. Apagar o relatório anterior, rodar os {arquivos} numa execução só, sem parar na primeira falha, e sair com o código do executor.
+#   2. Pedir ao executor a saída legível por máquina (JSON, por exemplo) e gravar um XML, em pasta ignorada pelo git, com um <testcase>
+#      por caso: classname = caminho do arquivo de teste a partir da raiz do repositório, com "/"; name = nome do caso; texto escapado.
+#   3. Caso que falhou: <failure message="motivo">. Arquivo que não compilou ou não carregou: <error>, nunca <failure>, porque não é RED.
+#   4. Conferir com arquivos reais: um que falha, um que passa e um que não compila têm de dar no lote o mesmo que sozinhos. No RED
+#      inteiro, o verifica-red.sh diz quantos foram provados ("lote do executor <n>: X de Y arquivo(s) provados numa execução").
+#   (Medido em 2026-12-29 com 17 arquivos Flutter: 646 s um por vez, 109 s no lote.)
 # Exemplo — um executor de arquivo e um por módulo:
 #   TESTE_1_PADROES="frontend/src/*.spec.ts"
 #   TESTE_1_PREPARO="npm ci --ignore-scripts --prefix frontend"
@@ -61,6 +98,10 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #   TESTE_2_COMANDO="sh {kit}/red-junit.sh 'backend/bridge/build/test-results/test/*.xml' -- backend/gradlew -p backend :bridge:test --tests {classe}"
 #   TESTE_2_RC_RED="1"
 #   (Maven: TESTE_2_COMANDO="sh {kit}/red-junit.sh --error-red 'target/surefire-reports/*.xml' -- mvn -q test -Dtest={classe}")
+#   (Lote no Maven: TESTE_2_LOTE="mvn -q test -Dtest={classes}" e TESTE_2_LOTE_RELATORIO="target/surefire-reports/TEST-{classe}.xml")
+#   (Lote no pytest, numa subpasta; a última opção não deixa um arquivo que não importa derrubar os outros:
+#    TESTE_1_LOTE='sh -c "cd backend && for f do shift; set -- \"\$@\" \"\${f#backend/}\"; done; exec pytest \"\$@\" --no-cov --junitxml=lote.xml --continue-on-collection-errors" _ {arquivos}'
+#    TESTE_1_LOTE_RELATORIO="backend/lote.xml")
 #   (Sem XML, Karma medido em 2026-11-28 — Angular 18, Karma 6.4.4 no builder, reporter progress, sem karma.conf.js:
 #    TESTE_1_COMANDO='sh {kit}/red-saida.sh "Executed [1-9][0-9]* of [0-9]+ \([1-9][0-9]* FAILED\)" "error TS[0-9]+|ERROR \[karma-server\]|\[ERROR\]|Executed 0 of 0 " -- sh -c "cd frontend && npx ng test --watch=false --browsers=ChromeHeadless --include=\"\$1\"" _ "$(printf %s {} | sed s#^frontend/##)"'
 #    e TESTE_1_RC_RED="1". Zero casos é "Executed 0 of 0 ", com o total: "Executed 0 of " sem ele casaria o progresso

@@ -39,6 +39,7 @@ git -C "$r" add -A; git -C "$r" commit -q -m "feat: soma antes do teste"
 teste_red "$r"; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 tl_espera 1 "rejeita RED cujos testes passavam" sh -c "cd '$r' && sh '$dir/verifica-red.sh'"
 tl_contem "PASSAVAM" "explica que o RED não falhava"
+tl_contem "classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):" "RED que passa: diz para onde vai a classe base"
 
 # RED tocando produção.
 r=$(prepara); teste_red "$r"; echo '# mexi' >> "$r/src/soma.sh"
@@ -1074,26 +1075,24 @@ soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red):
 tl_espera 1 "red-saida: nada rodou (\\[ERROR\\]) bloqueia o RED, caminho relativo sem red-saida.sh no commit" vrc "$r"
 tl_contem "red-saida: red s nada-rodou s -> 126" "red-saida: o resumo chega à saída do verifica-red"
 
-# --- Assinatura por executor e migração das provas pela suíte.
+# --- Assinatura por executor: ligar executores refaz, por arquivo, o que a suíte tinha provado.
 prepara_mig() {
   prepara_exec; config_extra "$r" "TESTE_1_PADROES=\"\"
 CMD_TESTE=\"echo s >> '$cont'; sh tests/run.sh\""
   soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a"
 }
 prepara_mig
-tl_espera 0 "migração: RED provado no degradado" vrc "$r"
-tl_espera 0 "migração: a suíte rodou" linhas s 1
+tl_espera 0 "sem executor: RED provado no degradado" vrc "$r"
+tl_espera 0 "sem executor: a suíte rodou" linhas s 1
 config_extra "$r" "TESTE_1_PADROES=\"tests/a_*\"
 CMD_TESTE=\"echo S >> '$cont'; sh tests/run.sh\""
-tl_espera 0 "migração: prova *suite* de assinatura antiga vale depois de ligar executores" vrc "$r"
-tl_contem "provado antes pela suíte (assinatura anterior) (ok)" "migração: diz de onde veio a prova"
-tl_espera 0 "migração: nada rodou" sh -c "[ \$(wc -l < '$cont') -eq 1 ]"
-tl_espera 0 "migração: AGENTIC_RED_SEM_CACHE=1 refaz pelo executor" sh -c "cd '$r' && AGENTIC_RED_SEM_CACHE=1 sh '$dir/verifica-red.sh' </dev/null && grep -qx 1 '$cont'"
+tl_espera 0 "executores ligados depois: o RED falha" vrc "$r"
+tl_espera 0 "executores ligados depois: provado pelo executor" linhas 1 1
 r=$(prepara); cont=$(mktemp); : > "$cont"; config_extra "$r" "CMD_TESTE=\"echo s >> '$cont'; sh tests/run.sh\""
 teste_red "$r"; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 vrc "$r" >/dev/null
 config_extra "$r" "CMD_TESTE=\"echo S >> '$cont'; sh tests/run.sh\""
-tl_espera 0 "migração: sem executor, CMD_TESTE novo prova de novo" sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null && grep -qx S '$cont'"
+tl_espera 0 "sem executor, CMD_TESTE novo prova de novo" sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null && grep -qx S '$cont'"
 
 prepara_exec; soma_em "$r" a_soma.sh; soma_em "$r" b_soma.sh
 git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a e b"
@@ -1149,7 +1148,7 @@ tl_contem "na série, use → test:" "série: a mensagem aponta a forma certa"
 # lote <repo>: roda o verifica-red com um git que registra em <repo>/.git/greps cada "git grep" chamado.
 lote() {
   mkdir -p "$1/.git/bin"
-  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo x >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
+  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo "$*" >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
   chmod +x "$1/.git/bin/git"; : > "$1/.git/greps"
   ( cd "$1" && PATH="$1/.git/bin:$PATH" sh "$dir/verifica-red.sh" ) </dev/null
 }
@@ -1158,7 +1157,9 @@ for f in t_a.sh t_b.sh "t com espaço e ação.sh"; do grava_t "$r" "$f" "soma 2
 commita "$r" "test(red): soma em três arquivos"; green_soma "$r"
 tl_espera 0 "lote: três arquivos, um com espaço e acento, passam" lote "$r"
 tl_contem "falhava (tests/t com espaço e ação.sh) (ok)" "lote: o arquivo com espaço e acento foi provado"
-tl_espera 0 "lote: um git grep por revisão (RED e HEAD)" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 2 ]"
+tl_espera 0 "lote: um git grep de asserção por revisão (RED e HEAD)" sh -c "[ \"\$(grep -c ' grep -c ' '$r/.git/greps')\" -eq 2 ]"
+# Os outros dois são da chave de conteúdo (quem cita a documentação), um par por RED.
+tl_espera 0 "lote: nenhum git grep por arquivo" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 4 ]"
 grava_t "$r" "t com espaço e ação.sh" "soma 2 3|5"
 commita "$r" "test: tira asserção"
 tl_espera 1 "lote: asserção tirada do arquivo com espaço e acento bloqueia" lote "$r"
