@@ -1150,7 +1150,7 @@ tl_contem "na série, use → test:" "série: a mensagem aponta a forma certa"
 # lote <repo>: roda o verifica-red com um git que registra em <repo>/.git/greps cada "git grep" chamado.
 lote() {
   mkdir -p "$1/.git/bin"
-  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo x >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
+  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo "$*" >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
   chmod +x "$1/.git/bin/git"; : > "$1/.git/greps"
   ( cd "$1" && PATH="$1/.git/bin:$PATH" sh "$dir/verifica-red.sh" ) </dev/null
 }
@@ -1159,7 +1159,9 @@ for f in t_a.sh t_b.sh "t com espaço e ação.sh"; do grava_t "$r" "$f" "soma 2
 commita "$r" "test(red): soma em três arquivos"; green_soma "$r"
 tl_espera 0 "lote: três arquivos, um com espaço e acento, passam" lote "$r"
 tl_contem "falhava (tests/t com espaço e ação.sh) (ok)" "lote: o arquivo com espaço e acento foi provado"
-tl_espera 0 "lote: um git grep por revisão (RED e HEAD)" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 2 ]"
+tl_espera 0 "lote: um git grep de asserção por revisão (RED e HEAD)" sh -c "[ \"\$(grep -c ' grep -c ' '$r/.git/greps')\" -eq 2 ]"
+# Os outros dois são da chave de conteúdo (quem cita a documentação), um par por RED.
+tl_espera 0 "lote: nenhum git grep por arquivo" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 4 ]"
 grava_t "$r" "t com espaço e ação.sh" "soma 2 3|5"
 commita "$r" "test: tira asserção"
 tl_espera 1 "lote: asserção tirada do arquivo com espaço e acento bloqueia" lote "$r"
