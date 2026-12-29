@@ -100,7 +100,15 @@ Com 5.2, o pré-PR passa a custar a suíte do projeto. O que cabe ao kit:
 
 ## 6. Como isso se prova
 - Testes antes do código: árvore limpa no commit RED roda no lugar e guarda a prova; com mudança de código, usa a cópia; árvore suja não vale; `--rapido` e `--revisor` não executam teste; o completo roda só o que falta; RED que passa bloqueia no fim; versão corrigida que falha no commit RED é aceita, e a que passa não; dispensa sem referência registrada bloqueia; completo vermelho só em `red` não pede outro; `PROVA_DA_TASK=script` igual a hoje.
-- Medida num clone: o RED real de 17 arquivos, no lugar e na cópia.
+- Medido em 2026-12-29 num clone, com um RED real de 17 arquivos Flutter, uma rodada de cada, 17 de 17 provados nas três:
+
+| Como | Tempo |
+|---|---|
+| Na cópia isolada, um arquivo por vez | 699 s |
+| No lugar, um arquivo por vez | 646 s |
+| No lugar, com `TESTE_<n>_LOTE` (conversor de teste, JSON para JUnit) | 109 s |
+
+  A cópia pesa pouco: o custo é subir o executor uma vez por arquivo. Sem o lote, o primeiro ato do `dev` continua caro nesse tipo de executor. O ganho da prova do agente é rodar uma vez só; o do lote é essa vez ser curta.
 - Coerência: contratos, ciclo, brief, exemplos, adaptadores e README dizem o mesmo.
 
 ## 7. Limites aceitos
