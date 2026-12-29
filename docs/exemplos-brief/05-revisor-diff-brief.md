@@ -18,7 +18,7 @@ escreve o parecer, fora do worktree. Não corrige e não comita.
 ## Nunca faz
 - Escreva só o parecer, no caminho do brief, fora do worktree; não corrija nada.
 - Abra cada citação e rode a verificação você mesmo, até o fim, antes de aprovar.
-- Teste que o verify deu por `passa`, `falhava` ou `já provado` não roda de novo. À mão, só os seus ataques.
+- Teste que o verify deu por `passa`, `falhava` ou `já provado` não roda de novo. À mão, só os seus ataques e o que o script não provou (`degradado:`).
 - Nunca revise o que você mesmo produziu.
 
 ## Leia só isto

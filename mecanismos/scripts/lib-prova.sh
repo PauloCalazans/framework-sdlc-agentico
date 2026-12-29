@@ -78,46 +78,52 @@ prova_assina() {
 # pendente ("<tipo>\t<arquivo>"; a suíte não tem). A chave junta o arquivo e a árvore do commit sem a documentação (docs/,
 # agentic/projeto/) e sem os testes independentes da lista. Independente: a linguagem obriga a citar o arquivo para reusar o
 # que está nele, e nenhum outro arquivo da árvore, fora a documentação, traz o nome dele (sem extensão). A documentação entra
-# na chave de quem a cita ("/docs", entre aspas, é rota, e não a pasta), ou de todos quando um apoio (arquivo de teste sem asserção) ou um teste não independente a cita.
+# na chave de quem a cita ("/docs", entre aspas, é rota, e não a pasta), ou de todos quando a cita qualquer outro arquivo que
+# não seja .md, do kit ou do adaptador. O documento da task (agentic/projeto/**/tasks/) só entra na de quem cita
+# agentic/projeto: ele muda a cada papel, e nenhum código o lê.
 # Limite: dependência que não cita o arquivo (teste de arquitetura que varre as classes) só aparece no completo.
 # 1 se o git falhar: sem chave, não há reaproveitamento nem gravação por conteúdo.
 prova_conteudo() {
   : > "$prova_tmp/chaves"; prova_chaves=""
   git -c core.quotepath=off ls-tree -r --full-tree "$1" > "$prova_tmp/arvore" || return 1
+  # conftest, __init__, index, setup* e flutter_test_config são carregados sem que ninguém os cite.
   awk '{ n = $0; sub(/.*\//, "", n) }
-    n ~ /\.(py|js|jsx|mjs|cjs|ts|tsx|dart|java)$/ && n !~ /^(conftest|__init__|index|setup)\./ {
+    n ~ /\.(py|js|jsx|mjs|cjs|ts|tsx|dart|java)$/ && n !~ /^(conftest|__init__|index|setup[^.]*|flutter_test_config)\./ {
       sub(/\.[^.]*$/, "", n); print n "\t" $0 }' "$2" > "$prova_tmp/nomes"
-  : > "$prova_tmp/citacoes"
+  : > "$prova_tmp/citacoes.z"
+  # git grep: 1 é "nenhum"; mais que isso é falha, e nunca "ninguém cita".
   if [ -s "$prova_tmp/nomes" ]; then
     cut -f1 "$prova_tmp/nomes" | sort -u > "$prova_tmp/nomes.u"
     git -c core.quotepath=off grep -I -F -z -f "$prova_tmp/nomes.u" "$1" -- . ':(exclude,top)docs' ':(exclude,top)agentic/projeto' \
-      2>/dev/null | tr '\000' '\t' > "$prova_tmp/citacoes"
+      > "$prova_tmp/citacoes.z" 2>/dev/null
+    [ $? -le 1 ] || return 1
   fi
-  git -c core.quotepath=off grep -I -l -E -e "docs[/\\\\]|(^|[^/]|[^\"']/)docs[\"']|agentic/projeto" "$1" 2>/dev/null > "$prova_tmp/le-doc"
-  git -c core.quotepath=off grep -I -l -E -e "$MARCADOR_ASSERCAO" "$1" 2>/dev/null > "$prova_tmp/com-assercao"
+  tr '\000' '\t' < "$prova_tmp/citacoes.z" > "$prova_tmp/citacoes"
+  git -c core.quotepath=off grep -I -l -E -e "docs[/\\\\]|(^|[^A-Za-z0-9_/-]|[^\"']/)docs(\$|[^A-Za-z0-9_-])|agentic[\"'/\\\\, ]+projeto" \
+    "$1" > "$prova_tmp/le-doc" 2>/dev/null
+  [ $? -le 1 ] || return 1
   rm -rf "$prova_tmp/partes"; mkdir "$prova_tmp/partes" || return 1
-  PC_P=$1 PC_DIRS=$DIRS_TESTE awk -F '\t' -v base="$prova_tmp/partes/base" -v docs="$prova_tmp/partes/docs" '
-    function doc(f) { return f ~ /^(docs|agentic\/projeto)\// }
-    BEGIN { p = length(ENVIRON["PC_P"]) + 2; nd = split(ENVIRON["PC_DIRS"], dir, " "); printf "" > base; printf "" > docs }
+  PC_P=$1 awk -F '\t' -v base="$prova_tmp/partes/base" -v docs="$prova_tmp/partes/docs" -v tarefa="$prova_tmp/partes/tarefa" '
+    BEGIN { p = length(ENVIRON["PC_P"]) + 2; printf "" > base; printf "" > docs; printf "" > tarefa }
     FILENAME ~ /nomes$/ { stem[$2] = $1; next }
     FILENAME ~ /citacoes$/ { f = substr($1, p); t = substr($0, length($1) + 2)
       for (x in stem) if (x != f && !(x in citado) && index(t, stem[x])) citado[x]; next }
     FILENAME ~ /le-doc$/ { ledoc[substr($0, p)]; next }
-    FILENAME ~ /com-assercao$/ { assercao[substr($0, p)]; next }
     FILENAME ~ /arvore$/ { f = $2; split($1, m, " ")
-      if (doc(f)) { print > docs; next }
-      blob[f] = m[3]; ind = (f in stem) && !(f in citado)
-      if (!ind) print > base
-      if (!(f in ledoc) || ind) next
-      if (f in lista) { todos = 1; next }
-      if (!(f in assercao)) for (i = 1; i <= nd; i++) if (index(f, dir[i]) == 1) todos = 1
+      if (f ~ /^agentic\/projeto\/(.*\/)?tasks\//) { print > tarefa; next }
+      if (f ~ /^(docs|agentic\/projeto)\//) { print > docs; next }
+      blob[f] = m[3]
+      if ((f in stem) && !(f in citado)) next
+      print > base
+      if ((f in ledoc) && f !~ /\.md$/ && (f == "agentic/config" || f !~ /^(agentic|\.claude|\.agents|\.codex|\.github)\//)) todos = 1
       next }
-    FILENAME ~ /lista$|provar$/ { lista[$0]; next }
-    { if ($1 != "s" && ($2 in blob)) print $2 "\t" blob[$2] "\t" (todos || ($2 in ledoc) ? 1 : 0) }
-  ' "$prova_tmp/nomes" "$prova_tmp/citacoes" "$prova_tmp/le-doc" "$prova_tmp/com-assercao" "$2" "$prova_tmp/arvore" "$3" > "$prova_tmp/blobs" || return 1
-  pc_h=$(cd "$prova_tmp/partes" && git hash-object --no-filters -- base docs) || return 1
-  awk -F '\t' -v h="$pc_h" 'BEGIN { split(h, x, /[ \n]+/) }
-    { print $1 "\tc" substr(x[1], 1, 20) "." substr($2, 1, 20) ($3 ? "." substr(x[2], 1, 20) : "") }' "$prova_tmp/blobs" > "$prova_tmp/chaves"
+    $1 != "s" && ($2 in blob) { print $2 "\t" blob[$2] "\t" (($2 in ledoc) ? 2 : todos + 0) }
+  ' "$prova_tmp/nomes" "$prova_tmp/citacoes" "$prova_tmp/le-doc" "$prova_tmp/arvore" "$3" > "$prova_tmp/blobs" || return 1
+  pc_h=$(cd "$prova_tmp/partes" && git hash-object --no-filters -- base docs tarefa) || return 1
+  pc_h=$(printf '%s' "$pc_h" | tr -s '\r\n' '  ')
+  awk -F '\t' -v h="$pc_h" 'BEGIN { split(h, x, " ") }
+    { print $1 "\tc" substr(x[1], 1, 20) "." substr($2, 1, 20) ($3 ? "." substr(x[2], 1, 20) : "") ($3 == 2 ? "." substr(x[3], 1, 20) : "") }
+  ' "$prova_tmp/blobs" > "$prova_tmp/chaves"
   prova_chaves=$prova_nl$(cat "$prova_tmp/chaves")$prova_nl
 }
 # prova_chave <arquivo>: deixa em prova_ch a chave de conteúdo dele, calculada antes pela prova_conteudo; vazia se não
@@ -237,14 +243,14 @@ prova_prepara() {
 }
 
 # prova_ambiente <tipo> <arquivo> <pendentes>: chamada quando a execução não rodou caso nenhum (126, 127). Se foi a primeira do
-# tipo, a causa é o ambiente ou o comando: os outros arquivos dele não rodam (prova_parado), e a mensagem diz quantos.
+# tipo, a causa provável é o ambiente ou o comando: os outros arquivos dele não rodam (prova_parado), e a mensagem diz quantos.
 prova_vistos=" "; prova_parados=" "
 prova_ambiente() {
   case "$prova_vistos" in *" $1 "*) return 0 ;; esac
   pa_n=$(($(grep -c "^$1$prova_tab" "$3") - 1))
   [ "$pa_n" -gt 0 ] || return 0
   prova_parados="$prova_parados$1 "
-  echo "  Nenhum caso rodou já no primeiro arquivo: ambiente ou comando. $pa_n arquivo(s) do $prova_origem não rodaram; corrija e rode de novo."
+  echo "  Nenhum caso rodou já no primeiro arquivo: veja abaixo se é o ambiente, o comando ou o próprio arquivo. $pa_n arquivo(s) do $prova_origem não rodaram; corrija e rode de novo."
 }
 prova_viu() { prova_vistos="$prova_vistos$1 "; }
 prova_parado() { case "$prova_parados" in *" $1 "*) return 0 ;; esac; return 1; }

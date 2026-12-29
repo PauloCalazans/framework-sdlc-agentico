@@ -53,7 +53,9 @@ Limites: parte do que roda à mão é trabalho útil, e a divisão não foi medi
 - A prova segue guardada pelo commit (RED) e pela árvore (GREEN), e essa consulta vem primeiro. Só o que ela não acha é procurado pelo **conteúdo**.
 - **Conteúdo de um arquivo:** ele, mais toda a árvore do commit, menos a documentação (`docs/`, `agentic/projeto/`) e menos os outros testes **independentes** da mesma prova.
 - **Independente:** está na lista de arquivos a provar, a linguagem dele obriga a citar o arquivo para reusar o que está nele (Python, JavaScript, TypeScript, Dart, Java) e nenhum outro arquivo da árvore, fora a documentação, tem o nome dele. Na dúvida, conta como dependência.
-- Teste que cita `docs/` ou `agentic/projeto/` leva a documentação no conteúdo; quando um apoio a cita, todos levam. `"/docs"`, entre aspas, é rota, e não a pasta.
+- Teste que cita `docs/` ou `agentic/projeto/` leva a documentação no conteúdo. Quando a produção, a configuração ou um apoio a cita, todos levam. `"/docs"`, entre aspas, é rota, e não a pasta.
+- O documento da task (`agentic/projeto/**/tasks/`) muda a cada papel: só entra no conteúdo do teste que cita `agentic/projeto/`.
+- Se a busca do git falha, não há conteúdo, e tudo roda.
 - Prova pela suíte inteira segue só por commit.
 - Código de produção, configuração e apoio de teste entram sempre: mudou, prova de novo.
 - A assinatura do caminho de prova continua na chave. `AGENTIC_RED_SEM_CACHE=1` e `AGENTIC_VERIFY_SEM_CACHE=1` refazem tudo.
@@ -70,8 +72,8 @@ Limites: parte do que roda à mão é trabalho útil, e a divisão não foi medi
 | Papel | À mão | Pelo script |
 |---|---|---|
 | `testes` | só os casos novos ou retocados | `verifica-red.sh`, uma vez, depois da autoconferência e do commit |
-| `dev` | só os casos que está fazendo passar e, uma vez, os de impacto que a task não cita | `verify.sh --rapido`, na entrega |
-| `revisor` | só os ataques dele | `verify.sh --revisor`; `já provado` basta |
+| `dev` | só os casos que está fazendo passar e, uma vez, os de impacto que a task não cita | `verify.sh --rapido`: no PR por intent, na entrega; fora dele, no laço, como já era |
+| `revisor` | os ataques dele e o que o script não provou (`degradado:`, lista da correção) | `verify.sh --revisor`; `já provado` basta |
 
 - Teste existente afetado não roda antes do RED: o código não mudou, e ele passa. O `testes` lê e aponta o conflito com a spec.
 - Prova longa roda sem `timeout`. Interrompida, o que já foi provado fica guardado.
@@ -83,9 +85,9 @@ Limites: parte do que roda à mão é trabalho útil, e a divisão não foi medi
 
 ## 6. Como isso se prova
 - Uma série de testes por item, antes do código: retoque num arquivo, no documento, no apoio, em produção; teste citado por outro; linguagem fora da lista; caso e motivo; primeiro arquivo sem caso.
-- Num clone, a sequência real do caso das 7 linhas: das 11 chaves, muda só a do arquivo emendado (conferido em 2026-12-28, sem rodar os testes do projeto; calcular as 11 levou 4 s).
+- Num clone, a sequência real do caso das 7 linhas: das 11 chaves, muda só a do arquivo emendado (conferido em 2026-12-28, comparando as chaves, sem rodar os testes do projeto; calcular as 11 levou 4 s).
 - Coerência: cada regra nos dois lados.
 
 ## 7. Limites aceitos
-- Teste que depende de outro sem citá-lo (o de arquitetura que varre as classes, a segunda classe de um arquivo Java) pode ficar com prova antiga até o completo.
+- Teste que depende de outro sem citá-lo (o de arquitetura que varre as classes, a segunda classe de um arquivo Java, a pasta `docs` montada por partes) pode ficar com prova antiga até o completo.
 - Teste instável pode aparecer só no completo, porque o revisor não o roda de novo.

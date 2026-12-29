@@ -1,6 +1,6 @@
 # Exemplos de brief e de parecer
 
-Briefs preenchidos pelo template `core/templates/brief.md` para um projeto fictício (`/home/dev/loja`, spec `pedidos`, task `001-criar`), um por papel, na ordem de despacho. Mostram a forma, não a stack: os comandos são os do kit e o "comando de teste por arquivo" do `AGENTS.md`.
+Briefs preenchidos pelo template `core/templates/brief.md` para um projeto fictício (`/home/dev/loja`, spec `pedidos`, task `001-criar`), um por papel, na ordem de despacho. Mostram a forma, não a stack: os comandos são os do kit e o de rodar um caso só, da stack do projeto.
 
 | Arquivo | Papel | O que mostra |
 |---|---|---|

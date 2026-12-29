@@ -906,9 +906,15 @@ tl_espera 0 "ciclo: primeiro arquivo sem caso é ambiente" tem $c 'Se o primeiro
 tl_espera 0 "testes: à mão, só casos novos ou retocados" tem core/papeis/testes.md 'rode à mão só os casos novos ou retocados'
 tl_espera 0 "testes: a lista vem antes do commit" tem core/papeis/testes.md 'Confira antes do commit do RED, e não depois da prova'
 tl_espera 0 "testes: o existente afetado é lido" tem core/papeis/testes.md 'leia-o, sem rodar'
-tl_espera 0 "ninguém manda rodar o existente antes do RED" nenhum 'rode-o antes do RED|rodado antes do RED' core adapters README.md docs/exemplos-brief
+tl_espera 0 "ninguém manda rodar o existente antes do RED" nenhum 'rode-o antes do RED|rodado antes do RED|roda cada teste existente afetado' core adapters README.md docs/exemplos-brief
 tl_espera 0 "dev: à mão, só os casos da vez" tem core/papeis/dev.md 'À mão, rode só os casos que está fazendo passar'
 tl_espera 0 "revisor: já provado basta" tem core/papeis/revisor.md 'não roda de novo. À mão, só os seus ataques'
+for f in $c core/papeis/revisor.md core/templates/brief.md; do
+  tl_espera 0 "revisor: roda também o que o script não provou, em $f" linha $f 'ataques.*o que o script não provou'
+done
+tl_espera 0 "exemplos: nenhum manda rodar o arquivo inteiro" nenhum '<CMD_TESTE_ARQUIVO>' docs/exemplos-brief
+tl_espera 0 "ciclo: a documentação que a produção cita entra na conta" tem $c 'na de todos quando a produção, a configuração ou um apoio a cita'
+tl_espera 0 "README: a prova do RED não é só por SHA" nenhum 'cache por SHA' README.md core adapters
 tl_espera 0 "ciclo: o que se roda à mão" tem $c '**O que se roda à mão:**'
 tl_espera 0 "brief: teste à mão, só por caso" tem core/templates/brief.md 'Teste à mão, só por caso'
 for f in $c core/templates/brief.md; do tl_espera 0 "prova longa sem timeout em $f" tem $f 'sem `timeout`'; done

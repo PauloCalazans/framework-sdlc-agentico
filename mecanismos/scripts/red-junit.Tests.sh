@@ -47,6 +47,13 @@ tl_contem "red-junit: failure t: java.lang.AssertionError: faltou" "motivo: sem 
 tl_espera 1 "motivo: do CDATA" rj '<testsuite><testcase name="t"><failure><![CDATA[1 < 2 falhou
 at x]]></failure></testcase></testsuite>'
 tl_contem "red-junit: failure t: 1 " "motivo: lê o CDATA"
+tl_contem "red-junit: failure t: 1 < 2 falhou" "motivo: o < dentro do CDATA não corta"
+tl_espera 1 "motivo: marca dentro do CDATA não é caso" rj "<testsuite><testcase name='x' classname='K'><failure message='m1'/><system-out><![CDATA[<failure message=\"falso\"/>
+]]></system-out></testcase></testsuite>"
+tl_contem "red-junit: failure K::x: m1" "motivo: aspas simples"
+tl_nao_contem "failure K::x: falso" "motivo: o texto do CDATA não vira falha na lista"
+tl_espera 126 "motivo: erro da suíte" rj '<testsuite><testcase name="ok"/><testcase name="ok2"></testcase><error message="suite caiu"/></testsuite>'
+tl_contem "red-junit: error (fora de caso): suite caiu" "motivo: o erro da suíte não leva o nome do último caso"
 tl_espera 1 "motivo: ausente" rj '<testsuite><testcase name="t"><failure/></testcase></testsuite>'
 tl_contem "red-junit: failure t: sem motivo no relatório" "motivo: ausente, diz"
 tl_espera 126 "motivo: só error" rj '<testsuite><testcase name="t"><error message="sem banco"/></testcase></testsuite>'

@@ -558,7 +558,8 @@ avalia_rc() {
   fi
   echo "RED $curto: falhava ($2) (ok)"
   # rc >= 124 é timeout (124) ou sinal (>= 128): execução interrompida não é prova permanente.
-  [ "$1" -lt 124 ] || return 0
+  # O motivo fica registrado mesmo assim, só pelo sha.
+  if [ "$1" -ge 124 ]; then prova_ch=""; guarda_casos "$c" "$4" "$prova_sig"; anota_provado "$4"; return 0; fi
   guarda_prova "$c" "$4" "$prova_sig"
   prova_chave "$4"
   [ -z "$prova_ch" ] || guarda_prova "$prova_ch" "$4" "$prova_sig"
@@ -571,6 +572,7 @@ anota_provado() { printf '%s\t%s\t%s\t%s\n' "$curto" "$c" "$prova_sig" "$1" >> "
 
 status=0
 : > "$tmpd/provados"
+rm -f agentic/.estado/red-casos.txt 2>/dev/null # o de outra execução não explica esta
 lista=$tmpd/lista
 pend=$tmpd/pend
 marcador_erro="(git grep com erro; MARCADOR_ASSERCAO='$MARCADOR_ASSERCAO')"

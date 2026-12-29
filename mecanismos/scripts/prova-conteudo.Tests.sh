@@ -98,11 +98,32 @@ tl_espera 0 "doc: falham" vr; : > "$cont"
 echo dois >> "$r/docs/guia.md"; emenda "$r"
 tl_espera 0 "doc: emenda passa" vr
 tl_espera 0 "doc: só quem cita docs/ roda; a rota /docs não conta" rodaram $b $c
-prepara; echo '# le docs/guia.md' >> "$r/tests/apoio.sh"; mkdir -p "$r/docs"; echo um > "$r/docs/guia.md"; teste $a; commita "$r" "test(red): doc"
-tl_espera 0 "doc no apoio: falha" vr; : > "$cont"
-echo dois >> "$r/docs/guia.md"; emenda "$r"
-tl_espera 0 "doc no apoio: emenda passa" vr
-tl_espera 0 "doc no apoio: refaz" rodaram $a
+# O apoio, com ou sem asserção, a produção e a configuração que citam a documentação levam todos; a task, não.
+for q in "tests/apoio.sh:# le docs/guia.md" "tests/apoio.sh:# assert_igual docs/guia.md" "src/f.sh:# cat docs/guia.md" "pom.xml:dir: docs"; do
+  prepara; echo "${q#*:}" >> "$r/${q%%:*}"; mkdir -p "$r/docs"; echo um > "$r/docs/guia.md"
+  git -C "$r" add -A; git -C "$r" commit -q -m "chore: base"; teste $a; commita "$r" "test(red): doc"
+  tl_espera 0 "doc em $q: falha" vr; : > "$cont"
+  printf '\nNota.\n' >> "$r/$t1"; emenda "$r"
+  tl_espera 0 "doc em $q: emenda na task passa" vr
+  tl_espera 0 "doc em $q: a task não refaz" rodaram
+  echo dois >> "$r/docs/guia.md"; emenda "$r"
+  tl_espera 0 "doc em $q: emenda no documento passa" vr
+  tl_espera 0 "doc em $q: o documento refaz" rodaram $a
+done
+# O caso que não pode passar: com o documento mudado, o teste do RED passa a passar.
+prepara; mkdir -p "$r/docs"; echo 0 > "$r/docs/taxa.txt"; echo 'um() { cat docs/taxa.txt; }' > "$r/src/f.sh"; commita "$r" "chore: base"
+teste $a; commita "$r" "test(red): a"; tl_espera 0 "doc na produção: falha" vr
+echo 1 > "$r/docs/taxa.txt"; emenda "$r"
+tl_espera 1 "doc na produção: o RED que passou a passar bloqueia" vr
+tl_contem "PASSAVAM" "doc na produção: explica"
+tl_espera 0 "bloqueio: não sobra o red-casos de outra prova" sh -c "[ ! -e '$r/agentic/.estado/red-casos.txt' ]"
+
+# git grep que falha não é "ninguém cita": sem chave, prova de novo.
+prepara; tres; vr >/dev/null 2>&1; : > "$cont"; echo '# retoque' >> "$r/$b"; emenda "$r"
+falso=$(mktemp -d); real=$(command -v git)
+printf '#!/bin/sh\ncase " $* " in *" grep -I "*) exit 128 ;; esac\nexec "%s" "$@"\n' "$real" > "$falso/git"; chmod +x "$falso/git"
+tl_espera 0 "grep falho: passa" env PATH="$falso:$PATH" sh -c "cd '$r' && sh '$dir/verifica-red.sh'" </dev/null
+tl_espera 0 "grep falho: refaz todos" rodaram $a $b $c
 
 # RED que passou a passar não se aproveita da prova do vizinho.
 prepara; tres; tl_espera 0 "passa: falham" vr; : > "$cont"
@@ -165,6 +186,10 @@ prepara 'CMD_TESTE_ARQUIVO="echo {\} >> @CONT@; nao-existe-xyz"'
 tres
 tl_espera 1 "ambiente: comando inexistente bloqueia" vr
 tl_espera 0 "ambiente: comando inexistente roda uma vez" rodaram $a
+prepara 'CMD_TESTE_ARQUIVO="echo caiu o banco; exit 130"'; teste $a; commita "$r" "test(red): a"
+tl_espera 0 "interrompido: mantém o veredicto" vr
+tl_espera 0 "interrompido: o motivo também fica registrado" rc_casos
+tl_contem "caiu o banco" "interrompido: com o fim da saída"
 # 126 depois de um que rodou é do arquivo: os seguintes rodam.
 prepara 'CMD_TESTE_ARQUIVO="echo {\} >> @CONT@; ! grep -q SEMCASO {\} || exit 126; sh {\}"'
 teste $a; teste $b '# SEMCASO'; teste $c; commita "$r" "test(red): q"

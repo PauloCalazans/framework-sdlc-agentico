@@ -46,18 +46,32 @@ rj_conta() { grep -oE "<$1([[:space:]/>]|\$)" "$2" | wc -l | tr -d ' '; }
 rj_casos_de() {
   tr -d '\r' < "$1" | awk 'BEGIN { RS = "<" }
     function atr(r, n,   v) {
-      if (!match(r, "[ \t\n]" n "=\"[^\"]*\"")) return ""
-      v = substr(r, RSTART, RLENGTH); sub(/^[^"]*"/, "", v); sub(/"$/, "", v); return v }
+      if (match(r, "[ \t\n]" n "=\"[^\"]*\"")) { v = substr(r, RSTART, RLENGTH); sub(/^[^"]*"/, "", v) }
+      else if (match(r, "[ \t\n]" n "=\047[^\047]*\047")) { v = substr(r, RSTART, RLENGTH); sub(/^[^\047]*\047/, "", v) }
+      else return ""
+      return substr(v, 1, length(v) - 1) }
     function limpa(t) {
       gsub(/&#(10|13|xA|xa|xD|xd);/, "\n", t); gsub(/&lt;/, "<", t); gsub(/&gt;/, ">", t); gsub(/&quot;/, "\"", t)
       gsub(/&apos;|&#39;/, "\047", t); gsub(/&amp;/, "\\&", t); sub(/^[ \t\n]+/, "", t); sub(/\n.*/, "", t); gsub(/\t/, " ", t)
       return substr(t, 1, 300) }
-    function mostra() { if (tipo != "") print "red-junit: " tipo " " caso ": " (motivo != "" ? motivo : "sem motivo no relatório"); tipo = "" }
-    $1 ~ /^testcase/ { mostra(); c = limpa(atr($0, "classname")); caso = (c != "" ? c "::" : "") limpa(atr($0, "name")); next }
+    function mostra() {
+      if (tipo != "") print "red-junit: " tipo " " (caso != "" ? caso : "(fora de caso)") ": " (motivo != "" ? motivo : "sem motivo no relatório")
+      tipo = "" }
+    # Bloco CDATA: o "<" de dentro não abre marca; o texto só interessa enquanto falta o motivo.
+    function bloco(t,   f) {
+      f = index(t, "]]>"); if (f) t = substr(t, 1, f - 1)
+      if (tipo != "" && motivo == "" && length(texto) < 2000) texto = texto t
+      cdata = !f
+      if (f && texto != "") { motivo = limpa(texto); texto = "" } }
+    cdata { bloco("<" $0); next }
+    /^!\[CDATA\[/ { bloco(substr($0, 9)); next }
+    $1 ~ /^testcase([\/>]|$)/ { mostra(); c = limpa(atr($0, "classname")); caso = (c != "" ? c "::" : "") limpa(atr($0, "name"))
+      if ($0 ~ /\/>[ \t\n]*$/) caso = ""
+      next }
+    /^\/testcase/ { mostra(); caso = ""; next }
     $1 ~ /^(failure|error)([\/>]|$)/ { mostra(); tipo = ($1 ~ /^f/ ? "failure" : "error"); motivo = limpa(atr($0, "message"))
       if (motivo == "") { t = $0; if (sub(/^[^>]*>/, "", t)) motivo = limpa(t) }
       next }
-    tipo != "" && motivo == "" && /^!\[CDATA\[/ { t = substr($0, 9); sub(/\]\]>.*/, "", t); motivo = limpa(t) }
     END { mostra() }'
 }
 
