@@ -69,7 +69,7 @@ O completo, sem isso, leva 1h17 numa instância e cerca de 35 min na outra. Na p
 - Quando o HEAD é o commit RED (ou só mudou `agentic/projeto/` desde ele) e a árvore está limpa, o `verifica-red.sh --da-task` roda na própria árvore de trabalho, sem criar a cópia isolada nem repetir o preparo. O ambiente já está pronto. A árvore de trabalho nunca é removida, e relatório versionado não é apagado (nesse caso, sem lote).
 - Vale o mesmo critério de hoje: falha própria no relatório ou no código de saída, em lote quando `TESTE_<n>_LOTE` está configurado, com o motivo em `red-casos.txt`.
 - A prova é guardada como hoje (por commit e por conteúdo), então o verify final a encontra e não roda de novo.
-- No lugar, só vale resultado que conclui: passou, ou falhou com o `TESTE_<n>_RC_RED` e o resumo de uma ajuda que separa falha de ambiente (`red-<nome>: … -> <código>`), com a árvore ainda no RED depois da execução. O resto é refeito na cópia, com o preparo.
+- No lugar, só vale resultado que conclui: passou, ou falhou com o `TESTE_<n>_RC_RED` e o resumo de uma ajuda que separa falha de ambiente (`red-<nome>: … -> <código>`), com a árvore ainda no RED depois da execução. Falha só com `<error>` (`--error-red`) não conclui quando o executor tem preparo. O resto é refeito na cópia, com o preparo.
 - Fora dessa condição, a cópia isolada continua sendo usada.
 - Ganho a medir antes de integrar: os mesmos arquivos, no lugar e na cópia.
 

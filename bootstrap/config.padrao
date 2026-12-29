@@ -62,7 +62,8 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      o JUnit XML e separa "um teste falhou" (1) de "nada rodou" (126: compilação, coleta, zero casos).
 #                      Maven Surefire: use red-junit.sh --error-red. O Surefire grava como <error>, e não <failure>,
 #                      toda exceção que não é asserção (stub que lança, NullPointerException); sem a opção, esse RED
-#                      sai 126. Com ela, fixture quebrada também conta como RED, como no Gradle. Não use no pytest.
+#                      sai 126. Com ela, fixture quebrada também conta como RED, como no Gradle. Se há PREPARO, o RED só
+#                      com <error> é provado na cópia, com o preparo. Não use no pytest.
 #                      Sem JUnit XML (Karma sem reporter JUnit, Mocha, script próprio): ajuda red-saida.sh, com "1".
 #                      Ela decide pela saída de texto: casou a ERE de nada rodou (compilação, zero casos) = 126 e
 #                      prevalece; senão, casou a ERE de RED = 1; senão, o código do comando (0 = 0, outro = 126). Tira

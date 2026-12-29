@@ -616,7 +616,7 @@ avalia_rc() {
       elif [ "$4" = '*suite*' ]; then
         echo "  Com código já em cima dele: declare num commit posterior o trailer RED-dispensado: <arquivo> em $curto (<ref>), um por arquivo de teste do RED."
       else
-        [ -z "${5:-}" ] || echo "  Com código já em cima dele: corrija o teste num commit test: com o trailer RED-corrigido: $4 em $curto."
+        [ -z "${5:-}" ] || [ -n "$sem_resumo" ] || echo "  Com código já em cima dele: corrija o teste num commit test: com o trailer RED-corrigido: $4 em $curto."
         echo "  Se não havia o que falhar, ou não dá para corrigir assim: num commit posterior, o trailer RED-dispensado: $4 em $curto (<ref>)."
       fi
       status=1; return 1 ;;
@@ -647,7 +647,7 @@ avalia_rc() {
 
 # falhava_no_lote <n> <arquivo>: o arquivo falhou no lote (lib-prova.sh, prova_lotes); o motivo está em prova_saida.
 falhava_no_lote() {
-  if [ -n "$prova_aqui" ] && ! esta_no_red; then printf '%s\t%s\n' "$1" "$2" >> "$tmpd/na-copia"; return 0; fi
+  if [ -n "$prova_aqui" ] && { ! esta_no_red || so_erro "$1"; }; then printf '%s\t%s\n' "$1" "$2" >> "$tmpd/na-copia"; return 0; fi
   prova_assina "$1"; avalia_rc 1 "$2" "lote do executor $1" "$2" ""
 }
 
@@ -675,7 +675,12 @@ falha_corrigida() {
   git -C "$prova_wt" checkout -q "$c" -- ":(literal)$2"
   fc_ok=""; prova_rc=$fc_novo; ! conclui "$3" || fc_ok=1; prova_rc=$fc_rc
   if [ -z "$fc_ok" ]; then
-    echo "RED $curto: a versão corrigida de $2 também não falhou como RED (código $fc_novo)"
+    if [ "$fc_novo" -eq "$3" ]; then
+      sem_resumo=1
+      echo "RED $curto: a versão corrigida de $2 falhou, mas o comando não imprime o resumo da ajuda (red-<nome>: … -> $3): não dá para saber se foi o teste ou o ambiente"
+    else
+      echo "RED $curto: a versão corrigida de $2 também não falhou como RED (código $fc_novo)"
+    fi
     cp "$tmpd/original" "$prova_saida"
     return 1
   fi
@@ -696,6 +701,12 @@ esta_no_red() {
 # conclui <rc_red>: a última execução diz que um caso falhou, e não que o ambiente faltou: saiu com o RC_RED, e a ajuda que separa
 # os dois (red-junit.sh, red-saida.sh ou a do projeto) imprimiu o resumo dela, "red-<nome>: … -> <código>".
 conclui() { [ -n "$1" ] && [ "$prova_rc" -eq "$1" ] && grep -qE "^red-[a-z0-9-]+: .*-> *$1[[:space:]]*\$" "$prova_saida"; }
+# so_erro <n>: a falha é só <error> (--error-red) e o executor tem preparo: na própria árvore, pode ser o ambiente. Sem preparo,
+# a cópia não diria nada a mais.
+so_erro() {
+  [ -n "$(agentic_executor_campo "$1" PREPARO)" ] && grep -q '^red-junit: error ' "$prova_saida" \
+    && ! grep -q '^red-junit: failure ' "$prova_saida"
+}
 # rc_do_red <tipo>: o TESTE_<n>_RC_RED do executor; vazio sem ele, no CMD_TESTE_ARQUIVO e na suíte.
 rc_do_red() { case $1 in a|s) ;; *) agentic_executor_campo "$1" RC_RED ;; esac; }
 
@@ -708,12 +719,12 @@ prova_pendentes() {
   while IFS="$prova_tab" read -r tipo f; do
     [ -n "$tipo" ] && ! prova_parado "$tipo" || continue
     if [ -s "$tmpd/na-copia" ]; then printf '%s\t%s\n' "$tipo" "$f" >> "$tmpd/na-copia"; continue; fi
-    rcr=$(rc_do_red "$tipo")
+    rcr=$(rc_do_red "$tipo"); sem_resumo=""
     prova_comando "$tipo" "$f"
     prova_assina "$tipo"
     prova_executa "$f" "$prova_origem" "$prova_cmd"
     if [ -n "$prova_aqui" ]; then
-      if ! esta_no_red || { [ "$prova_rc" -ne 0 ] && ! conclui "$rcr"; }; then
+      if ! esta_no_red || { [ "$prova_rc" -ne 0 ] && { ! conclui "$rcr" || so_erro "$tipo"; }; }; then
         printf '%s\t%s\n' "$tipo" "$f" >> "$tmpd/na-copia"; continue
       fi
     # Falhou como RED: não há o que corrigir.
@@ -728,7 +739,7 @@ prova_pendentes() {
   done < "$1"
 }
 
-status=0
+status=0; sem_resumo=""
 : > "$tmpd/provados"
 lista=$tmpd/lista
 pend=$tmpd/pend

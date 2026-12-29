@@ -4,7 +4,7 @@
 dir=$(cd "$(dirname "$0")" && pwd)
 . "$dir/testlib.sh"
 unset AGENTIC_VERIFY_SEM_CACHE AGENTIC_RED_SEM_CACHE
-blocos="lugar mudou copia versionado task citados porTask empilhada config fim corrigido ruim dispensa docs suite invalida stackred"
+blocos="lugar mudou copia erro versionado task citados porTask empilhada config fim corrigido ruim dispensa docs suite invalida stackred"
 if [ $# -eq 0 ]; then
   saidas=$(mktemp -d); rc=0
   for b in $blocos; do ( sh "$dir/prova-agente.Tests.sh" "$b" > "$saidas/$b" 2>&1; echo $? > "$saidas/$b.rc" ) & done
@@ -105,6 +105,27 @@ tl_espera 0 "sem o resumo da ajuda: um aqui, todos na cópia" rodaram aqui:$a pr
 prepara 'TESTE_1_RC_RED=""'; commita "test(red): a e b"
 tl_espera 0 "executor sem RC_RED: prova na cópia" red --da-task
 tl_espera 0 "executor sem RC_RED: preparo e cópia" rodaram preparo $a $b
+;;
+erro)
+# Com --error-red, <error> pode ser o teste ou o ambiente: na própria árvore, só vale se não há preparo a rodar.
+um='x=$1; [ "$(git rev-parse --git-dir)" = .git ] && x="aqui:$1"; echo "$x" >> "@C@"; [ -f dep.sh ] || { echo "red-junit: error $1::a: banco fora"; echo "red-junit: casos 1 failure 0 error 1 -> 1"; exit 1; }; sh "$1"; k=$?; echo "red-junit: casos 1 -> $k"; exit $k'
+escreve_um() { printf '%s\n' "$um" | sed "s#@C@#$cont#" > "$r/tests/um.sh"; }
+prepara 'TESTE_1_PREPARO="echo preparo >> @C@; echo : > dep.sh"'; escreve_um; commita "chore: um"; teste a 3; teste b 0; commita "test(red): a e b"
+tl_espera 1 "só <error> com preparo: refeito na cópia, e pega o teste que passava" red --da-task
+tl_contem "PASSAVAM no RED" "só <error>: diz que passava"
+tl_espera 0 "só <error>: um aqui, todos na cópia" rodaram aqui:$a preparo $a $b
+prepara 'TESTE_1_PREPARO=""'; escreve_um; commita "chore: um"; teste a 3; teste b 3; commita "test(red): a e b"
+tl_espera 0 "só <error> sem preparo: vale aqui" red --da-task
+tl_espera 0 "só <error> sem preparo: nada na cópia" rodaram aqui:$a aqui:$b
+# No lote, o mesmo: quem tem <failure> fica provado, quem só tem <error> vai para a cópia.
+prepara "TESTE_1_LOTE='echo lote >> @C@; sh tests/lote.sh {arquivos}'
+TESTE_1_LOTE_RELATORIO='rel/t.xml'
+TESTE_1_COMANDO='sh tests/um.sh {} # --error-red'
+TESTE_1_PREPARO='echo preparo >> @C@; echo : > dep.sh'"
+printf 'mkdir -p rel; c=""; k=failure; for f in "$@"; do c="$c<testcase classname=\\"$f\\" name=\\"a\\"><$k message=\\"m\\"/></testcase>"; k=error; done; echo "<testsuite>$c</testsuite>" > rel/t.xml; exit 1\n' > "$r/tests/lote.sh"
+echo rel/ >> "$r/.gitignore"; commita "chore: lote"; teste a 3; teste b 3; commita "test(red): a e b"
+tl_espera 0 "lote com um <error>: os dois provados" red --da-task
+tl_espera 0 "lote com um <error>: só ele na cópia" rodaram lote preparo $b
 ;;
 versionado)
 # O lote apaga o relatório. Na árvore de trabalho, o versionado não pode sumir: cada arquivo roda sozinho.
@@ -249,7 +270,8 @@ tl_espera 1 "sem RC_RED, a correção não vale" red
 tl_nao_contem "RED-corrigido:" "sem RC_RED: só oferece a dispensa"
 prepara 'TESTE_1_COMANDO="MUDA=1 sh tests/um.sh {}"'; passa; commita "test(red): a e b"; x=$(curto); codigo; echo '. ./tests/apoio.sh || exit 1' >> "$r/$b"; corr $x
 tl_espera 1 "correção que falha por arquivo ausente, sem o resumo da ajuda, não vale" red
-tl_contem "também não falhou como RED" "correção por arquivo ausente: diz"
+tl_contem "falhou, mas o comando não imprime o resumo da ajuda" "correção por arquivo ausente: diz"
+tl_nao_contem "com o trailer RED-corrigido:" "correção sem o resumo: só oferece a dispensa"
 ;;
 dispensa)
 prepara; teste b 0; commita "test(red): a e b"; echo 'a() { echo 1; }; b() { echo 0; }' > "$r/src/f.sh"; commita "feat(green): a"; revisao
