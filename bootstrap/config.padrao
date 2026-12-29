@@ -76,11 +76,20 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      todos, mesmo depois de uma falha.
 #   TESTE_<n>_LOTE_RELATORIO  obrigatório com o anterior: o JUnit XML. Com {classe} ou {}, um por arquivo; sem eles, um só
 #                      para todos, e o kit separa os casos pelo classname, pelo file ou pelo nome da suíte: serve o do pytest, o
-#                      do vitest e o do jest-junit com addFileAttribute="true"; conversor próprio (Flutter) grava o caminho do
-#                      arquivo no nome da suíte. O do node --test não serve: não diz qual arquivo rodou. No RED, vale pelo lote
+#                      do vitest e o do jest-junit com addFileAttribute="true". O do node --test não serve: não diz qual arquivo rodou; ele e o
+#                      executor sem JUnit XML (Flutter, por exemplo) precisam de um conversor, descrito abaixo. No RED, vale pelo lote
 #                      quem tem caso e falha (<error> também, se o COMANDO usa --error-red);
 #                      no GREEN, quem tem caso, se nada falhou no lote. Os outros rodam sozinhos pelo TESTE_<n>_COMANDO, e vale esse
 #                      resultado.
+# Conversor do lote — o kit não traz um por stack: o agente do projeto escreve o dele, num script do projeto, quando o executor
+# demora a subir e não grava um JUnit XML que sirva. O que ele precisa fazer:
+#   1. Apagar o relatório anterior, rodar os {arquivos} numa execução só, sem parar na primeira falha, e sair com o código do executor.
+#   2. Pedir ao executor a saída legível por máquina (JSON, por exemplo) e gravar um XML, em pasta ignorada pelo git, com um <testcase>
+#      por caso: classname = caminho do arquivo de teste a partir da raiz do repositório, com "/"; name = nome do caso; texto escapado.
+#   3. Caso que falhou: <failure message="motivo">. Arquivo que não compilou ou não carregou: <error>, nunca <failure>, porque não é RED.
+#   4. Conferir com arquivos reais: um que falha, um que passa e um que não compila têm de dar no lote o mesmo que sozinhos. No RED
+#      inteiro, o verifica-red.sh diz quantos foram provados ("lote do executor <n>: X de Y arquivo(s) provados numa execução").
+#   (Medido em 2026-12-29 com 17 arquivos Flutter: 646 s um por vez, 109 s no lote.)
 # Exemplo — um executor de arquivo e um por módulo:
 #   TESTE_1_PADROES="frontend/src/*.spec.ts"
 #   TESTE_1_PREPARO="npm ci --ignore-scripts --prefix frontend"
