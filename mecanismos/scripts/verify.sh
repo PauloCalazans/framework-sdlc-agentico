@@ -263,7 +263,7 @@ if [ -n "$prova_arq" ] && [ "${AGENTIC_VERIFY_SEM_CACHE:-}" != 1 ] && [ -f "$pro
     diz ""
     diz "prova do completo: esta árvore ($(printf '%.8s' "$p_arvore")), com esta base e esta config, já deu VERIFY: OK em $p_quando."
     diz "Nenhuma etapa rodou de novo. AGENTIC_VERIFY_SEM_CACHE=1 refaz tudo."
-    if [ "$p_base" != - ] && [ -n "$(git log -1 --format=%h --grep='^RED-dispensado:' "$p_base..HEAD" 2>/dev/null)" ]; then
+    if [ "$p_base" != - ] && [ -n "$(git log -1 -i --format=%h --grep='^RED-dispensado:' "$p_base..HEAD" 2>/dev/null)" ]; then
       r_dispensas=$(sh "$dir/verifica-red.sh" --sem-executar 2>/dev/null | grep '^RED [0-9a-f]*: dispensado (')
       mostra_dispensas
     fi
@@ -306,12 +306,12 @@ completo_da_serie() {
   if [ -n "$c_outras" ]; then c_motivo="o completo em $c_curto falhou também em: $c_outras"
   elif [ "${c_reg%% *}" != "$(agentic_base)" ]; then c_motivo="a principal entrou depois do completo em $c_curto"
   elif [ "${c_reg##* }" != "$(assina_stack)" ]; then c_motivo="a configuração da stack mudou depois do completo em $c_curto"
+  elif [ "$c_etapas" = red ] && ! git diff --quiet "$c_sha" HEAD -- docs 2>/dev/null; then
+    # A stack passou naquele código, mas pode ler documentação.
+    c_motivo="docs/ mudou desde o completo em $c_curto, e a stack pode lê-la"
   elif git diff --quiet "$c_sha" HEAD -- . ':(exclude)docs' ':(exclude)agentic/projeto' 2>/dev/null; then
     # Só o red falhou: a etapa red desta rodada o provou agora (ou foi dispensado), e a stack já tinha passado neste código.
-    # A stack pode ler documentação: só agentic/projeto/ (Ruling, dispensa) não a invalida.
     if [ "$c_etapas" != red ]; then c_motivo="nada mudou desde o completo em $c_curto"
-    elif ! git diff --quiet "$c_sha" HEAD -- . ':(exclude)agentic/projeto' 2>/dev/null; then
-      c_motivo="docs/ mudou desde o completo em $c_curto, e a stack pode lê-la"
     elif arvore_suja | grep -qv ' "\{0,1\}agentic/projeto/'; then
       c_motivo="há mudança por commitar depois do completo em $c_curto"
     else c_sem_green=1; fi

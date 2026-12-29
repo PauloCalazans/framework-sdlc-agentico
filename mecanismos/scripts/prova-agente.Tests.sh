@@ -33,7 +33,7 @@ prepara() {
   mkdir -p "$r/tests" "$r/src" "$r/agentic/projeto/specs/x/tasks" "$r/agentic/mecanismos/githooks"; : > "$r/agentic/mecanismos/githooks/.gitkeep"
   { printf 'PR_POR="intent"\nCMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\n'
     printf 'TESTE_1_PADROES="tests/t_*"\nTESTE_1_PREPARO="echo preparo >> @C@"\nTESTE_1_COMANDO="sh tests/um.sh {}"\nTESTE_1_RC_RED="1"\n%s\n' "${1:-}"; } | sed "s#@C@#'$cont'#g" > "$r/agentic/config"
-  printf 'x=$1; [ "$(git rev-parse --git-dir)" = .git ] && x="aqui:$1"; echo "$x" >> "%s"; sh "$1"\n' "$cont" > "$r/tests/um.sh"
+  printf 'x=$1; [ "$(git rev-parse --git-dir)" = .git ] && x="aqui:$1"; echo "$x" >> "%s"; sh "$1"; k=$?; [ -n "$MUDA" ] || echo "red-um: casos 1 -> $k"; exit $k\n' "$cont" > "$r/tests/um.sh"
   printf 'echo stack >> "%s"; ! grep -q PROIBIDA src/*.sh || exit 1; for t in tests/t_*.sh; do sh "$t" || exit 1; done\n' "$cont" > "$r/tests/stack.sh"
   printf 'agentic/.estado/\n' > "$r/.gitignore"
   echo 'a() { echo 0; }; b() { echo 0; }' > "$r/src/f.sh"
@@ -72,8 +72,9 @@ mudou)
 # Quem mexe no código enquanto a prova roda não a leva: o teste falhou com outro código.
 prepara; printf '. ./src/f.sh\nsleep 3\nconfere() { [ "$1" = "$2" ]; }\nconfere "$(b)" 0\n' > "$r/$b"; commita "test(red): a e b"
 ( while ! grep -q "aqui:$b" "$cont"; do sleep 0.2; done; echo 'b() { echo 9; }' >> "$r/src/f.sh" ) &
-tl_espera 1 "mudou durante a prova: bloqueia" red --da-task
-tl_contem "a árvore mudou durante a prova do RED" "mudou durante a prova: diz por quê"
+tl_espera 1 "mudou durante a prova: refeita na cópia, e pega o teste que passava" red --da-task
+tl_contem "na cópia isolada, com o preparo" "mudou durante a prova: diz onde refez"
+tl_contem "PASSAVAM no RED" "mudou durante a prova: diz que passava"
 wait; git -C "$r" checkout -q -- src/f.sh
 tl_espera 1 "mudou durante a prova: não ficou guardada" red
 tl_contem "PASSAVAM no RED" "mudou durante a prova: o completo ainda pega"
@@ -92,6 +93,14 @@ tl_espera 0 "arquivo novo: preparo e cópia" rodaram preparo $a $b
 prepara; commita "test(red): a e b"
 tl_espera 0 "sem --da-task, a prova é na cópia, como antes" red
 tl_espera 0 "sem --da-task: preparo e cópia" rodaram preparo $a $b
+# Ambiente sem preparo: não conclui na própria árvore, e a cópia, com o preparo, decide.
+prepara 'TESTE_1_PREPARO="echo preparo >> @C@; echo : > dep.sh"'; sed -i 's/^conf.*{/[ -f dep.sh ] || exit 126\n&/' "$r/$a"; commita "test(red): a e b"
+tl_espera 0 "ambiente sem preparo: provado na cópia" red --da-task
+tl_espera 0 "ambiente sem preparo: tentou aqui e refez, com o resto" rodaram aqui:$a preparo $a $b
+# Comando com RC_RED, mas sem ajuda que separe falha de ambiente.
+prepara 'TESTE_1_COMANDO="MUDA=1 sh tests/um.sh {}"'; commita "test(red): a e b"
+tl_espera 0 "sem o resumo da ajuda: provado na cópia" red --da-task
+tl_espera 0 "sem o resumo da ajuda: um aqui, todos na cópia" rodaram aqui:$a preparo $a $b
 # Sem RC_RED, "falhou" e "o ambiente não está pronto" saem iguais: só na cópia, com o preparo.
 prepara 'TESTE_1_RC_RED=""'; commita "test(red): a e b"
 tl_espera 0 "executor sem RC_RED: prova na cópia" red --da-task
@@ -238,6 +247,9 @@ tl_nao_contem "versão corrigida" "sem o trailer: nem roda"
 prepara 'TESTE_1_RC_RED=""'; passa; commita "test(red): a e b"; x=$(curto); codigo; echo '. ./tests/apoio.sh || exit 1' >> "$r/$b"; corr $x
 tl_espera 1 "sem RC_RED, a correção não vale" red
 tl_nao_contem "RED-corrigido:" "sem RC_RED: só oferece a dispensa"
+prepara 'TESTE_1_COMANDO="MUDA=1 sh tests/um.sh {}"'; passa; commita "test(red): a e b"; x=$(curto); codigo; echo '. ./tests/apoio.sh || exit 1' >> "$r/$b"; corr $x
+tl_espera 1 "correção que falha por arquivo ausente, sem o resumo da ajuda, não vale" red
+tl_contem "também não falhou como RED" "correção por arquivo ausente: diz"
 ;;
 dispensa)
 prepara; teste b 0; commita "test(red): a e b"; echo 'a() { echo 1; }; b() { echo 0; }' > "$r/src/f.sh"; commita "feat(green): a"; revisao
@@ -267,6 +279,9 @@ tl_contem "falta o completo: há mudança por commitar" "por commitar: não fech
 git -C "$r" checkout -q -- src/f.sh; mkdir -p "$r/docs"; echo x > "$r/docs/x.md"; sed -i 's/^- tests\/\*/&\n- docs\/x.md/' "$r/$t1"; commita "docs: x"
 tl_espera 0 "docs mudou: a conferência passa" v --revisor
 tl_contem "falta o completo: docs/ mudou" "docs mudou: não fecha a série"
+echo '# z' >> "$r/$a"; echo "- Correção da série: x → test (existente): $a::a" >> "$r/$t1"; commita "test: a"
+tl_espera 0 "docs e teste mudaram: a conferência passa" v --revisor
+tl_contem "falta o completo: docs/ mudou" "docs e teste mudaram: não fecha a série"
 ;;
 suite)
 # Sem executor: a prova é pela suíte, e a dispensa é por arquivo.

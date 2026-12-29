@@ -55,7 +55,9 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      anterior à atualização do kit). Comando que espera entrada ou fica em modo watch prende.
 #                      Sem cobertura (também no CMD_TESTE_ARQUIVO): ela encarece cada arquivo e a prova não a usa; fica no
 #                      CMD_VERIFY_STACK. Ex.: pytest --no-cov, jest --coverage=false, mvn -Djacoco.skip=true.
-#   TESTE_<n>_RC_RED   opcional, mas é o que deixa o dev provar o RED na própria árvore e a correção de um RED valer; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
+#   TESTE_<n>_RC_RED   opcional, mas só com ele, e com uma ajuda que separe "o teste falhou" de
+#                      "nada rodou" (red-junit.sh, red-saida.sh ou a do projeto, que termina com a linha
+#                      "red-<nome>: … -> <código>"), o dev prova o RED na própria árvore e a correção de um RED vale; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
 #                      é RED e outro código diferente de zero bloqueia. Com a ajuda red-junit.sh, use "1": ela lê
 #                      o JUnit XML e separa "um teste falhou" (1) de "nada rodou" (126: compilação, coleta, zero casos).
 #                      Maven Surefire: use red-junit.sh --error-red. O Surefire grava como <error>, e não <failure>,
