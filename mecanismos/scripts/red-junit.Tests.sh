@@ -35,6 +35,26 @@ printf '<testsuite><testcase name="b"><failure/></testcase></testsuite>
 tl_espera 1 "junit: soma os arquivos do glob" sh "$dir/red-junit.sh" "$r/out/*.xml" -- sh -c "cp '$r/x1' '$r/out/TEST-1.xml'; cp '$r/x2' '$r/out/TEST-2.xml'"
 tl_contem "casos 2 failure 1 error 0 -> 1" "junit: contagem somada"
 
+# rj_error <XML>: como o rj, com --error-red.
+rj_error() {
+  rm -rf "$r/out"; mkdir -p "$r/out"; printf '%s\n' "$1" > "$r/xml"
+  sh "$dir/red-junit.sh" --error-red "$r/out/*.xml" -- cp "$r/xml" "$r/out/TEST-a.xml"
+}
+# O texto que o teste imprime (CDATA) não é marca: não vira falha, erro nem caso.
+tl_espera 0 "CDATA: caso que passou e imprimiu <failure> segue verde" rj '<testsuite><testcase name="a"><system-out><![CDATA[resposta: <failure message="x"/> <error/>
+<failure>]]></system-out></testcase></testsuite>'
+tl_contem "casos 1 failure 0 error 0 -> 0" "CDATA: nada de dentro é contado"
+tl_espera 126 "CDATA: <testcase> impresso não é caso" rj '<testsuite tests="0"><system-out><![CDATA[<testcase name="a"/>]]></system-out></testsuite>'
+tl_espera 1 "CDATA: a falha depois do texto impresso conta" rj '<testsuite><testcase name="a"><system-out><![CDATA[a ]] > <failure/> b]]></system-out><failure message="m"/></testcase><testcase name="b"><failure><![CDATA[x <error> y]]></failure></testcase></testsuite>'
+tl_contem "casos 2 failure 2 error 0 -> 1" "CDATA: conta só as marcas de fora"
+tl_espera 1 "CDATA: --error-red não conta o <error> impresso" rj_error '<testsuite><testcase name="a"><system-out><![CDATA[<error/>]]></system-out><error message="m"/></testcase></testsuite>'
+tl_contem "casos 1 failure 0 error 1 -> 1" "CDATA: --error-red conta só o de fora"
+
+latin1() { rm -rf "$r/out"; mkdir -p "$r/out"; printf '<testsuite><testcase name="a\347\343o_um"><failure message="n\343o deu"/></testcase></testsuite>' > "$r/xml"
+  sh "$dir/red-junit.sh" "$r/out/*.xml" -- cp "$r/xml" "$r/out/TEST-a.xml"; }
+tl_espera 1 "latin-1: relatório que não é UTF-8" latin1
+tl_contem "o_um: n" "latin-1: mantém o caso e o motivo"
+
 # Casos que falharam, com a primeira linha do motivo.
 tl_espera 1 "motivo: do atributo message" rj '<testsuite><testcase classname="pkg.T" name="a &lt;b&gt;" time="1"><failure message="esperado &quot;1&quot; &amp; 2&#10;  segunda" type="X">pilha</failure></testcase><testcase name="ok"/></testsuite>'
 tl_contem 'red-junit: failure pkg.T::a <b>: esperado "1" & 2' "motivo: caso e primeira linha, sem escape"

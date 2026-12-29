@@ -39,12 +39,12 @@ done
 set -f
 "$@"
 
-# rj_conta <elemento> <arquivo>: ocorrências da tag de abertura (não casa atributos como failures="0").
-rj_conta() { grep -oE "<$1([[:space:]/>]|\$)" "$2" | wc -l | tr -d ' '; }
-
-# Os casos que falharam, com a primeira linha do motivo: "red-junit: <failure|error> <classe>::<caso>: <motivo>". Só informam.
-rj_casos_de() {
-  tr -d '\r' < "$1" | awk 'BEGIN { RS = "<" }
+# rj_le <arquivo>: os casos que falharam, com a primeira linha do motivo ("red-junit: <failure|error> <classe>::<caso>:
+# <motivo>", só informam), e, na última linha, as marcas de abertura contadas: "<testcase> <failure> <error>". O texto que o
+# teste imprime (CDATA) não é marca: não entra na conta.
+rj_le() {
+  # LC_ALL=C: byte a byte; relatório que não é UTF-8 não perde o nome do caso, e a leitura é mais rápida.
+  tr -d '\r' < "$1" | LC_ALL=C awk 'BEGIN { RS = "<" }
     function atr(r, n,   v) {
       if (match(r, "[ \t\n]" n "=\"[^\"]*\"")) { v = substr(r, RSTART, RLENGTH); sub(/^[^"]*"/, "", v) }
       else if (match(r, "[ \t\n]" n "=\047[^\047]*\047")) { v = substr(r, RSTART, RLENGTH); sub(/^[^\047]*\047/, "", v) }
@@ -54,8 +54,10 @@ rj_casos_de() {
       gsub(/&#(10|13|xA|xa|xD|xd);/, "\n", t); gsub(/&lt;/, "<", t); gsub(/&gt;/, ">", t); gsub(/&quot;/, "\"", t)
       gsub(/&apos;|&#39;/, "\047", t); gsub(/&amp;/, "\\&", t); sub(/^[ \t\n]+/, "", t); sub(/\n.*/, "", t); gsub(/\t/, " ", t)
       return substr(t, 1, 300) }
-    function mostra() {
-      if (tipo != "") print "red-junit: " tipo " " (caso != "" ? caso : "(fora de caso)") ": " (motivo != "" ? motivo : "sem motivo no relatório")
+    function mostra(   c, caso) {
+      if (tipo == "") return
+      if (marca != "") { c = limpa(atr(marca, "classname")); caso = (c != "" ? c "::" : "") limpa(atr(marca, "name")) }
+      print "red-junit: " tipo " " (caso != "" ? caso : "(fora de caso)") ": " (motivo != "" ? motivo : "sem motivo no relatório")
       tipo = "" }
     # Bloco CDATA: o "<" de dentro não abre marca; o texto só interessa enquanto falta o motivo.
     function bloco(t,   f) {
@@ -63,18 +65,20 @@ rj_casos_de() {
       if (tipo != "" && motivo == "" && length(texto) < 2000) texto = texto t
       cdata = !f
       if (f && texto != "") { motivo = limpa(texto); texto = "" } }
+    NR == 1 { next } # o que vem antes da primeira marca
     cdata { bloco("<" $0); next }
     /^!\[CDATA\[/ { bloco(substr($0, 9)); next }
-    $1 ~ /^testcase([\/>]|$)/ { mostra(); c = limpa(atr($0, "classname")); caso = (c != "" ? c "::" : "") limpa(atr($0, "name"))
-      if ($0 ~ /\/>[ \t\n]*$/) caso = ""
+    $1 ~ /^testcase([\/>]|$)/ { nc++; mostra(); marca = ($0 ~ /\/>[ \t\n]*$/ ? "" : $0)
       next }
-    /^\/testcase/ { mostra(); caso = ""; next }
-    $1 ~ /^(failure|error)([\/>]|$)/ { mostra(); tipo = ($1 ~ /^f/ ? "failure" : "error"); motivo = limpa(atr($0, "message"))
+    /^\/testcase/ { mostra(); marca = ""; next }
+    $1 ~ /^(failure|error)([\/>]|$)/ { mostra(); tipo = ($1 ~ /^f/ ? "failure" : "error"); n[tipo]++; motivo = limpa(atr($0, "message"))
       if (motivo == "") { t = $0; if (sub(/^[^>]*>/, "", t)) motivo = limpa(t) }
       next }
-    END { mostra() }'
+    END { mostra(); print nc + 0, n["failure"] + 0, n["error"] + 0 }'
 }
 
+rj_nl='
+'
 rj_casos=0; rj_fal=0; rj_err=0
 set +f
 # O padrão é expandido como glob; os nomes resultantes (mesmo com espaço) não são re-divididos.
@@ -83,10 +87,13 @@ for rj_a in $rj_glob; do
   [ -f "$rj_a" ] || continue
   case "$rj_antes" in *"$(cksum < "$rj_a") $rj_a
 "*) continue ;; esac
-  rj_casos=$((rj_casos + $(rj_conta testcase "$rj_a")))
-  rj_fal=$((rj_fal + $(rj_conta failure "$rj_a")))
-  rj_err=$((rj_err + $(rj_conta error "$rj_a")))
-  rj_casos_de "$rj_a"
+  rj_s=$(rj_le "$rj_a")
+  rj_n=${rj_s##*"$rj_nl"}
+  [ "$rj_s" = "$rj_n" ] || printf '%s\n' "${rj_s%"$rj_nl"*}"
+  # Leitura que falhou não conta nada: sem caso, o resultado é 126, nunca verde nem RED.
+  case "$rj_n" in [0-9]*" "[0-9]*" "[0-9]*) ;; *) rj_n="0 0 0" ;; esac
+  rj_casos=$((rj_casos + ${rj_n%% *})); rj_n=${rj_n#* }
+  rj_fal=$((rj_fal + ${rj_n% *})); rj_err=$((rj_err + ${rj_n#* }))
 done
 rj_red=$rj_fal
 [ -n "$rj_error_red" ] && rj_red=$((rj_fal + rj_err))

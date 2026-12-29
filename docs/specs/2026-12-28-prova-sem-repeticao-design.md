@@ -62,6 +62,7 @@ Limites: parte do que roda à mão é trabalho útil, e a divisão não foi medi
 
 ### 5.2 Casos e motivos
 - O `red-junit.sh` imprime cada caso que falhou, com a primeira linha do motivo, lidos do JUnit que o comando gravou.
+- O texto que o teste imprime (CDATA) não é marca: um caso que passou e imprimiu `<failure` não vira RED. Defeito anterior a este desenho, incluído a pedido do dono.
 - O `verifica-red.sh` junta isso, por arquivo de teste, em `agentic/.estado/red-casos.txt`, também dos arquivos reaproveitados. Sem relatório por caso, vai o fim da saída.
 - O relatório do `testes` aponta para esse arquivo, e ninguém roda de novo para preenchê-lo.
 
