@@ -62,8 +62,10 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      {classes} = nomes JVM separados por vírgula; {arquivos} = caminhos separados por espaço. Tem de rodar
 #                      todos, mesmo depois de uma falha.
 #   TESTE_<n>_LOTE_RELATORIO  obrigatório com o anterior: o JUnit XML. Com {classe} ou {}, um por arquivo; sem eles, um só
-#                      para todos, e o kit separa os casos pelo classname, pelo file ou pelo nome da suíte (pytest, node --test,
-#                      vitest; o jest-junit precisa de addFileAttribute="true"). No RED, vale pelo lote quem tem caso e falha;
+#                      para todos, e o kit separa os casos pelo classname, pelo file ou pelo nome da suíte: serve o do pytest, o
+#                      do vitest e o do jest-junit com addFileAttribute="true"; conversor próprio (Flutter) grava o caminho do
+#                      arquivo no nome da suíte. O do node --test não serve: não diz qual arquivo rodou. No RED, vale pelo lote
+#                      quem tem caso e falha (<error> também, se o COMANDO usa --error-red);
 #                      no GREEN, quem tem caso e nenhuma falha. Os outros rodam sozinhos pelo TESTE_<n>_COMANDO, e vale esse
 #                      resultado.
 # Exemplo — um executor de arquivo e um por módulo:

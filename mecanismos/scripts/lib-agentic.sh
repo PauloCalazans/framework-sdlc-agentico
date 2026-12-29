@@ -249,7 +249,7 @@ agentic_base_do_diff() {
 }
 
 # --- Executores por caminho: blocos TESTE_<n>_* do agentic/config (n = 1, 2, …), com os campos
-# PADROES PREPARO COMANDO RC_RED e, para a prova do GREEN em lote, LOTE LOTE_RELATORIO. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
+# PADROES PREPARO COMANDO RC_RED e, para a prova em lote, LOTE LOTE_RELATORIO. PADROES são padrões do case do sh separados por espaço (o * cruza /); o bloco
 # só existe com PADROES. A leitura para no primeiro n sem PADROES.
 
 # agentic_executores: imprime os n válidos, um por linha; um TESTE_<m>_PADROES além do buraco vira aviso em stderr.

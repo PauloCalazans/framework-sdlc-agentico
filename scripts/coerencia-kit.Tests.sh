@@ -862,7 +862,7 @@ for f in $c bootstrap/config.padrao bootstrap/entrevista.md README.md mecanismos
   tl_espera 0 "lote por executor em $f" tem $f 'TESTE_<n>_LOTE_RELATORIO'
 done
 tl_espera 0 "ciclo: quem não passa no lote roda sozinho" tem $c 'quem não passa no lote, ou não tem relatório, roda sozinho'
-tl_espera 0 "ciclo: o RED usa o mesmo lote" tem $c 'A prova do RED usa o mesmo lote: ali vale quem tem falha própria no relatório'
+tl_espera 0 "ciclo: o RED usa o mesmo lote" tem $c 'usa o mesmo lote: ali vale quem tem falha própria no relatório'
 for f in $c bootstrap/config.padrao; do tl_espera 1 "nada diz que o RED é sempre por arquivo, em $f" tem $f 'O RED segue'; done
 tl_espera 0 "config: relatório único do lote" tem bootstrap/config.padrao 'um só'
 

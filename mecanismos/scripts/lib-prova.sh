@@ -26,6 +26,7 @@ prova_confere_executores() {
     prova_v=$(agentic_executor_campo "$prova_n" LOTE); prova_r=$(agentic_executor_campo "$prova_n" LOTE_RELATORIO)
     [ -n "$prova_v$prova_r" ] || continue
     case "$prova_v" in *"{classes}"*|*"{arquivos}"*) ;; *) agentic_falha "TESTE_${prova_n}_LOTE precisa citar {classes} ou {arquivos} em agentic/config" ;; esac
+    case "$prova_r" in *"*"*|*"?"*) agentic_falha "TESTE_${prova_n}_LOTE_RELATORIO com * ou ? em agentic/config: é o caminho de um relatório por arquivo ({classe} ou {}) ou de um só" ;; esac
     [ -n "$prova_r" ] || agentic_falha "TESTE_${prova_n}_LOTE_RELATORIO vazio em agentic/config: o JUnit XML do lote, um por arquivo ({classe} ou {}) ou um só"
   done
 }
@@ -271,7 +272,7 @@ prova_comando() {
 # provado: no GREEN, tem caso e nenhuma falha nem erro; no RED, tem caso e falha (o erro só conta se o COMANDO do executor usa
 # --error-red). As falhas de cada um ficam em $prova_tmp/lote.<ordem>. O relatório, um por arquivo ({classe} ou {}) ou um só
 # para todos, é apagado antes: só conta o que esta execução gravou. Relatório que serve a mais de um arquivo não prova nenhum
-# deles. No GREEN, falha sem dono, ou código diferente de zero que nenhuma falha explica (compilação, queda da JVM), não prova
+# deles. No GREEN, se algo falhou, quem tem caso pulado também não passa (a ferramenta pode ter parado na primeira falha); falha sem dono, ou código diferente de zero que nenhuma falha explica (compilação, queda da JVM), não prova
 # ninguém; no RED, execução interrompida (código a partir de 124) também não.
 prova_lote() {
   pl_modelo=$(agentic_executor_campo "$1" LOTE); pl_rel=$(agentic_executor_campo "$1" LOTE_RELATORIO)
@@ -300,13 +301,18 @@ prova_lote() {
   done < "$prova_tmp/tabela"
   pl_erro=0
   case "$(agentic_executor_campo "$1" COMANDO)" in *--error-red*) pl_erro=1 ;; esac
-  sh "$agentic_scripts/red-junit.sh" --lote "$prova_tmp/tabela.t" "$prova_tmp/lote." ${pl_unico:+"$pl_unico"} > "$prova_tmp/contas" || return 0
+  sh "$agentic_scripts/red-junit.sh" --lote "$prova_tmp/tabela.t" "$prova_tmp/lote." ${pl_unico:+"$pl_unico"} > "$prova_tmp/contas"
+  # Quem roda sozinho depois grava o seu: o relatório do lote, igual, seria tomado por velho pelo red-junit.sh.
+  # Com um só, a tabela não tem o caminho do relatório, e o read tomaria o do teste por ele. Nada fora do worktree é apagado.
+  if [ -n "$pl_unico" ]; then rm -f "$pl_unico"
+  else while IFS="$prova_tab" read -r pl_x pl_f; do case "$pl_x" in "$prova_wt"/*) rm -f "$pl_x" ;; esac; done < "$prova_tmp/tabela.t"
+  fi
   awk -F '\t' -v m="$3" -v rc="$prova_rc" -v erro="$pl_erro" '
     { split($1, c, " "); f[NR] = $2; ruim = c[2] + c[3]; falhas += ruim
       if ($2 == "") { sem_dono = ruim; next }
-      ok[NR] = c[1] && !c[4] && (m == "red" ? c[2] || (erro && c[3]) : !ruim) }
+      ok[NR] = c[1] && !c[4] && (m == "red" ? c[2] || (erro && c[3]) : !ruim); pulou[NR] = c[5] }
     END { if (m == "green" && (sem_dono || (rc && !falhas))) exit
-      for (i = 1; i <= NR; i++) if (ok[i]) print i "\t" f[i] }' "$prova_tmp/contas"
+      for (i = 1; i <= NR; i++) if (ok[i] && !(m == "green" && (falhas || rc) && pulou[i])) print i "\t" f[i] }' "$prova_tmp/contas"
 }
 
 # prova_lotes <pendentes> <green|red> <função>: o lote de cada executor que o tem, com dois ou mais arquivos pendentes. Chama a

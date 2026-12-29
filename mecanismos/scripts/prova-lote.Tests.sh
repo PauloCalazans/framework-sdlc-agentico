@@ -53,6 +53,7 @@ red-unico)
   tl_contem "3 de 3 arquivo(s) provados numa execução" "red: diz quantos o lote provou"
   tl_nao_contem "sozinho" "red: ninguém sobrou"
   tl_espera 0 "red: uma execução só" rodaram lote
+  tl_espera 0 "red: a árvore de trabalho fica como estava" sh -c "[ -z \"\$(git -C '$r' status --porcelain)\" ]"
   tl_espera 0 "red: o motivo é o de cada arquivo" sh -c "grep -A1 'test_b.py' '$r/agentic/.estado/red-casos.txt' | grep -q 'motivo de tests.test_b'"
   tl_espera 0 "red: o motivo de um não vai para o outro" sh -c "[ \"\$(grep -c 'motivo de' '$r/agentic/.estado/red-casos.txt')\" -eq 3 ]"
   tl_espera 0 "red: de novo no mesmo commit" vr
@@ -97,6 +98,7 @@ red-cada)
   tl_espera 1 "red, um relatório por arquivo: o que passa bloqueia" vr
   tl_contem "falhava ($c) (ok)" "red, por arquivo: os outros são provados no lote"
   tl_espera 0 "red, por arquivo: só o que passou roda sozinho" rodaram lote $b
+  tl_espera 0 "red, por arquivo: a árvore de trabalho fica como estava" sh -c "[ -z \"\$(git -C '$r' status --porcelain)\" ]"
   # O primeiro que roda sozinho não acha caso (126), mas o lote já provou outros: não é o ambiente, e os demais rodam.
   prepara "$cada; rm rel/app/tests/test_b.py.xml rel/app/tests/test_c.py.xml" 'rel/{}.xml'
   teste test_a 1; teste test_b 2; teste test_c 1; commita "test(red): tres"
@@ -132,6 +134,16 @@ green)
   tl_espera 1 "green: quem falha bloqueia" vg
   tl_contem "$c falha" "green: nomeia quem falha"
   tl_contem "já provado ($a) (ok)" "green: o que o lote provou vale pelo conteúdo"
+  # A ferramenta parou na primeira falha: quem ficou com caso pulado não passou.
+  prepara "$unico; echo \"<testsuite><testcase classname=\\\"tests.test_a\\\"><failure/></testcase><testcase classname=\\\"tests.test_b\\\"/><testcase classname=\\\"tests.test_b\\\"><skipped/></testcase></testsuite>\" > t.xml; exit 1" t.xml
+  teste test_a 1; teste test_b 1; commita "test(red): dois"
+  sed -i 's/echo 0/echo 1/' "$r/app/f.sh"; commita "feat(green): um"
+  tl_espera 0 "green: caso pulado depois de uma falha" vg
+  tl_espera 0 "green: caso pulado, roda sozinho" rodaram lote $a $b
+  prepara "$unico" 'rel/*.xml'
+  teste test_a 1; teste test_b 1; commita "test(red): dois"
+  tl_espera 1 "lote com * no relatório bloqueia" vr
+  tl_contem "TESTE_1_LOTE_RELATORIO com * ou ?" "lote com * no relatório: diz a chave"
   # Falha que não se sabe de quem é: ninguém passa pelo lote.
   prepara "$unico; echo \"<testsuite><testcase classname=\\\"tests.test_a\\\"/><testcase classname=\\\"tests.test_b\\\"/><testcase classname=\\\"outro\\\"><failure/></testcase></testsuite>\" > t.xml; exit 1" t.xml
   teste test_a 1; teste test_b 1; commita "test(red): dois"

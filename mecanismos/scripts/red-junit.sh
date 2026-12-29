@@ -12,16 +12,20 @@
 # Antes do resumo, uma linha por caso que falhou, com a primeira linha do motivo ("red-junit: failure <classe>::<caso>: <motivo>").
 # Sem "--" ou sem comando: 126, com o uso em stderr. Imprime "red-junit: casos <c> failure <f> error <e> -> <rc>".
 # red-junit.sh --lote <tabela> <prefixo> [<xml>] — uso do lib-prova.sh (prova em lote): não roda nada, diz de que arquivo é cada caso.
-# Tabela: "<xml>\t<arquivo>" (relatório de cada arquivo) ou "\t<arquivo>", com o <xml> único no fim. No único, o arquivo sai do
-# classname (caminho, ou módulo com pontos), do file, do nome da suíte ou, sem classname, do nome do caso, comparados do fim para o
-# começo. Imprime "<casos> <failure> <error> <1 se ambíguo>\t<arquivo>", na ordem da tabela, e por último, sem arquivo, o que não
-# tem dono; grava em <prefixo><ordem> as linhas dos casos que falharam. Ambíguo: serve a mais de um arquivo, e não prova nenhum.
+# Tabela: "<xml>\t<arquivo>" (relatório de cada arquivo) ou "\t<arquivo>", com o <xml> único no fim. No único, as pistas são o file, o
+# classname (caminho; em Python, Dart e JVM, também o módulo com pontos) e o nome da suíte; sem classname, o do caso (erro de
+# coleta do pytest). Têm de apontar o mesmo arquivo: discordando, o caso fica sem dono e os arquivos, ambíguos. O node --test não
+# serve (classname "test"): o file dele é onde o test() foi escrito, e não o arquivo que rodou.
+# Imprime "<casos> <failure> <error> <1 se ambíguo> <pulados>\t<arquivo>", na ordem da tabela, e por último, sem arquivo, o que não
+# tem dono; grava em <prefixo><ordem> as linhas dos casos que falharam. Ambíguo: não prova nada.
 # Limite declarado: o Gradle grava como <failure> também a exceção lançada no corpo do teste, e o --error-red
 # deixa o Surefire igual; nos dois, ver se o teste falha pelo motivo certo é dever do `testes` e do revisor.
 # rj_le <arquivo>: os casos que falharam, com a primeira linha do motivo ("red-junit: <failure|error> <classe>::<caso>:
 # <motivo>", só informam), e, na última linha, as marcas de abertura contadas: "<testcase> <failure> <error>". O texto que o
 # teste imprime (CDATA) não é marca: não entra na conta. Com RJ_TABELA, por arquivo (--lote).
 rj_le() {
+  # Caminho relativo com "=" seria uma atribuição do awk.
+  [ $# -eq 0 ] || case $1 in /*|?:*|./*) ;; *) set -- "./$1" ;; esac
   # LC_ALL=C: byte a byte; relatório que não é UTF-8 não perde o nome do caso, e a leitura é mais rápida.
   LC_ALL=C awk '
     BEGIN { lote = ENVIRON["RJ_TABELA"]; if (lote != "") tabela(); RS = "<" }
@@ -47,13 +51,16 @@ rj_le() {
         if (k in dono_xml) { if (dono_xml[k] != f) { ambiguo[f]; ambiguo[dono_xml[k]] } }
         else { dono_xml[k] = f; if ((getline v < x) >= 0) { close(x); ARGV[ARGC++] = x } } }
       for (f in ambiguo) for (k in dono_xml) if (dono_xml[k] == f) dono_xml[k] = "" }
-    # Quanto do caminho i e do arquivo k coincide, contado do fim, em pastas inteiras (0 = um não é o fim do outro).
+    # Quanto do caminho i e do arquivo k coincide, contado do fim, em pastas inteiras (0 = um não é o fim do outro). Mais longo
+    # que o arquivo, só o caminho absoluto: "outro/tests/x" não é tests/x.
     function por_caminho(i, k,   F, a, b) {
       F = cam[k]; a = length(i); b = length(F)
-      if (a > b) return substr(i, a - b) == "/" F ? b : 0
+      if (a > b) return i ~ /^(\/|[a-z]:|file:|\.\.\/)/ && substr(i, a - b) == "/" F ? b : 0
       return i == F || substr(F, b - a) == "/" i ? a : 0 }
     # O mesmo para o módulo com pontos: tests.a.test_x e tests.a.test_x.TestX são backend/tests/a/test_x.py.
+    # Só onde o classname é módulo ou classe: no jest ele é o título do describe, texto livre.
     function por_modulo(i, k,   S) {
+      if (cam[k] !~ /\.(py|dart|java|kt|groovy|scala)$/) return 0
       S = ponto[k]
       while (1) {
         if (i == S || index(i, S ".") == 1) return length(S)
@@ -68,14 +75,19 @@ rj_le() {
         if (v > m) { m = v; n = 1; q = arq[k] } else if (v && v == m) n++ }
       if (n > 1) { q = ""; for (k = 1; k <= nf; k++) if (casa[k] == m) ambiguo[arq[k]] }
       return memo[modo i] = q }
-    # Sem classname, ou com o "test" que o node grava em todos, o nome do caso pode trazer o módulo (erro de coleta do pytest).
+    # junta: mais uma pista do mesmo caso; se ela aponta outro arquivo, os dois ficam ambíguos.
+    function junta(q) {
+      if (q == "" || q == eleito) return
+      if (eleito == "") { eleito = q; return }
+      ambiguo[q]; ambiguo[eleito]; briga = 1 }
     function de_quem(r,   c, i, q) {
       if (dono_xml[tolower(FILENAME)] != "") return dono_xml[tolower(FILENAME)]
-      c = decod(atr(r, "classname")); if (c == "test") c = ""
-      if (c != "" && ((q = acha(c, "m")) != "" || (q = acha(c, "c")) != "")) return q
-      if ((q = acha(decod(atr(r, "file")), "c")) != "") return q
-      for (i = nivel; i > 0; i--) if ((q = acha(s_file[i], "c")) != "" || (q = acha(s_nome[i], "c")) != "") return q
-      return c == "" ? acha(decod(atr(r, "name")), "m") : "" }
+      c = decod(atr(r, "classname")); if (c == "test") return ""
+      eleito = ""; briga = 0
+      junta(acha(decod(atr(r, "file")), "c")); junta(acha(c, "c")); junta(acha(c, "m"))
+      for (i = nivel; i > 0; i--) if ((q = acha(s_file[i], "c")) != "" || (q = acha(s_nome[i], "c")) != "") { junta(q); break }
+      if (c == "") junta(acha(decod(atr(r, "name")), "m"))
+      return briga ? "" : eleito }
     function mostra(   c, caso) {
       if (tipo == "") return
       if (marca != "") { c = limpa(atr(marca, "classname")); caso = (c != "" ? c "::" : "") limpa(atr(marca, "name")) }
@@ -100,6 +112,7 @@ rj_le() {
     lote != "" && $1 ~ /^testsuite([\/>]|$)/ { if ($0 !~ /\/>[ \t\n]*$/) { nivel++; s_file[nivel] = decod(atr($0, "file")); s_nome[nivel] = decod(atr($0, "name")) }
       next }
     lote != "" && /^\/testsuite[ \t\n]*>/ { nivel--; next }
+    lote != "" && $1 ~ /^skipped([\/>]|$)/ { pulado[dono]++; next }
     $1 ~ /^(failure|error)([\/>]|$)/ { mostra(); tipo = ($1 ~ /^f/ ? "failure" : "error"); n[tipo, dono]++; motivo = limpa(atr($0, "message"))
       if (motivo == "") { t = $0; if (sub(/^[^>]*>/, "", t)) motivo = limpa(t) }
       next }
@@ -108,7 +121,7 @@ rj_le() {
       arq[nf + 1] = ""
       for (k = 1; k <= nf + 1; k++) { f = arq[k]
         printf "%s", txt[f] > (ENVIRON["RJ_CASOS"] k); close(ENVIRON["RJ_CASOS"] k)
-        print nc[f] + 0, n["failure", f] + 0, n["error", f] + 0, (f in ambiguo) "\t" f } }' "$@" </dev/null
+        print nc[f] + 0, n["failure", f] + 0, n["error", f] + 0, (f in ambiguo) " " pulado[f] + 0 "\t" f } }' "$@" </dev/null
 }
 if [ "${1-}" = "--lote" ]; then
   RJ_TABELA=$2 RJ_CASOS=$3
