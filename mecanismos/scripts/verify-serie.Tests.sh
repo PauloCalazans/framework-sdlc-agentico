@@ -34,7 +34,7 @@ serie() {
   r=$(tl_repo); cont=$(mktemp); : > "$cont"
   git -C "$r" config core.hooksPath agentic/mecanismos/githooks
   mkdir -p "$r/tests" "$r/src" "$r/agentic/projeto/specs/x/tasks" "$r/agentic/mecanismos/githooks"; : > "$r/agentic/mecanismos/githooks/.gitkeep"
-  printf 'PR_POR="intent"\nCMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nCMD_TESTE_ARQUIVO="echo {} >> %s; sh {}"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\n%s\n' "'$cont'" "${1:-}" > "$r/agentic/config"
+  printf 'PROVA_DA_TASK="script"\nPR_POR="intent"\nCMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nCMD_TESTE_ARQUIVO="echo {} >> %s; sh {}"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\n%s\n' "'$cont'" "${1:-}" > "$r/agentic/config"
   printf 'echo stack >> "%s"; ! grep -q CORTA src/*.sh || exit 143; rc=0; for t in tests/t_*.sh; do sh "$t" || { echo "falhou $t"; rc=1; }; done; exit $rc\n' "$cont" > "$r/tests/stack.sh"
   printf 'confere() { ! grep -q PROIBIDA src/*.sh; }\nconfere\n' > "$r/tests/t_global.sh"
   printf 'agentic/.estado/\n' > "$r/.gitignore"
@@ -76,7 +76,7 @@ falta "nenhuma linha \`- Correção da série:\`" "sem a falha citada"
 caminho)
 serie; v >/dev/null 2>&1; corrige; cita "$linha_global"; : > "$cont"
 tl_espera 0 "correção provada: --rapido passa" v --rapido
-tl_contem "VERIFY DA SÉRIE: OK (completo em $(git -C "$r" rev-parse --short HEAD~2), vermelho só na stack; correção provada em 1 arquivo(s); suíte não repetida)" "correção provada: linha final"
+tl_contem "VERIFY DA SÉRIE: OK (completo em $(git -C "$r" rev-parse --short HEAD~2), vermelho só em stack; correção provada em 1 arquivo(s); suíte não repetida)" "correção provada: linha final"
 tl_contem "passa (tests/t_global.sh) (ok)" "correção provada: o teste citado rodou"
 tl_espera 0 "correção provada: a stack não rodou" rodou stack 0
 tl_espera 0 "correção provada: o teste da task, que a correção não tocou, não rodou" rodou tests/t_dois.sh 0

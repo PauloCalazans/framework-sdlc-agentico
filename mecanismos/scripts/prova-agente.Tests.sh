@@ -1,0 +1,234 @@
+#!/bin/sh
+# Testes da prova do agente (PROVA_DA_TASK=agente): o dev prova o RED na própria árvore (verifica-red.sh --da-task), o verify da
+# task não roda teste, e o completo prova o RED que faltar; o RED reprovado nele se resolve sem repetir a suíte.
+dir=$(cd "$(dirname "$0")" && pwd)
+. "$dir/testlib.sh"
+unset AGENTIC_VERIFY_SEM_CACHE AGENTIC_RED_SEM_CACHE
+blocos="lugar copia versionado task porTask config fim corrigido ruim dispensa invalida stackred"
+if [ $# -eq 0 ]; then
+  saidas=$(mktemp -d); rc=0
+  for b in $blocos; do ( sh "$dir/prova-agente.Tests.sh" "$b" > "$saidas/$b" 2>&1; echo $? > "$saidas/$b.rc" ) & done
+  wait
+  for b in $blocos; do
+    echo "-- bloco $b"; cat "$saidas/$b"
+    [ "$(cat "$saidas/$b.rc" 2>/dev/null)" = 0 ] || rc=1
+  done
+  rm -rf "$saidas"; exit $rc
+fi
+
+commita() { git -C "$r" add -A; git -C "$r" commit -q -m "$1"; }
+v() { ( cd "$r" && sh "$dir/verify.sh" "$@" ) </dev/null; }
+red() { ( cd "$r" && sh "$dir/verifica-red.sh" "$@" ) </dev/null; }
+# rodaram <…>: exatamente isto rodou desde a última chamada, nesta ordem.
+rodaram() { rd=$(tr '\n' ' ' < "$cont"); : > "$cont"; [ "$rd" = "$*${1:+ }" ] || { echo "rodaram: $rd"; return 1; }; }
+limpa() { [ -z "$(git -C "$r" status --porcelain)" ]; }
+curto() { git -C "$r" rev-parse --short "${1:-HEAD}"; }
+t1=agentic/projeto/specs/x/tasks/001-a.md
+a=tests/t_a.sh; b=tests/t_b.sh
+# prepara [linhas do config]: a branch x/001 com a task e um RED de dois arquivos que falham. $cont diz o que rodou: o preparo,
+# cada arquivo (com "aqui" quando é na árvore de trabalho) e a stack.
+prepara() {
+  r=$(tl_repo); r=$(cd "$r" && pwd); cont=$(mktemp); : > "$cont"
+  git -C "$r" config core.hooksPath agentic/mecanismos/githooks
+  mkdir -p "$r/tests" "$r/src" "$r/agentic/projeto/specs/x/tasks" "$r/agentic/mecanismos/githooks"; : > "$r/agentic/mecanismos/githooks/.gitkeep"
+  { printf 'PR_POR="intent"\nCMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\n'
+    printf 'CMD_PREPARAR_TESTE="echo preparo >> @C@"\nCMD_TESTE_ARQUIVO="sh tests/um.sh {}"\n%s\n' "${1:-}"; } | sed "s#@C@#'$cont'#g" > "$r/agentic/config"
+  printf 'x=$1; [ "$(git rev-parse --git-dir)" = .git ] && x="aqui:$1"; echo "$x" >> "%s"; sh "$1"\n' "$cont" > "$r/tests/um.sh"
+  printf 'echo stack >> "%s"; ! grep -q PROIBIDA src/*.sh || exit 1; for t in tests/t_*.sh; do sh "$t" || exit 1; done\n' "$cont" > "$r/tests/stack.sh"
+  printf 'agentic/.estado/\n' > "$r/.gitignore"
+  echo 'a() { echo 0; }; b() { echo 0; }' > "$r/src/f.sh"
+  commita base; git -C "$r" checkout -q -b x/001
+  printf '# T1\n**Status:** pendente\n**Branch:** x/001\n\n## Arquivos\n- src/f.sh\n- tests/*\n\n## Rulings\n- R-1 (RED): t_b é apoio\n\n## Critérios de pronto\n- CA1 (R1): a → test: %s::a\n- CA2 (R1): b → test: %s::b\n' $a $b > "$r/$t1"
+  commita "docs: task"
+  teste a 1; teste b 2
+}
+teste() { printf '. ./src/f.sh\nconfere() { [ "$1" = "$2" ]; }\nconfere "$(%s)" %s\n' "$1" "$2" > "$r/tests/t_$1.sh"; }
+codigo() { echo 'a() { echo 1; }; b() { echo 2; }' > "$r/src/f.sh"; commita "feat(green): a e b"; }
+revisao() { sed -i 's/^\*\*Status:\*\*.*/**Status:** em-revisão/' "$r/$t1"; commita "docs(task): x em revisão"; }
+
+case $1 in
+lugar)
+prepara; commita "test(red): a e b"
+sed -i 's/^- R-1.*/&\n- R-2 (RED): x/' "$r/$t1" # a Ruling espera o commit do papel
+tl_espera 0 "no lugar: o RED falha" red --da-task
+tl_contem "falhava ($a) (ok)" "no lugar: diz cada arquivo"
+tl_espera 0 "no lugar: sem cópia e sem preparo" rodaram aqui:$a aqui:$b
+tl_espera 0 "no lugar: a árvore continua lá, com o que tinha" sh -c "[ -f '$r/$a' ] && [ -d '$r/.git' ] && grep -q R-2 '$r/$t1'"
+tl_espera 0 "no lugar: de novo" red --da-task
+tl_contem "já provado ($b) (ok)" "no lugar: a prova fica guardada"
+tl_espera 0 "no lugar: nada rodou de novo" rodaram
+tl_espera 0 "no lugar: casos registrados" grep -q "$a" "$r/agentic/.estado/red-casos.txt"
+codigo
+tl_espera 0 "no lugar: a conferência de sempre, depois do código, acha a prova" red
+tl_espera 0 "no lugar: e não roda nada" rodaram
+
+# Teste que já passa volta ao testes, antes de haver código.
+prepara; teste b 0; commita "test(red): a e b"
+tl_espera 1 "no lugar: teste que passa bloqueia" red --da-task
+tl_contem "PASSAVAM no RED" "no lugar: diz que passava"
+tl_nao_contem "RED-dispensado" "no lugar: não oferece a dispensa antes do código"
+;;
+copia)
+# Com código em cima, ou com a árvore suja, a prova é na cópia isolada, com o preparo.
+prepara; commita "test(red): a e b"; codigo
+tl_espera 0 "com código em cima: prova na cópia" red --da-task
+tl_espera 0 "com código em cima: preparo e cópia" rodaram preparo $a $b
+prepara; commita "test(red): a e b"; echo 'a() { echo 1; }' >> "$r/src/f.sh"
+tl_espera 0 "árvore suja: prova na cópia" red --da-task
+tl_espera 0 "árvore suja: preparo e cópia" rodaram preparo $a $b
+prepara; commita "test(red): a e b"; echo x > "$r/src/novo.sh"
+tl_espera 0 "arquivo novo fora do commit: prova na cópia" red --da-task
+tl_espera 0 "arquivo novo: preparo e cópia" rodaram preparo $a $b
+prepara; commita "test(red): a e b"
+tl_espera 0 "sem --da-task, a prova é na cópia, como antes" red
+tl_espera 0 "sem --da-task: preparo e cópia" rodaram preparo $a $b
+;;
+versionado)
+# O lote apaga o relatório. Na árvore de trabalho, o versionado não pode sumir: cada arquivo roda sozinho.
+lote="TESTE_1_PADROES=\"tests/t_*\"
+TESTE_1_COMANDO=\"sh tests/um.sh {}\"
+TESTE_1_LOTE='echo lote >> @C@; sh tests/lote.sh {arquivos}'
+TESTE_1_LOTE_RELATORIO='rel/t.xml'"
+escreve_lote() {
+  printf 'mkdir -p rel; c=""; for f in "$@"; do sh "$f" || c="$c<testcase classname=\\"$f\\" name=\\"a\\"><failure message=\\"m\\"/></testcase>"; done; echo "<testsuite>$c</testsuite>" > rel/t.xml; exit 1\n' > "$r/tests/lote.sh"
+}
+prepara "$lote"; escreve_lote; echo rel/ >> "$r/.gitignore"; commita "chore: lote"; teste a 3; teste b 3; commita "test(red): a e b"
+tl_espera 0 "lote no lugar: os dois falham" red --da-task
+tl_espera 0 "lote no lugar: uma execução" rodaram lote
+tl_espera 0 "lote no lugar: a árvore fica limpa" limpa
+prepara "$lote"; escreve_lote; mkdir -p "$r/rel"; echo '<testsuite/>' > "$r/rel/t.xml"; commita "chore: lote"; teste a 3; teste b 3; commita "test(red): a e b"
+tl_espera 0 "relatório versionado: os dois falham" red --da-task
+tl_espera 0 "relatório versionado: sem lote" rodaram aqui:$a aqui:$b
+tl_espera 0 "relatório versionado: não foi apagado" limpa
+;;
+task)
+prepara; commita "test(red): a e b"; codigo
+for n in --rapido --revisor; do
+  tl_espera 0 "task sem prova guardada: verify $n passa" v $n
+  tl_contem "VERIFY DA TASK: OK (testes não rodados: vale a rodada do dev; 2 arquivo(s) do RED sem prova guardada)" "verify $n: a última linha diz o que falta"
+  tl_contem "sem prova guardada ($a)" "verify $n: diz o arquivo"
+  tl_nao_contem "== green" "verify $n: sem a etapa green"
+done
+tl_espera 0 "verify da task: nenhum teste rodou" rodaram
+red >/dev/null 2>&1; : > "$cont"
+tl_espera 0 "task com a prova guardada" v --rapido
+tl_contem "0 arquivo(s) do RED sem prova guardada" "task com a prova guardada: nada falta"
+# O que não roda teste continua bloqueando.
+echo x > "$r/fora.txt"; commita "feat: fora do escopo"
+tl_espera 1 "verify da task: escopo bloqueia" v --rapido
+tl_contem "VERIFY DA TASK: FALHOU em: escopo" "verify da task: diz a etapa"
+git -C "$r" reset -q --hard HEAD~1; sed -i '/^confere "/d' "$r/$a"; commita "feat: tira a asserção"
+tl_espera 1 "verify da task: asserção removida bloqueia" v --revisor
+tl_contem "FALHOU em: red" "verify da task: asserção removida, na etapa red"
+;;
+porTask)
+# Com um PR por task também: nem a stack nem o rápido rodam; o completo, antes do PR, roda.
+prepara 'PR_POR="task"
+CMD_VERIFY_RAPIDO="echo rapido >> @C@"'; commita "test(red): a e b"; codigo
+tl_espera 0 "PR por task: --rapido" v --rapido
+tl_contem "VERIFY DA TASK: OK (testes não rodados" "PR por task: a mesma linha"
+tl_espera 0 "PR por task: --revisor" v --revisor
+tl_espera 0 "PR por task: nada rodou" rodaram
+tl_espera 0 "PR por task: o completo prova o RED e roda a stack" v
+tl_espera 0 "PR por task: o que o completo rodou" rodaram preparo $a $b stack
+# Trilha rápida: branch sem task fica como era.
+git -C "$r" checkout -q main; git -C "$r" checkout -q -b chore/y
+tl_espera 0 "sem task: o rápido de sempre" v --rapido
+tl_contem "VERIFY RÁPIDO: OK" "sem task: a linha de sempre"
+tl_espera 0 "sem task: o comando rápido rodou" rodaram rapido
+;;
+config)
+prepara 'PROVA_DA_TASK="script"'; commita "test(red): a e b"; codigo
+tl_espera 0 "script: a prova da task roda os testes" v --rapido
+tl_contem "== green" "script: com a etapa green"
+tl_contem "VERIFY DA TASK: OK" "script: linha final"
+tl_nao_contem "vale a rodada do dev" "script: não cita o dev"
+prepara 'PROVA_DA_TASK="agent"'; commita "test(red): a e b"
+tl_espera 1 "valor inválido bloqueia" v --rapido
+tl_contem "PROVA_DA_TASK inválido: 'agent' (aceitos: agente, script)" "valor inválido: diz os aceitos"
+;;
+fim)
+prepara; commita "test(red): a e b"; red --da-task >/dev/null 2>&1; codigo; revisao; : > "$cont"
+tl_espera 0 "fim: completo com o RED já provado" v
+tl_contem "já provado ($a) (ok)" "fim: aproveita a prova do dev"
+tl_espera 0 "fim: só a stack rodou" rodaram stack
+# Sem a prova do dev, o completo prova; o teste que não falhava bloqueia, e a stack roda assim mesmo.
+prepara; teste b 0; commita "test(red): a e b"; echo 'a() { echo 1; }; b() { echo 0; }' > "$r/src/f.sh"; commita "feat(green): a"; revisao
+tl_espera 1 "fim: teste que não falhava antes do código bloqueia" v
+tl_contem "VERIFY: FALHOU em: red" "fim: só o red"
+tl_contem "RED-dispensado: $b em $(curto HEAD~2) (<ref>)" "fim: diz as saídas"
+tl_espera 0 "fim: a stack rodou" sh -c "grep -qx stack '$cont'"
+;;
+corrigido)
+# O teste do RED passava. Corrigido num commit test:, a versão nova roda sobre o commit RED e falha ali.
+prepara; printf '. ./src/f.sh\nconfere() { :; }\nconfere "$(b)" 2\n' > "$r/$b"; commita "test(red): a e b"; codigo; revisao
+tl_espera 1 "corrigido: o completo bloqueia no red" v
+tl_contem "VERIFY: FALHOU em: red" "corrigido: só o red"
+teste b 2; commita "test: b confere de verdade"; echo "- Correção da série: b não provava → test (existente): $b::b" >> "$r/$t1"; commita "docs(task): correção"; : > "$cont"
+tl_espera 0 "corrigido: a correção fecha a série" v --revisor
+tl_contem "falhava na versão corrigida ($b) (ok)" "corrigido: provado sobre o commit RED"
+tl_contem "VERIFY DA SÉRIE: OK" "corrigido: linha da série"
+tl_espera 0 "corrigido: a suíte não se repete" sh -c "! grep -qx stack '$cont'"
+: > "$cont"
+tl_espera 0 "corrigido: de novo" v --revisor
+tl_contem "já provado ($b) (ok), na versão corrigida" "corrigido: a prova fica guardada"
+tl_espera 0 "corrigido: nada rodou de novo" rodaram
+# Mudou o teste outra vez: a prova da versão anterior não vale para ele.
+echo '# retoque' >> "$r/$b"; commita "test: b, retoque"
+tl_espera 0 "corrigido: retoque prova de novo" red
+tl_contem "falhava na versão corrigida ($b) (ok)" "corrigido: a versão nova é a que roda"
+;;
+ruim)
+passa() { printf '. ./src/f.sh\nconfere() { :; }\nconfere "$(b)" 2\n' > "$r/$b"; }
+# A versão corrigida também passa no commit RED.
+prepara; passa; commita "test(red): a e b"; codigo; echo '# x' >> "$r/$b"; commita "test: b"
+tl_espera 1 "correção que não falha no RED bloqueia" red
+tl_contem "a versão corrigida de $b também não falhou como RED" "correção ruim: diz"
+tl_contem "PASSAVAM no RED" "correção ruim: a mensagem do original continua"
+# Um RED posterior mudou o mesmo arquivo: a falha seria dos casos dele.
+prepara; passa; commita "test(red): a e b"; teste b 2; commita "test(red): b de novo"; codigo; echo '# x' >> "$r/$b"; commita "test: b"
+tl_espera 1 "outro RED no mesmo arquivo: a versão corrigida não vale" red
+tl_nao_contem "versão corrigida" "outro RED: nem roda"
+# Quem mudou foi o dev, num commit de código.
+prepara; passa; commita "test(red): a e b"; teste b 2; codigo
+tl_espera 1 "teste mudado em commit de código não é correção" red
+tl_nao_contem "versão corrigida" "commit de código: nem roda"
+;;
+dispensa)
+prepara; teste b 0; commita "test(red): a e b"; echo 'a() { echo 1; }; b() { echo 0; }' > "$r/src/f.sh"; commita "feat(green): a"; revisao
+tl_espera 1 "dispensa: o completo bloqueia no red" v
+git -C "$r" commit -q --allow-empty -m "docs(task): dispensa
+
+RED-dispensado: $b em $(curto HEAD~2) (R-1)"; : > "$cont"
+tl_espera 0 "dispensa: fecha a série sem repetir a suíte" v --revisor
+tl_contem "dispensado ($b) por R-1" "dispensa: diz o arquivo e a referência"
+tl_contem "== RED dispensado de prova (vai no PR)" "dispensa: repetida no fim, para o PR"
+tl_contem "VERIFY DA SÉRIE: OK (completo em $(curto HEAD~1), vermelho só no red; RED conferido agora; suíte não repetida)" "dispensa: linha da série"
+tl_espera 0 "dispensa: a stack não rodou" sh -c "! grep -qx stack '$cont'"
+;;
+invalida)
+prepara; teste b 0; commita "test(red): a e b"; red1=$(curto); echo 'a() { echo 1; }; b() { echo 0; }' > "$r/src/f.sh"; commita "feat(green): a"
+for x in "$b em $red1 (R-9)|R-9 não foi registrada" "$b em $red1 (porque sim)|referência não é" "$b (R-1)|use <arquivo> em <sha> (<ref>)" "$b em abcdef1 (R-1)|inexistente"; do
+  git -C "$r" commit -q --allow-empty -m "docs: x
+
+RED-dispensado: ${x%%|*}"
+  tl_espera 1 "dispensa inválida (${x##*|}) não vale" red
+  tl_contem "${x##*|}" "dispensa inválida: diz por quê (${x##*|})"
+done
+;;
+stackred)
+# Vermelho em red e stack: a correção dos dois fecha a série.
+prepara; printf '. ./src/f.sh\nconfere() { :; }\nconfere "$(b)" 2\n' > "$r/$b"; commita "test(red): a e b"; codigo; echo '# PROIBIDA' >> "$r/src/f.sh"; commita "refactor: x"; revisao
+tl_espera 1 "red e stack: o completo falha nos dois" v
+tl_contem "VERIFY: FALHOU em: red stack" "red e stack: diz as duas"
+teste b 2; commita "test: b confere de verdade"
+tl_espera 0 "red e stack: sem a linha da correção, falta o completo" v --revisor
+tl_contem "falta o completo:" "red e stack: diz que falta"
+tl_contem "sem prova guardada ($b)" "red e stack: não roda o RED que o completo vai rodar"
+sed -i '/PROIBIDA/d' "$r/src/f.sh"; echo "- Correção da série: palavra → test (existente): $a::a" >> "$r/$t1"; commita "fix: palavra"
+tl_espera 0 "red e stack: corrigidos, fecha a série" v --revisor
+tl_contem "vermelho só em red e stack; correção provada" "red e stack: linha da série"
+;;
+*) echo "bloco desconhecido: $1"; exit 2 ;;
+esac
+tl_fim

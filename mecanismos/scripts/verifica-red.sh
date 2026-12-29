@@ -46,6 +46,16 @@
 #   (7) prova da task (PR por intent): com AGENTIC_BASE_TASK=<commit>, só os RED depois dele têm o teste executado; o
 #       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
 #       com o aviso "RED herdado: <arquivos>".
+# verifica-red.sh --da-task: o primeiro ato do dev (PROVA_DA_TASK=agente). Roda só os RED da task da branch e, no que é o HEAD
+#   (depois dele só mudou agentic/projeto/) com a árvore limpa, na própria árvore, sem a cópia isolada nem o preparo. A prova
+#   fica guardada como a outra. Fora dessa condição, usa a cópia.
+# verifica-red.sh --sem-executar: tudo menos rodar teste (o verify da task com PROVA_DA_TASK=agente); o que não tem prova
+#   guardada sai "sem prova guardada (<arquivo>)", sem bloquear: quem o roda é o completo.
+#   (8) RED reprovado com código já em cima: a história não é reescrita.
+#       Teste corrigido: se o último commit que o tocou é test: e nenhum RED posterior o tocou, a versão de HEAD, posta na
+#       cópia do commit RED, precisa falhar ali ("falhava na versão corrigida").
+#       Não havia o que falhar: um commit posterior declara o trailer  RED-dispensado: <arquivo> em <sha> (<ref>)  com a
+#       referência registrada antes, como no Assercoes-removidas:. Sai "dispensado (<arquivo>)", e vai no PR.
 # verifica-red.sh --testes <task.md>: só lista os arquivos citados na task com → test: e → test (existente):, um por
 # linha, sem repetir. Lê também a anotação em linha sem CA<n> (não regressão que nenhum critério da spec cobre), que não
 # entra no vínculo (5) nem conta como RED herdado; a que não dá para ler (sem arquivo, sem ::<nome>) bloqueia.
@@ -55,7 +65,11 @@
 agentic_scripts=$(cd "$(dirname "$0")" && pwd)
 . "$agentic_scripts/lib-prova.sh"
 cd "$agentic_raiz" || exit 1
-testes_de=""; so_correcao=""
+testes_de=""; so_correcao=""; da_task=""; sem_executar=""
+case "${1:-}" in
+  --da-task) da_task=1; shift ;;
+  --sem-executar) sem_executar=1; shift ;;
+esac
 if [ "${1:-}" = --testes ] || [ "${1:-}" = --testes-correcao ]; then
   testes_de=${2:-}
   [ "$1" = --testes ] || so_correcao=1
@@ -70,6 +84,10 @@ fi
 git rev-parse --verify -q "$base^{commit}" >/dev/null || agentic_falha "base inválida: $base"
 
 reds=$(git log --format=%H --grep='^test(red):' "$base..HEAD") || agentic_falha "falha ao listar commits"
+if [ -n "$da_task" ] && [ -z "${AGENTIC_BASE_TASK:-}" ]; then
+  dt_task=${AGENTIC_TASK:-$(agentic_task_da_branch)}
+  [ -z "$dt_task" ] || AGENTIC_BASE_TASK=$(agentic_base_da_task "$dt_task") || exit 1
+fi
 # RED com o teste executado nesta chamada: os da task (AGENTIC_BASE_TASK) ou, sem ela, todos.
 reds_prova=$reds
 if [ -n "${AGENTIC_BASE_TASK:-}" ]; then
@@ -416,9 +434,9 @@ conta_assercoes() {
   printf '%s\n' "$ca_saida" | awk -F: 'NF { s += $NF } END { print s + 0 }'
 }
 
-# ignora_trailer <portador> <motivo> <linha>: explica por que uma declaração não conta (em stderr).
+# ignora_trailer <portador> <motivo> <linha> [trailer]: explica por que uma declaração não conta (em stderr).
 ignora_trailer() {
-  echo "verifica-red: trailer Assercoes-removidas ignorado em $(git rev-parse --short "$1") ($2): $3" >&2
+  echo "verifica-red: trailer ${4:-Assercoes-removidas} ignorado em $(git rev-parse --short "$1") ($2): $3" >&2
 }
 
 # removidas_autorizadas <rev-red> <arquivo>: créditos de remoção autorizada do arquivo para esse RED, a partir
@@ -471,6 +489,26 @@ removidas_autorizadas() {
   rm -f "$ra_tmp"
   echo "$ra_total"
 }
+
+# RED-dispensado (8): "<sha do RED>\t<ref>\t<arquivo>" por declaração válida, em $tmpd/dispensas.
+: > "$tmpd/dispensas"
+git -c core.quotepath=off log --format='@@%H%n%(trailers:key=RED-dispensado,valueonly,unfold)' "$base..HEAD" 2>/dev/null \
+  | tr -d '\r' | awk '/^@@/ { c = substr($0, 3); next } NF { sub(/[ \t]+$/, ""); print c "\t" $0 }' > "$tmpd/declaradas"
+while IFS="$prova_tab" read -r di_c di_l; do
+  case "$di_l" in *" em "*" ("*")") ;; *) ignora_trailer "$di_c" "use <arquivo> em <sha> (<ref>)" "$di_l" RED-dispensado; continue ;; esac
+  di_ref=${di_l##*\(}; di_ref=${di_ref%\)}; di_r=${di_l%" ("*}; di_sha=${di_r##*" em "}; di_f=${di_r%" em "*}
+  if ! di_x=$(git rev-parse --verify -q "$di_sha^{commit}"); then
+    ignora_trailer "$di_c" "commit $di_sha inexistente" "$di_l" RED-dispensado
+  elif ! ref_valida "$di_ref"; then
+    ignora_trailer "$di_c" "referência não é R-n, D<n>, D:<slug> nem Emenda n" "$di_l" RED-dispensado
+  elif [ "$di_x" = "$di_c" ] || ! git merge-base --is-ancestor "$di_x" "$di_c"; then
+    ignora_trailer "$di_c" "o RED $di_sha não vem antes do commit do trailer" "$di_l" RED-dispensado
+  elif ! ref_registrada "$di_c^" "$di_ref"; then
+    ignora_trailer "$di_c" "$di_ref não foi registrada sob agentic/projeto/ antes da dispensa" "$di_l" RED-dispensado
+  else
+    printf '%s\t%s\t%s\n' "$di_x" "$di_ref" "$di_f" >> "$tmpd/dispensas"
+  fi
+done < "$tmpd/declaradas"
 
 # Cache (4): uma prova legítima (o teste falhou no RED) é guardada em <git-common-dir>/agentic/red-provados, uma
 # linha "<sha do RED> <assinatura> <arquivo>" (prova pela suíte: arquivo = *suite*) e outra com a chave de conteúdo do
@@ -546,6 +584,7 @@ avalia_rc() {
     0)
       echo "agentic: BLOQUEADO — os testes PASSAVAM no RED $curto ($2): não é evidência de RED."
       echo "  Teste que já passa é caracterização, e classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):. Refaça o commit RED sem o arquivo."
+      [ -n "$da_task" ] || echo "  Com código já em cima dele: corrija o teste num commit test:, ou declare num commit posterior o trailer RED-dispensado: $4 em $curto (<ref>)."
       status=1; return 1 ;;
     127)
       echo "agentic: BLOQUEADO — comando de teste não encontrado no RED $curto (código 127): $3"
@@ -575,7 +614,46 @@ avalia_rc() {
 # falhava_no_lote <n> <arquivo>: o arquivo falhou no lote (lib-prova.sh, prova_lotes); o motivo está em prova_saida.
 falhava_no_lote() { prova_assina "$1"; avalia_rc 1 "$2" "lote do executor $1" "$2" ""; }
 
+# corrigida <arquivo>: 0 se o teste foi corrigido depois do RED $c (8); deixa em co_ch a chave da prova, "<RED>+<blob de HEAD>".
+corrigida() {
+  co_ch=""
+  if [ ! -f "$tmpd/mudou" ]; then
+    git -c core.quotepath=off diff --name-only --no-renames --diff-filter=d "$c" HEAD > "$tmpd/mudou" 2>/dev/null
+  fi
+  grep -qxF -- "$1" "$tmpd/mudou" || return 1
+  co_s=$(git log --format=%s "$c..HEAD" -- ":(literal)$1")
+  case "$prova_nl$co_s" in *"${prova_nl}test(red):"*) return 1 ;; esac
+  case "$co_s" in test:*|"test("*) ;; *) return 1 ;; esac
+  co_ch=$c+$(git rev-parse -q --verify "HEAD:$1") || { co_ch=""; return 1; }
+}
+# falha_corrigida <tipo> <arquivo> <rc_red>: roda a versão de HEAD do arquivo na cópia do RED; 0 se ela falha ali. A saída da
+# versão original fica guardada, para o bloqueio mostrar as duas.
+falha_corrigida() {
+  [ -z "$prova_aqui" ] && corrigida "$2" || return 1
+  fc_rc=$prova_rc; cp "$prova_saida" "$tmpd/original"
+  git -C "$prova_wt" checkout -q "$(git rev-parse HEAD)" -- ":(literal)$2" || return 1
+  prova_comando "$1" "$2"
+  prova_executa "$2" "$prova_origem, versão corrigida" "$prova_cmd"
+  fc_novo=$prova_rc; prova_rc=$fc_rc
+  git -C "$prova_wt" checkout -q "$c" -- ":(literal)$2"
+  if [ "$fc_novo" -eq 0 ] || [ "$fc_novo" -ge 124 ] || { [ -n "$3" ] && [ "$fc_novo" -ne "$3" ]; }; then
+    echo "RED $curto: a versão corrigida de $2 também não falhou como RED (código $fc_novo)"
+    cp "$tmpd/original" "$prova_saida"
+    return 1
+  fi
+  echo "RED $curto: falhava na versão corrigida ($2) (ok)"
+  guarda_prova "$co_ch" "$2" "$prova_sig"
+  prova_ch=""; guarda_casos "$c" "$2" "$prova_sig"; anota_provado "$2"
+}
+
 anota_provado() { printf '%s\t%s\t%s\t%s\n' "$curto" "$c" "$prova_sig" "$1" >> "$tmpd/provados"; }
+
+# esta_no_red: a árvore de trabalho é a do RED $c: desde ele só mudou agentic/projeto/ (Ruling, documento da task), no commit e
+# fora dele, também em arquivo novo.
+esta_no_red() {
+  git diff --quiet "$c" HEAD -- . ':(exclude)agentic/projeto' 2>/dev/null || return 1
+  er_s=$(git status --porcelain -- . ':(exclude)agentic/.estado' ':(exclude)agentic/projeto' 2>/dev/null) && [ -z "$er_s" ]
+}
 
 status=0
 : > "$tmpd/provados"
@@ -586,7 +664,7 @@ cut -f2- "$tmpd/tocados" | sort -u > "$tmpd/todos"
 for c in $reds; do
   curto=$(git rev-parse --short "$c")
 
-  prova_id="RED $curto"
+  prova_id="RED $curto"; rm -f "$tmpd/mudou"
   awk -F '\t' -v c="$c" '$1 == c { print substr($0, length(c) + 2) }' "$tmpd/tocados" > "$tmpd/arquivos"
   conta_em "$c" "$tmpd/arquivos" > "$tmpd/no-red" || agentic_falha "falha ao contar asserções no RED $curto $marcador_erro"
   com_assercao=$prova_nl$(cut -d' ' -f2- "$tmpd/no-red")$prova_nl
@@ -618,9 +696,17 @@ for c in $reds; do
   # Caminho de prova de cada arquivo ($pend: "<tipo>\t<arquivo>"; tipo = n do executor, a = CMD_TESTE_ARQUIVO,
   # s = suíte, no máximo uma por RED). O que já foi provado neste SHA com a assinatura do caminho sai da lista.
   : > "$pend"
+  cp "$lista" "$tmpd/a-provar"
+  if [ -n "$prova_deste" ] && grep -q "^$c$prova_tab" "$tmpd/dispensas"; then
+    awk -F '\t' -v c="$c" -v id="$curto" -v fica="$tmpd/a-provar" 'BEGIN { printf "" > fica }
+      FILENAME == ARGV[1] { if ($1 == c) ref[$3] = $2; next }
+      $0 in ref { print "RED " id ": dispensado (" $0 ") por " ref[$0]; next }
+      { print > fica }' "$tmpd/dispensas" "$lista"
+    [ -s "$tmpd/a-provar" ] || prova_deste=""
+  fi
   [ -z "$prova_deste" ] || provas=$(provas_do_red "$c")
   if [ -z "$prova_deste" ]; then
-    : # RED de uma task anterior: provado na prova dela e no completo
+    : # RED de uma task anterior (provado na prova dela e no completo) ou todo dispensado
   elif [ -z "$por_arquivo" ]; then
     prova_assina s
     if red_provado '*suite*' "$prova_sig"; then
@@ -650,7 +736,7 @@ for c in $reds; do
       else
         printf '%s\t%s\n' "$tipo" "$chave" >> "$pend"
       fi
-    done < "$lista"
+    done < "$tmpd/a-provar"
     if [ -n "$migrado" ]; then
       echo "RED $curto: provado antes pela suíte (assinatura anterior) (ok)"
       : > "$pend"
@@ -674,11 +760,34 @@ for c in $reds; do
     prova_tira "$pend" "$tmpd/achadas"
   fi
 
+  # A versão corrigida (8) já provada neste RED.
+  if [ -s "$pend" ] && [ -n "$cache_arq" ] && [ -f "$cache_arq" ] && grep -q "^$c+" "$cache_arq"; then
+    : > "$tmpd/achadas"
+    while IFS="$prova_tab" read -r tipo f; do
+      corrigida "$f" || continue
+      prova_assina "$tipo"; provas=$(provas_do_red "$co_ch")
+      red_provado "$f" "$prova_sig" || continue
+      echo "RED $curto: já provado ($f) (ok), na versão corrigida"; anota_provado "$f"
+      printf '%s\t%s\n' "$tipo" "$f" >> "$tmpd/achadas"
+    done < "$pend"
+    prova_tira "$pend" "$tmpd/achadas"
+  fi
+
+  if [ -n "$sem_executar" ]; then
+    awk -F '\t' -v id="$curto" '{ print "RED " id ": sem prova guardada (" $2 ")" }' "$pend"
+    : > "$pend"
+  fi
+
   prova_vistos=" "; prova_parados=" "
   if [ -s "$pend" ]; then
-    prova_abre "$c" || agentic_falha "não foi possível criar worktree para $curto"
-    # Preparo com falha bloqueia o RED sem rodar os testes.
-    if prova_prepara "$pend"; then
+    echo "RED $curto: $(wc -l < "$pend" | tr -d ' ') a provar agora"
+    if [ -n "$da_task" ] && esta_no_red; then
+      prova_abre_aqui
+    else
+      prova_abre "$c" || agentic_falha "não foi possível criar worktree para $curto"
+    fi
+    # Preparo com falha bloqueia o RED sem rodar os testes. Na própria árvore, o ambiente já está pronto.
+    if [ -n "$prova_aqui" ] || prova_prepara "$pend"; then
       prova_lotes "$pend" red falhava_no_lote
       while IFS="$prova_tab" read -r tipo f; do
         [ -n "$tipo" ] && ! prova_parado "$tipo" || continue
@@ -687,6 +796,12 @@ for c in $reds; do
         prova_comando "$tipo" "$f"
         prova_assina "$tipo"
         prova_executa "$f" "$prova_origem" "$prova_cmd"
+        case $tipo in s) ;; *)
+          # Falhou como RED: não há o que corrigir.
+          if [ "$prova_rc" -eq 0 ] || [ "$prova_rc" -eq 126 ] || { [ -n "$rcr" ] && [ "$prova_rc" -ne "$rcr" ]; }; then
+            ! falha_corrigida "$tipo" "$f" "$rcr" || { prova_viu "$tipo"; continue; }
+          fi ;;
+        esac
         avalia_rc "$prova_rc" "$prova_rot" "$prova_cmd" "$f" "$rcr" || {
           case $prova_rc in 126|127) prova_ambiente "$tipo" "$f" "$pend" ;; esac
           prova_trecho

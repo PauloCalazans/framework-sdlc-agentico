@@ -20,6 +20,7 @@ CMD_VALIDA_CONTRATO=""
 CAMINHOS_N3=""
 GITLEAKS_BIN="gitleaks"
 PR_POR="task"
+PROVA_DA_TASK=""
 # Executores TESTE_<n>_* só valem do agentic/config (superfície protegida): os herdados do ambiente são apagados.
 for agentic_v in $(set | sed -nE 's/^(TESTE_[0-9]+_(PADROES|PREPARO|COMANDO|RC_RED|LOTE|LOTE_RELATORIO))=.*/\1/p'); do
   unset "$agentic_v"
@@ -67,6 +68,17 @@ agentic_pr_por() {
     ""|task) echo task ;;
     intent) echo intent ;;
     *) echo "agentic: BLOQUEADO — PR_POR inválido: '$agentic_pp' (aceitos: task, intent)" >&2; return 1 ;;
+  esac
+}
+
+# agentic_prova_da_task: "agente" (padrão; ausente ou vazio: na task vale a rodada do dev, e o completo prova o RED que faltar)
+# ou "script" (o verify da task roda os testes dela).
+agentic_prova_da_task() {
+  agentic_pt=$(printf '%s' "${PROVA_DA_TASK:-}" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  case "$agentic_pt" in
+    ""|agente) echo agente ;;
+    script) echo script ;;
+    *) echo "agentic: BLOQUEADO — PROVA_DA_TASK inválido: '$agentic_pt' (aceitos: agente, script)" >&2; return 1 ;;
   esac
 }
 

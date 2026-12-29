@@ -19,6 +19,10 @@
 #   "VERIFY DA SÉRIE: OK": a suíte não se repete. Cada completo de série, com a árvore limpa, fica em
 #   <git-common-dir>/agentic/completos-da-serie: "<commit> <base> <assinatura da stack> <resultado> <data> <task>", com o
 #   resultado interrompido (ao começar), - (verde), cedo (a task não estava em-revisão) ou as etapas que falharam.
+# PROVA_DA_TASK=agente (padrão, também ausente), com qualquer PR_POR: numa task, --rapido e --revisor não rodam teste nem
+#   stack; vale a rodada do dev. hooks → escopo → decisões → red sem executar → skip-marcadores, e a última linha diz quantos
+#   arquivos do RED estão sem prova guardada: o completo os roda. PROVA_DA_TASK=script: os níveis descritos acima.
+#   O completo da série que falhou em red, em stack ou nos dois aceita a correção sem repetir a suíte.
 # Os comandos da stack recebem em AGENTIC_ALTERADOS um arquivo com os caminhos alterados contra a base, um por linha.
 # Cada etapa fecha com a duração em segundos. A saída inteira vai também para agentic/.estado/verify.log
 # (rápido: verify-rapido.log); a etapa que falhou é repetida no fim (últimas linhas), logo antes da linha VERIFY.
@@ -42,20 +46,27 @@ done
 [ "$rapido" -eq 1 ] && [ "$revisor" -eq 1 ] && uso
 [ -n "$CMD_VERIFY_STACK" ] || agentic_falha "CMD_VERIFY_STACK não configurado em agentic/config (rode /bootstrap)"
 pr_por=$(agentic_pr_por) || exit 1
-# prova: "" (os níveis de sempre), "task" ou "correcao" (PR por intent, trilha padrão).
-prova=""
-if [ "$pr_por" = intent ] && [ $((rapido + revisor)) -eq 1 ]; then
+# prova: "" (os níveis de sempre), "task" ou "correcao" (PR por intent, trilha padrão) ou "agente" (PROVA_DA_TASK=agente fora
+# do PR por intent). por_agente: os testes da task não rodam aqui.
+prova=""; por_agente=""
+if [ $((rapido + revisor)) -eq 1 ]; then
+  p_da=$(agentic_prova_da_task) || exit 1
+  [ "$p_da" = script ] || por_agente=1
   [ -n "$task" ] || task=$(agentic_task_da_branch)
-  if [ -n "$task" ] && [ -f "$task" ] && [ "$(agentic_campo "$task" Trilha)" != enxuta ]; then
+  if [ -z "$task" ] || [ ! -f "$task" ]; then
+    por_agente="" # trilha rápida: não há dev com prova a guardar
+  elif [ "$pr_por" = intent ] && [ "$(agentic_campo "$task" Trilha)" != enxuta ]; then
     prova=task; modo=rapido
     case "$(agentic_campo "$task" Status)" in em-revisão|publicada) prova=correcao ;; esac
+  elif [ -n "$por_agente" ]; then
+    prova=agente; modo=rapido
   fi
 fi
 [ "$revisor" -eq 1 ] && [ -z "$prova" ] && { modo=$(agentic_verify_revisor) || exit 1; }
 case "$modo$prova" in
   completo) rotulo="VERIFY" ;;
   rapido) rotulo="VERIFY RÁPIDO" ;;
-  *task) rotulo="VERIFY DA TASK" ;;
+  *task|*agente) rotulo="VERIFY DA TASK" ;;
   *) rotulo="VERIFY DA CORREÇÃO" ;;
 esac
 case "$CMD_VERIFY_RAPIDO" in "{{"*) CMD_VERIFY_RAPIDO="" ;; esac
@@ -85,7 +96,9 @@ log="agentic/.estado/verify.log"; [ "$modo" = rapido ] && log="agentic/.estado/v
 : > "$log"
 # diz <texto>: imprime e grava no log.
 diz() { printf '%s\n' "$*"; printf '%s\n' "$*" >> "$log"; }
-if [ "$prova" = task ]; then
+if [ -n "$por_agente" ] && [ "$prova" != correcao ]; then
+  diz "prova da task: a rodada do dev (PROVA_DA_TASK=agente); nenhum teste roda aqui, e o completo, antes do PR, prova o RED que faltar"
+elif [ "$prova" = task ]; then
   diz "prova da task (PR por intent): só os testes dela; o completo roda uma vez, no fim da série"
 elif [ "$prova" = correcao ]; then
   diz "conferência da correção da série (task em-revisão ou publicada): a stack não roda"
@@ -262,7 +275,7 @@ a_base=$(agentic_base)
 # o vermelho anterior não volta a valer porque o seguinte foi cortado ou saiu da branch, e o de outra task não cobriu esta.
 # A falha que passa sem nada ter mudado é intermitência, não correção: fica de fora.
 completo_da_serie() {
-  c_sha=""; c_motivo=""
+  c_sha=""; c_motivo=""; c_sem_green=""
   [ "$(agentic_campo "$task" Status)" != publicada ] || { c_motivo="o PR já está aberto"; return; }
   c_reg=$(awk -v t="$(agentic_rel "$task")" '$6 == t { r = $1 " " $2 " " $3 " " $4 } END { print r }' "$completos" 2>/dev/null)
   [ -n "$c_reg" ] || { c_motivo="nenhum completo terminou nesta série"; return; }
@@ -277,12 +290,13 @@ completo_da_serie() {
     interrompido) c_motivo="o completo em $c_curto foi interrompido, ou a stack saiu com código de sinal"; return ;;
     cedo) c_motivo="o completo em $c_curto rodou antes de a task ficar em-revisão"; return ;;
   esac
-  c_outras=$(printf '%s\n' "$c_etapas" | tr ',' '\n' | grep -vx stack | tr '\n' ' ' | sed 's/ $//')
+  c_outras=$(printf '%s\n' "$c_etapas" | tr ',' '\n' | grep -vxE 'stack|red' | tr '\n' ' ' | sed 's/ $//')
   if [ -n "$c_outras" ]; then c_motivo="o completo em $c_curto falhou também em: $c_outras"
   elif [ "${c_reg%% *}" != "$(agentic_base)" ]; then c_motivo="a principal entrou depois do completo em $c_curto"
   elif [ "${c_reg##* }" != "$(assina_stack)" ]; then c_motivo="a configuração da stack mudou depois do completo em $c_curto"
   elif git diff --quiet "$c_sha" HEAD -- . ':(exclude)docs' ':(exclude)agentic/projeto' 2>/dev/null; then
-    c_motivo="nada mudou desde o completo em $c_curto"
+    # Só o red falhou: a etapa red desta rodada o provou agora (ou foi dispensado), e a stack já tinha passado neste código.
+    if [ "$c_etapas" = red ]; then c_sem_green=1; else c_motivo="nada mudou desde o completo em $c_curto"; fi
   else
     # Só contam as linhas escritas depois deste completo: as da rodada anterior provaram outra falha.
     c_t="$agentic_raiz/$lock/task-correcao"
@@ -319,18 +333,25 @@ else
   diz ""; diz "== escopo: nenhuma task associada à branch (trilha rápida) — pulado"
 fi
 etapa decisoes sh "$dir/verifica-decisoes.sh"
-etapa red sh "$dir/verifica-red.sh"
+# Na correção que ainda pede o completo, quem roda o RED sem prova é ele.
+r_op=""
+[ "$prova" != correcao ] || completo_da_serie
+[ -z "$por_agente" ] || { [ "$prova" = correcao ] && [ -z "$c_motivo" ]; } || r_op=--sem-executar
+etapa red sh "$dir/verifica-red.sh" $r_op
+r_faltam=$(grep -c '^RED [0-9a-f]*: sem prova guardada (' "$etapa_saida")
+r_dispensas=$(grep '^RED [0-9a-f]*: dispensado (' "$etapa_saida")
 degradado=0
 if [ -n "$prova" ]; then
   # Com a principal integrada numa task do meio, os marcadores da série inteira contra ela, como no completo.
   no_meio=""; [ "$prova" != task ] || no_meio=$(agentic_principal_no_meio "$AGENTIC_BASE_TASK")
   etapa skip-marcadores sh "$dir/verifica-skip.sh" --marcadores ${AGENTIC_BASE_TASK:+"${no_meio:-$AGENTIC_BASE_TASK}"}
-  if [ "$prova" = task ]; then
+  if [ -n "$por_agente" ] && [ "$prova" != correcao ]; then
+    : # o GREEN da task é a rodada do dev
+  elif [ "$prova" = task ]; then
     etapa green sh "$dir/verifica-green.sh" "$task"
     degradado=$(grep -c '^degradado: ' "$etapa_saida")
   else
-    completo_da_serie
-    if [ -z "$c_motivo" ]; then
+    if [ -z "$c_motivo" ] && [ -z "$c_sem_green" ]; then
       etapa green sh "$dir/verifica-green.sh" --correcao "$c_sha" "$task"
       degradado=$(grep -c '^degradado: ' "$etapa_saida")
       c_provados=$(grep -cE '^GREEN [0-9a-f]+: (passa|já provado) ' "$etapa_saida")
@@ -373,15 +394,24 @@ for t in "$lock/trechos/"*; do
   diz ""; diz "== $e_nome (falhou; últimas 40 linhas da etapa)"
   cat "$t" | tee -a "$log"; rm -f "$t"
 done
+if [ -n "$r_dispensas" ]; then
+  diz ""; diz "== RED dispensado de prova (vai no PR)"
+  printf '%s\n' "$r_dispensas" | tee -a "$log"
+fi
 mostra_fora
 diz ""
 diz "log: $log"
 if [ -z "$falhas" ]; then
   fecho=""
   [ "$degradado" -eq 0 ] || fecho=" (degradado: $degradado arquivo(s) sem prova do GREEN)"
-  if [ "$prova" = correcao ] && [ -z "$c_motivo" ]; then
+  if [ -n "$por_agente" ] && [ "$prova" != correcao ]; then
+    fecho=" (testes não rodados: vale a rodada do dev; $r_faltam arquivo(s) do RED sem prova guardada)"
+  elif [ "$prova" = correcao ] && [ -z "$c_motivo" ] && [ -n "$c_sem_green" ]; then
     rotulo="VERIFY DA SÉRIE"
-    fecho=" (completo em $c_curto, vermelho só na stack; correção provada em $c_provados arquivo(s); suíte não repetida)"
+    fecho=" (completo em $c_curto, vermelho só no red; RED conferido agora; suíte não repetida)"
+  elif [ "$prova" = correcao ] && [ -z "$c_motivo" ]; then
+    rotulo="VERIFY DA SÉRIE"
+    fecho=" (completo em $c_curto, vermelho só em $(printf '%s' "$c_etapas" | sed 's/,/ e /'); correção provada em $c_provados arquivo(s); suíte não repetida)"
   elif [ "$prova" = correcao ] && [ "$degradado" -gt 0 ]; then
     fecho=" (degradado: $degradado arquivo(s) sem prova do GREEN; falta o completo: $c_motivo)"
   elif [ "$prova" = correcao ]; then
