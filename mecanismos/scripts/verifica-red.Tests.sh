@@ -39,6 +39,7 @@ git -C "$r" add -A; git -C "$r" commit -q -m "feat: soma antes do teste"
 teste_red "$r"; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 tl_espera 1 "rejeita RED cujos testes passavam" sh -c "cd '$r' && sh '$dir/verifica-red.sh'"
 tl_contem "PASSAVAM" "explica que o RED não falhava"
+tl_contem "classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):" "RED que passa: diz para onde vai a classe base"
 
 # RED tocando produção.
 r=$(prepara); teste_red "$r"; echo '# mexi' >> "$r/src/soma.sh"
@@ -1074,26 +1075,24 @@ soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red):
 tl_espera 1 "red-saida: nada rodou (\\[ERROR\\]) bloqueia o RED, caminho relativo sem red-saida.sh no commit" vrc "$r"
 tl_contem "red-saida: red s nada-rodou s -> 126" "red-saida: o resumo chega à saída do verifica-red"
 
-# --- Assinatura por executor e migração das provas pela suíte.
+# --- Assinatura por executor: ligar executores refaz, por arquivo, o que a suíte tinha provado.
 prepara_mig() {
   prepara_exec; config_extra "$r" "TESTE_1_PADROES=\"\"
 CMD_TESTE=\"echo s >> '$cont'; sh tests/run.sh\""
   soma_em "$r" a_soma.sh; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a"
 }
 prepara_mig
-tl_espera 0 "migração: RED provado no degradado" vrc "$r"
-tl_espera 0 "migração: a suíte rodou" linhas s 1
+tl_espera 0 "sem executor: RED provado no degradado" vrc "$r"
+tl_espera 0 "sem executor: a suíte rodou" linhas s 1
 config_extra "$r" "TESTE_1_PADROES=\"tests/a_*\"
 CMD_TESTE=\"echo S >> '$cont'; sh tests/run.sh\""
-tl_espera 0 "migração: prova *suite* de assinatura antiga vale depois de ligar executores" vrc "$r"
-tl_contem "provado antes pela suíte (assinatura anterior) (ok)" "migração: diz de onde veio a prova"
-tl_espera 0 "migração: nada rodou" sh -c "[ \$(wc -l < '$cont') -eq 1 ]"
-tl_espera 0 "migração: AGENTIC_RED_SEM_CACHE=1 refaz pelo executor" sh -c "cd '$r' && AGENTIC_RED_SEM_CACHE=1 sh '$dir/verifica-red.sh' </dev/null && grep -qx 1 '$cont'"
+tl_espera 0 "executores ligados depois: o RED falha" vrc "$r"
+tl_espera 0 "executores ligados depois: provado pelo executor" linhas 1 1
 r=$(prepara); cont=$(mktemp); : > "$cont"; config_extra "$r" "CMD_TESTE=\"echo s >> '$cont'; sh tests/run.sh\""
 teste_red "$r"; git -C "$r" add -A; git -C "$r" commit -q -m "test(red): soma"
 vrc "$r" >/dev/null
 config_extra "$r" "CMD_TESTE=\"echo S >> '$cont'; sh tests/run.sh\""
-tl_espera 0 "migração: sem executor, CMD_TESTE novo prova de novo" sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null && grep -qx S '$cont'"
+tl_espera 0 "sem executor, CMD_TESTE novo prova de novo" sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null && grep -qx S '$cont'"
 
 prepara_exec; soma_em "$r" a_soma.sh; soma_em "$r" b_soma.sh
 git -C "$r" add -A; git -C "$r" commit -q -m "test(red): a e b"
@@ -1149,7 +1148,7 @@ tl_contem "na série, use → test:" "série: a mensagem aponta a forma certa"
 # lote <repo>: roda o verifica-red com um git que registra em <repo>/.git/greps cada "git grep" chamado.
 lote() {
   mkdir -p "$1/.git/bin"
-  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo x >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
+  printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && echo "$*" >> "%s"; done\nexec "%s" "$@"\n' "$1/.git/greps" "$(command -v git)" > "$1/.git/bin/git"
   chmod +x "$1/.git/bin/git"; : > "$1/.git/greps"
   ( cd "$1" && PATH="$1/.git/bin:$PATH" sh "$dir/verifica-red.sh" ) </dev/null
 }
@@ -1158,7 +1157,9 @@ for f in t_a.sh t_b.sh "t com espaço e ação.sh"; do grava_t "$r" "$f" "soma 2
 commita "$r" "test(red): soma em três arquivos"; green_soma "$r"
 tl_espera 0 "lote: três arquivos, um com espaço e acento, passam" lote "$r"
 tl_contem "falhava (tests/t com espaço e ação.sh) (ok)" "lote: o arquivo com espaço e acento foi provado"
-tl_espera 0 "lote: um git grep por revisão (RED e HEAD)" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 2 ]"
+tl_espera 0 "lote: um git grep de asserção por revisão (RED e HEAD)" sh -c "[ \"\$(grep -c ' grep -c ' '$r/.git/greps')\" -eq 2 ]"
+# Os outros dois são da chave de conteúdo (quem cita a documentação), um par por RED.
+tl_espera 0 "lote: nenhum git grep por arquivo" sh -c "[ \"\$(wc -l < '$r/.git/greps')\" -eq 4 ]"
 grava_t "$r" "t com espaço e ação.sh" "soma 2 3|5"
 commita "$r" "test: tira asserção"
 tl_espera 1 "lote: asserção tirada do arquivo com espaço e acento bloqueia" lote "$r"
@@ -1204,6 +1205,21 @@ tl_espera 0 "--testes: lista os arquivos citados" testes_da "$r" agentic/projeto
 tl_espera 0 "--testes: novo e existente, sem repetir, um por linha" sh -c "[ \"\$(cd '$r' && sh '$dir/verifica-red.sh' --testes agentic/projeto/specs/x/tasks/002-y.md)\" = 'tests/t_dobro.sh
 tests/t_velho.sh' ]"
 tl_espera 1 "--testes: task inexistente bloqueia" testes_da "$r" agentic/projeto/specs/x/tasks/009-z.md
+# Anotação fora de linha de CA<n>: não regressão sem critério na spec, ou continuação de um CA na linha de baixo.
+printf '# Task 003\n\n## Critérios de pronto\n%s\n\n## Rulings\n- R-1: → test: tests/t_fora.sh::x\n' \
+  '- CA1 (R1): dobro → test: tests/t_dobro.sh::dobro
+  → test: tests/t_abaixo.sh::a
+- Regra pura → test: tests/t_um.sh::um; dois → test (existente): tests/t_dois.sh::a; b
+- Sem automatizar. → test: nenhum (humano:2026-01-01 N1)
+<!-- - Exemplo → test: tests/t_comentado.sh::x -->' > "$r/agentic/projeto/specs/x/tasks/003-z.md"
+tl_espera 0 "--testes: lê também a anotação em linha sem CA" sh -c "[ \"\$(cd '$r' && sh '$dir/verifica-red.sh' --testes agentic/projeto/specs/x/tasks/003-z.md | sort | tr '\n' ' ')\" = 'tests/t_abaixo.sh tests/t_dobro.sh tests/t_dois.sh tests/t_um.sh ' ]"
+for ruim in 'tests/t_velho.sh' 'tests/t_velho.sh (7 testes) e tests/t_dobro.sh' ''; do
+  printf '# Task 003\n\n## Critérios de pronto\n- CA1 (R1): dobro → test: tests/t_dobro.sh::dobro\n- Fica igual → test (existente): %s\n' "$ruim" \
+    > "$r/agentic/projeto/specs/x/tasks/003-z.md"
+  tl_espera 1 "--testes: anotação sem CA que não dá para ler bloqueia ('$ruim')" testes_da "$r" agentic/projeto/specs/x/tasks/003-z.md
+  tl_contem "- Fica igual → test (existente):" "--testes: mostra a linha ('$ruim')"
+done
+rm -f "$r/agentic/projeto/specs/x/tasks/003-z.md"
 
 # A task 002 tira asserção do teste da 001: a contagem segue na série, e a referência registrada na 001 autoriza.
 grava_t "$r" t_soma.sh "soma 2 3|5"; commita "$r" "test: soma enxuta"
@@ -1218,6 +1234,13 @@ echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): mais"
 tl_espera 0 "RED herdado: task sem RED próprio passa" vt "$r" "$bt"
 tl_contem "RED herdado: tests/t_soma.sh" "RED herdado: nomeia o arquivo"
 tl_espera 0 "RED herdado: não prova de novo" linhas tests/t_soma.sh 0
+
+# Linha sem CA não vira RED herdado: código com CA a provar e sem RED continua bloqueado.
+serie_prova '- CA1 (R1): dobro
+- Não regressão → test: tests/t_soma.sh::soma'
+echo '# nota' >> "$r/src/soma.sh"; commita "$r" "feat(green): nota"
+tl_espera 1 "sem CA: teste herdado citado fora de CA não dispensa o RED da task" vt "$r" "$bt"
+tl_contem "sem nenhum test(red):" "sem CA: diz que falta o RED"
 
 # --- Código da task sem RED próprio nem herdado: a série tem RED, a task não.
 serie_prova '- CA1 (R1): dobro'

@@ -29,7 +29,7 @@ O RED a1b2c3d está intacto: `git diff d4e5f6a b7c8d9e -- tests/` vazio (medido)
 ## Verificação
 ```
 sh agentic/mecanismos/scripts/verify.sh --revisor 2>&1 | tail -3
--- escopo: OK
+-- testes-citados: OK (1 s)
 
-VERIFY: OK
+VERIFY DA TASK: OK (testes não rodados: vale a rodada do dev; 0 arquivo(s) do RED sem prova guardada)
 ```

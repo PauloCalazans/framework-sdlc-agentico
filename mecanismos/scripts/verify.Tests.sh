@@ -19,7 +19,7 @@ repo() {
 prepara() {
   r=$(repo)
   mkdir -p "$r/agentic/.estado" "$r/tests" "$r/sub/dir" "$r/agentic/projeto/specs/x/tasks"
-  printf 'CMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+  printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
   echo 'exit 0' > "$r/tests/stack.sh"
   printf '# T\n**Status:** em-andamento\n**Branch:** x/001\n\n## Arquivos\n- tests/*\n' > "$r/agentic/projeto/specs/x/tasks/001-t.md"
   git -C "$r" add -A; git -C "$r" commit -q -m "base"
@@ -41,7 +41,7 @@ echo 'exit 0' > "$r/tests/stack.sh"
 
 # etapa decisões (trilha rápida, sem task): referência a decisão inexistente derruba o verify
 r2=$(repo); mkdir -p "$r2/agentic/projeto" "$r2/tests"
-printf 'CMD_VERIFY_STACK="sh tests/stack.sh"\n' > "$r2/agentic/config"; echo 'exit 0' > "$r2/tests/stack.sh"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="sh tests/stack.sh"\n' > "$r2/agentic/config"; echo 'exit 0' > "$r2/tests/stack.sh"
 printf '# Decisões\n\n### D1 — t\n' > "$r2/agentic/projeto/decisoes.md"
 git -C "$r2" add -A; git -C "$r2" commit -q -m "base"; git -C "$r2" checkout -q -b chore/d
 printf 'Ver D2.\n' > "$r2/agentic/projeto/nota.md"; git -C "$r2" add -A; git -C "$r2" commit -q -m "nota"
@@ -91,7 +91,7 @@ tl_contem "aviso: nenhuma task com **Branch:** main" "avisa que o escopo não fo
 # Trilha enxuta: o documento único (template real) é achado pela **Branch:** e o escopo vale.
 r=$(repo)
 mkdir -p "$r/agentic/.estado" "$r/tests" "$r/src" "$r/agentic/projeto/specs/desc/tasks"
-printf 'CMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="sh tests/stack.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 echo 'exit 0' > "$r/tests/stack.sh"
 sed -e 's|<nome>/001-<nome>|desc/001-desc|' -e 's|<caminho/exato>|src/desc.txt|' -e 's|<diretorio/\*>|tests/*|' \
   "$dir/../../core/templates/mudanca.md" > "$r/agentic/projeto/specs/desc/tasks/001-desc.md"
@@ -187,7 +187,7 @@ printf '# T2
 ## Arquivos
 - src/*
 ' > "$r/agentic/projeto/specs/x/tasks/002-t.md"
-printf 'CMD_VERIFY_STACK="echo base=\$AGENTIC_BASE"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo base=\$AGENTIC_BASE"
 DIRS_TESTE="tests/"
 ' > "$r/agentic/config"
 git -C "$r" add -A; git -C "$r" commit -q -m "task 1"
@@ -210,7 +210,7 @@ prova_task() {
   pt1=agentic/projeto/specs/x/tasks/001-a.md; pt2=agentic/projeto/specs/x/tasks/002-b.md
   r=$(repo); cont=$(mktemp); : > "$cont"
   mkdir -p "$r/tests" "$r/src" "$r/agentic/projeto/specs/x/tasks"
-  printf 'PR_POR="intent"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nVERIFY_REVISOR="invalido"\nCMD_TESTE="echo SUITE; exit 1"\nCMD_TESTE_ARQUIVO="echo {} >> %s; sh {}"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\nMARCADOR_DESABILITADO="PULA"\n' "'$cont'" > "$r/agentic/config"
+  printf 'PROVA_DA_TASK="script"\nPR_POR="intent"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nVERIFY_REVISOR="invalido"\nCMD_TESTE="echo SUITE; exit 1"\nCMD_TESTE_ARQUIVO="echo {} >> %s; sh {}"\nDIRS_TESTE="tests/"\nMARCADOR_ASSERCAO="confere"\nMARCADOR_DESABILITADO="PULA"\n' "'$cont'" > "$r/agentic/config"
   printf 'agentic/.estado/\n' > "$r/.gitignore"; printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n' > "$r/src/comum.txt"
   echo 'um() { echo 0; }' > "$r/src/um.sh"; echo 'dois() { echo 0; }' > "$r/src/dois.sh"
   printf '# T1\n**Status:** em-revisão\n**Branch:** x/001\n\n## Arquivos\n- src/um.sh\n- tests/t_um.sh\n\n## Critérios de pronto\n- CA1 (R1): um → test: tests/t_um.sh::um\n' > "$r/$pt1"
@@ -265,7 +265,7 @@ for fim in em-revisão 'em-revisão ' 'em-revisão\r' publicada; do
   prova_task
   sed -i "s/em-andamento/$fim/" "$r/$pt2"; echo '# nota' >> "$r/src/um.sh"; git -C "$r" commit -q -am "fix: correção da série"
   tl_espera 0 "correção (Status '$fim'): arquivo de outra task da série passa" v "$r" --rapido
-  tl_contem "VERIFY DA CORREÇÃO: OK (testes não rodados; o completo é a prova)" "correção (Status '$fim'): linha final própria"
+  tl_contem "VERIFY DA CORREÇÃO: OK (testes não rodados; falta o completo: " "correção (Status '$fim'): linha final própria"
   tl_nao_contem "== green" "correção (Status '$fim'): sem a etapa green"
 done
 tl_contem "escopo: OK (série:" "correção: escopo pela união da série"
@@ -330,7 +330,7 @@ tl_contem "VERIFY RÁPIDO: OK" "trilha rápida: rótulo de hoje"
 r=$(prepara)
 # o config é reescrito a cada cenário: entra no escopo da task deste repositório de teste
 echo "- agentic/config" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 0 "rápido usa CMD_VERIFY_RAPIDO" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_contem "STACK_RAPIDA" "roda o comando rápido"
 tl_contem "VERIFY RÁPIDO: OK" "linha final própria"
@@ -344,18 +344,18 @@ tl_espera 1 "rápido não roda a stack completa" grep -q "STACK_COMPLETA" "$copi
 tl_espera 0 "completo continua com o rótulo de sempre" sh -c "cd '$r' && sh '$dir/verify.sh'"
 tl_contem "VERIFY: OK" "completo: VERIFY: OK"
 tl_contem "STACK_COMPLETA" "completo roda a stack completa"
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="exit 1"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="exit 1"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 1 "rápido falha quando o comando rápido falha" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_contem "VERIFY RÁPIDO: FALHOU em: stack-rapido" "nomeia a etapa stack-rapido"
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 0 "rápido sem a variável usa o stack completo com aviso" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_contem "aviso: CMD_VERIFY_RAPIDO não configurado — usando CMD_VERIFY_STACK" "avisa"
 tl_contem "STACK_COMPLETA" "usou o stack completo"
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="{{CMD_VERIFY_RAPIDO}}"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="{{CMD_VERIFY_RAPIDO}}"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 0 "rápido com placeholder não preenchido conta como não configurado" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_contem "aviso: CMD_VERIFY_RAPIDO" "avisa com placeholder"
 # Marcador novo de teste desabilitado: o rápido barra na hora (a etapa skip do completo achava só no fim da série).
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nMARCADOR_DESABILITADO="skip_test"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nMARCADOR_DESABILITADO="skip_test"\n' > "$r/agentic/config"
 printf 'skip_test caso_novo\n' > "$r/tests/marcado.sh"
 tl_espera 1 "rápido barra marcador novo de teste desabilitado" sh -c "cd '$r' && sh '$dir/verify.sh' --rapido"
 tl_contem "VERIFY RÁPIDO: FALHOU em: skip-marcadores" "rápido: nomeia a etapa skip-marcadores"
@@ -365,21 +365,22 @@ tl_contem "escopo: OK" "--rapido --task: escopo verificado"
 tl_espera 0 "--task e --rapido em qualquer ordem (2)" sh -c "cd '$r' && sh '$dir/verify.sh' --task agentic/projeto/specs/x/tasks/001-t.md --rapido"
 tl_contem "VERIFY RÁPIDO: OK" "--task --rapido: rótulo rápido"
 # --- Nível do revisor: --revisor lê VERIFY_REVISOR; ausente = completo.
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 0 "revisor sem a chave roda o completo" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
 tl_contem "nível do revisor: completo" "revisor: imprime o nível completo"
 tl_contem "STACK_COMPLETA" "revisor sem a chave: stack completa"
 tl_contem "VERIFY: OK" "revisor sem a chave: VERIFY: OK"
 # Rápido fixo (não recorta pelo diff): o revisor aprovaria sem testar a mudança. O --revisor bloqueia.
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rapido"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rapido"\n' > "$r/agentic/config"
 tl_espera 1 "revisor rápido com rápido fixo bloqueia" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
 tl_contem "VERIFY_REVISOR=rapido exige um CMD_VERIFY_RAPIDO que recorte pelo diff" "revisor rápido fixo: explica a exigência"
 tl_nao_contem "STACK_RAPIDA" "revisor rápido fixo: nenhuma etapa roda"
 # Aspas duplas no config expandem o $AGENTIC_ALTERADOS ao ler o arquivo (vazio): o comando chega sem ele e bloqueia.
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA $AGENTIC_ALTERADOS"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rapido"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA $AGENTIC_ALTERADOS"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rapido"\n' > "$r/agentic/config"
 tl_espera 1 "revisor rápido com o recorte entre aspas duplas bloqueia" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
 tl_contem "entre aspas simples" "revisor rápido, aspas duplas: diz como escrever"
 cat > "$r/agentic/config" <<'EOT'
+PROVA_DA_TASK="script"
 CMD_VERIFY_STACK="echo STACK_COMPLETA"
 CMD_VERIFY_RAPIDO='echo STACK_RAPIDA; sed "s/^/ALTERADO: /" "$AGENTIC_ALTERADOS"'
 CMD_TESTE="sh tests/stack.sh"
@@ -397,13 +398,13 @@ tl_nao_contem "STACK_COMPLETA" "revisor rápido: sem a stack completa"
 rm "$r/tests/alterado-agora.sh"
 tl_espera 0 "--revisor e --task em qualquer ordem" sh -c "cd '$r' && sh '$dir/verify.sh' --task agentic/projeto/specs/x/tasks/001-t.md --revisor"
 tl_contem "VERIFY RÁPIDO: OK" "--task --revisor: nível da config"
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rápido"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\nVERIFY_REVISOR="rápido"\n' > "$r/agentic/config"
 tl_espera 1 "revisor com valor inválido bloqueia" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor"
 tl_contem "VERIFY_REVISOR inválido: 'rápido'" "revisor: nomeia o valor inválido"
 tl_nao_contem "STACK_COMPLETA" "revisor inválido: nenhuma etapa roda"
 tl_espera 2 "--revisor com --rapido é erro de uso" sh -c "cd '$r' && sh '$dir/verify.sh' --revisor --rapido"
 tl_contem "uso: verify.sh [--rapido | --revisor] [--task <task.md>]" "--revisor --rapido: mostra o uso"
-printf 'CMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo STACK_COMPLETA"\nCMD_VERIFY_RAPIDO="echo STACK_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 2 "opção desconhecida é erro de uso" sh -c "cd '$r' && sh '$dir/verify.sh' --foo"
 tl_contem "uso: verify.sh [--rapido | --revisor] [--task <task.md>]" "mostra o uso"
 
@@ -424,7 +425,7 @@ interrompe() {
 }
 r=$(prepara)
 echo "- agentic/config" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
-printf 'CMD_VERIFY_STACK="sh tests/lenta.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="sh tests/lenta.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 printf 'sleep 4\necho STACK_TERMINOU\n' > "$r/tests/lenta.sh"
 tl_espera 143 "TERM no meio da stack: sai com 143" interrompe "$r" TERM
 tl_contem "VERIFY: INTERROMPIDO" "declara a interrupção"
@@ -449,7 +450,7 @@ done
 # falhou é repetida no fim, logo antes da linha VERIFY. Um `| tail` basta para ver o motivo.
 r=$(prepara)
 echo "- agentic/config" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
-printf 'CMD_VERIFY_STACK="echo SAIDA_COMPLETA"\nCMD_VERIFY_RAPIDO="echo SAIDA_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="echo SAIDA_COMPLETA"\nCMD_VERIFY_RAPIDO="echo SAIDA_RAPIDA"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 0 "completo grava o log" sh -c "cd '$r' && sh '$dir/verify.sh'"
 tl_contem "log: agentic/.estado/verify.log" "aponta o log"
 tl_espera 0 "o log tem a saída da stack" grep -q SAIDA_COMPLETA "$r/agentic/.estado/verify.log"
@@ -464,7 +465,7 @@ i=0; while [ $i -lt 200 ]; do echo "linha $i"; i=$((i + 1)); done
 echo MOTIVO_DA_FALHA
 exit 1
 EOF
-printf 'CMD_VERIFY_STACK="sh tests/longa.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="sh tests/longa.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
 tl_espera 1 "stack longa que falha" sh -c "cd '$r' && sh '$dir/verify.sh'"
 copia=$(mktemp); cp "$TL_SAIDA" "$copia"
 tl_espera 0 "o motivo da falha aparece nas últimas linhas da saída" sh -c "tail -n 8 '$copia' | grep -q MOTIVO_DA_FALHA"
@@ -492,7 +493,7 @@ prova() {
   printf 'echo x >> "%s/contagem"\n' "$r/.git" > "$r/tests/conta.sh"
   echo "- agentic/config" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
   echo "- .gitignore" >> "$r/agentic/projeto/specs/x/tasks/001-t.md"
-  printf 'CMD_VERIFY_STACK="sh tests/conta.sh"\nCMD_VERIFY_RAPIDO="sh tests/conta.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
+  printf 'PROVA_DA_TASK="script"\nCMD_VERIFY_STACK="sh tests/conta.sh"\nCMD_VERIFY_RAPIDO="sh tests/conta.sh"\nCMD_TESTE="sh tests/stack.sh"\nDIRS_TESTE="tests/"\n' > "$r/agentic/config"
   git -C "$r" add -A; git -C "$r" commit -q -m "config com contagem"
   printf '%s\n' "$r"
 }

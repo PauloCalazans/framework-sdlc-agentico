@@ -10,7 +10,8 @@ contrato linkado não chega ao papel: o brief é o texto que ele lê com atenç�
   local da ferramenta; o status lista em "Fora do git") não entra no brief. Para valer para os papéis, o humano a versiona
   no perfil (agentic/projeto/papeis/) ou no AGENTS.md.
 - Rodada de correção: copie para um arquivo novo o brief anterior do mesmo papel, inteiro; reescreva "O que fazer",
-  acrescente "Desde a rodada anterior" e ajuste o resto só onde a rodada mudou. Nunca "mesmo contrato", "mesmo escopo
+  acrescente "Desde a rodada anterior" e ajuste o resto só onde a rodada mudou. Se a sessão do autor ainda está aberta, o brief
+  novo vai para ela; encerrada, para uma nova. O revisor confere só o que mudou. Nunca "mesmo contrato", "mesmo escopo
   do brief anterior" nem "continuação": o papel numa sessão nova não tem o brief anterior.
 - Arquivos na pasta de execução <árvore principal>/agentic/.estado/execucao/<AAAA-MM-DD>-<nome>/, nunca dentro do worktree
   (o git worktree remove do Gate 2 a apagaria), pela ordem de despacho (NN = 01, 02, …):
@@ -45,9 +46,11 @@ projeto" do perfil que se aplicam. Em forma de ação: "PARE e diga", nunca um l
 <o que a entrega muda e quem já depende disso, `medido`, para o papel não descobrir tarde. Antes do Gate 1 (`dominio`, `arquiteto`): para o `dominio`, também a resposta do oráculo consultado antes da spec, quando houver (`agentic/processo/ciclo.md`, "Oráculo"); a saída das buscas que você rodou na árvore, colada com o comando de cada uma — para cada termo, símbolo, rota, schema ou regra que muda segundo o pedido ou o intent (para o `dominio`), a spec ou, na trilha enxuta, a descrição do humano (para o `arquiteto`): as specs aprovadas que citam a regra e, para o `arquiteto`, também quem usa (`arquivo:linha`) e os testes que o exercitam; todo resultado tem trecho em "Leia só isto". Depois do Gate 1 (`testes`, `dev`): as linhas de `## Impacto` do design (ou do documento enxuto) que tocam esta task, coladas, com o teste existente afetado; teste afetado que contradiz a spec leva a referência de remoção em "Já decidido" (`agentic/processo/ciclo.md`, "Remoção de comportamento"). O `revisor` recebe o mesmo `## Impacto` do brief do autor. Ou: nenhum (só arquivos novos), com a busca que mostrou isso>
 
 ## Comandos
-- <comando exato, com saída limitada e em primeiro plano>
+- <comando exato, com saída limitada>. Teste à mão, só por caso: `testes`, os novos ou retocados; `dev`, os que está fazendo passar e, uma vez, os do `## Impacto` que a task não cita e, na entrega, os arquivos de teste da task (com `PROVA_DA_TASK=script`, estes são do `--rapido`); `revisor`, os ataques dele e o que o script não provou (`degradado:`; a lista, depois de `VERIFY DA CORREÇÃO: OK`). Nunca mande rodar um arquivo inteiro que o script prova, nem rodar de novo para copiar o motivo das falhas: ele está em `agentic/.estado/red-casos.txt`.
+- `dev`, primeiro ato, antes de tocar no código: `sh agentic/mecanismos/scripts/verifica-red.sh --da-task` (com `PROVA_DA_TASK=script`, tire esta linha: o `testes` já provou o RED).
+- Prova longa (`verifica-red.sh`, `verify.sh`): sem `timeout`. Se a ferramenta limita o tempo do comando, em segundo plano; o papel espera terminar e só entrega com o resultado lido. Interrompida, rode de novo: o que já foi provado fica guardado.
 - Quem roda cada verificação longa: <você | o orquestrador>. Exceção: o brief nunca tira do `revisor` modo `diff` o
-  `sh agentic/mecanismos/scripts/verify.sh --revisor` nem escolhe o nível dele; ele o roda, em primeiro plano (nos modos `spec`, `design` e `mudanca` não há verify).
+  `sh agentic/mecanismos/scripts/verify.sh --revisor` nem escolhe o nível dele; ele mesmo o roda, até o fim (nos modos `spec`, `design` e `mudanca` não há verify).
   Falha do verify atribuída à base, ao ambiente ou a intermitência só com a saída da mesma etapa na base, colada;
   sem ela, o brief não classifica a falha, e quem roda julga a saída que viu.
 - Proibido: <ex.: push, leitura de código de dependência, verificação que é do orquestrador>.
@@ -67,7 +70,7 @@ projeto" do perfil que se aplicam. Em forma de ação: "PARE e diga", nunca um l
 
 ## Desde a rodada anterior
 <só em rodada de correção, obrigatória: brief anterior (caminho), o parecer ou relatório que motivou a rodada (caminho
-e IDs dos achados) e o que mudou. Além do caso citado, procure o mesmo defeito nos outros lugares e liste no relatório os que conferiu. Na correção do fim da série (`PR_POR=intent`): o caminho da lista `NN-defeitos-da-serie.md`, todos os itens e o comando de cada teste dela, também no brief do revisor. O autor atualiza o Impacto e a autoconferência para tudo que a correção mudou. Não substitui nenhuma seção acima>
+e IDs dos achados) e o que mudou. Além do caso citado, procure o mesmo defeito nos outros lugares e liste no relatório os que conferiu. Na correção do fim da série (`PR_POR=intent`): o caminho da lista `NN-defeitos-da-serie.md`, todos os itens e o comando de cada teste dela, também no brief do revisor; depois de um completo vermelho, também o log dele, e as linhas `Correção da série:` já escritas na última task. O autor atualiza o Impacto e a autoconferência para tudo que a correção mudou. Não substitui nenhuma seção acima>
 
 ## Assinaturas
 <testes e dev, quando há contrato executável: tipos, métodos e records colados, para o papel não procurar>
@@ -93,8 +96,8 @@ e IDs dos achados) e o que mudou. Além do caso citado, procure o mesmo defeito 
 Ao receber (antes de passar a entrega adiante):
 - [ ] antes do Gate 1 e do revisor de spec, design ou mudanca, sempre (também quando o revisor é opcional na trilha enxuta), na árvore onde o autor escreveu (trilha enxuta: o worktree; trilha padrão: a principal): `cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh <spec|design|mudanca> <caminho>` verde; com falha, o trabalho volta ao autor sem despachar o revisor;
 - [ ] `sh agentic/mecanismos/scripts/verifica-escopo.sh <task.md>` na branch do papel (task com `**Base:**` e `PR_POR=intent`: `verifica-escopo.sh <task.md> <**Base:**>`, o escopo só desta task; o verify confere a série contra a principal; na correção do fim da série, `verifica-escopo.sh <tasks da série, da primeira à última>`, o escopo da série contra a principal);
-- [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh`; depois de cada GREEN no laço: `sh agentic/mecanismos/scripts/verify.sh --rapido` (com `PR_POR=intent`, a prova da task: `VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA CORREÇÃO: OK`);
-- [ ] antes do PR: `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez (com `VERIFY_REVISOR=rapido` é o único completo e roda as etapas; com `PR_POR=intent`, no fim da série);
+- [ ] depois do RED: `sh agentic/mecanismos/scripts/verifica-red.sh` com `--sem-executar` (o `dev` prova o RED no primeiro ato; com `PROVA_DA_TASK=script`, sem a opção); depois do GREEN: `sh agentic/mecanismos/scripts/verify.sh --rapido` (numa task: `VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA SÉRIE: OK`, que dispensa outro completo, ou `VERIFY DA CORREÇÃO: OK`, que não dispensa);
+- [ ] antes do PR: `sh agentic/mecanismos/scripts/verify.sh` completo, uma vez (com `VERIFY_REVISOR=rapido` é o único completo e roda as etapas; com `PR_POR=intent`, no fim da série, depois de corrigidos os Menores marcados `corrigir`);
 - [ ] revisor, modo diff: `git rev-parse HEAD` no worktree igual ao SHA final do intervalo do brief (o revisor não
   comita) e `git status --porcelain` vazio;
 - [ ] revisor, modos spec, design e mudanca (nada commitado): `git status --porcelain` e

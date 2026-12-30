@@ -633,12 +633,10 @@ tl_espera 0 "spec do RED: Karma medido" tem docs/specs/2026-11-21-red-por-caminh
 tl_espera 0 "spec do RED não generaliza o Gradle para todo JUnit" nenhum 'no JUnit, exceção lançada no corpo do teste também é' docs/specs/2026-11-21-red-por-caminho-design.md mecanismos/scripts/red-junit.sh
 tl_espera 0 "ciclo: prova por executor do caminho" tem core/processo/ciclo.md 'TESTE_<n>_'
 tl_espera 0 "ciclo: log do verifica-red" tem core/processo/ciclo.md 'verifica-red.log'
-tl_espera 0 "ciclo: migração das provas pela suíte" tem core/processo/ciclo.md 'provado antes pela suíte'
 tl_espera 0 "lib: os quatro campos documentados existem" tem mecanismos/scripts/lib-agentic.sh 'PADROES PREPARO COMANDO RC_RED'
 tl_espera 0 "entrevista: pergunta por executor" tem bootstrap/entrevista.md 'TESTE_<n>_'
 tl_espera 0 "README: verifica-red prova pelo executor do caminho" tem README.md 'TESTE_<n>_'
 tl_espera 0 "verifica-red: topo descreve executor, migração e log" sh -c "tr -d '\r' < '$raiz/mecanismos/scripts/verifica-red.sh' | head -n 40 | grep -qF 'TESTE_<n>_COMANDO' && tr -d '\r' < '$raiz/mecanismos/scripts/verifica-red.sh' | head -n 40 | grep -qF 'verifica-red.log'"
-tl_espera 0 "ciclo e verifica-red: mesma mensagem de migração" tem mecanismos/scripts/verifica-red.sh 'provado antes pela suíte (assinatura anterior)'
 tl_espera 0 "config.padrao: exemplo do ng test não fica em modo watch" tem bootstrap/config.padrao '--watch=false'
 tl_espera 0 "config.padrao: exemplo não junta cd com {} relativo à raiz" nenhum 'include=[{][}]' bootstrap/config.padrao docs/specs/2026-11-21-red-por-caminho-design.md
 tl_espera 0 "config.padrao: {} é relativo à raiz do worktree" tem bootstrap/config.padrao '{} = caminho do arquivo, relativo à raiz'
@@ -771,7 +769,8 @@ tl_espera 0 "antigravity: inicio.sh sem \t de GNU sed" nenhum "s/.t/ /g" adapter
 tl_espera 0 "site: decisão como D:<slug>" nenhum 'decisões <code>D&lt;n&gt;</code>' site
 tl_espera 0 "site: verify da instância" nenhum '\$ sh scripts/verify\.sh' site
 tl_espera 0 "exemplos de brief: CA<n> sem hífen" nenhum 'CA-[0-9]' docs/exemplos-brief
-tl_espera 0 "exemplos de brief: testes prova o RED" tem docs/exemplos-brief/03-testes-brief.md 'a prova do RED é sua'
+tl_espera 0 "exemplos de brief: o dev prova o RED (testes)" tem docs/exemplos-brief/03-testes-brief.md 'quem prova o RED é o `dev`, antes de codar'
+tl_espera 0 "exemplos de brief: o dev prova o RED (dev)" tem docs/exemplos-brief/04-dev-brief.md 'verifica-red.sh --da-task'
 tl_espera 0 "exemplos de brief: dev no laço usa --rapido" tem docs/exemplos-brief/04-dev-brief.md 'verify.sh --rapido'
 tl_espera 0 "exemplos de brief: parecer com a coluna Causa" tem docs/exemplos-brief/07-revisor-diff-parecer.md '| ID | Classe | Causa | Onde | Problema | Evidência |'
 for e in python-cli-novo node-servico-existente; do
@@ -802,8 +801,8 @@ for f in intent mudanca nova-task; do
   tl_espera 0 "comando $f: registro de execução na árvore principal" linha adapters/claude-code/commands/$f.md 'agentic/\.estado/execucao/<AAAA-MM-DD>-<nome>/.*árvore principal'
 done
 tl_espera 0 "nova-task: confere o registro antes do git worktree remove" tem adapters/claude-code/commands/nova-task.md 'confira que não há `agentic/.estado/execucao` dentro do worktree'
-tl_espera 0 "ciclo: logs do verify saem do worktree antes do remove" tem core/processo/ciclo.md 'move os logs do worktree (`agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log`)'
-tl_espera 0 "nova-task: logs do verify saem do worktree antes do remove" tem adapters/claude-code/commands/nova-task.md 'mova `agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log` do worktree'
+tl_espera 0 "ciclo: logs do verify saem do worktree antes do remove" tem core/processo/ciclo.md 'move os logs do worktree (`agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log`, `verifica-green.log` e `red-casos.txt`)'
+tl_espera 0 "nova-task: logs do verify saem do worktree antes do remove" tem adapters/claude-code/commands/nova-task.md 'mova `agentic/.estado/verify.log`, `verify-rapido.log`, `verifica-red.log`, `verifica-green.log` e `red-casos.txt` do worktree'
 tl_espera 0 "status-projeto: avisa registro dentro do worktree" tem mecanismos/scripts/status-projeto.sh 'registro de execução dentro do worktree'
 # Githook desligado é bloqueio e falha do verify não é classificada no brief (#36).
 tl_espera 0 "ciclo: BLOQUEIO no status para o despacho" tem core/processo/ciclo.md 'Com `BLOQUEIO:` no status (githooks desligados neste clone'
@@ -823,7 +822,7 @@ tl_espera 0 "ciclo: brief sem instrução de configuração fora do git" tem cor
 
 # Verify da série (docs/specs/2026-12-27-verify-da-serie-design.md): cada regra nos dois lados.
 v=mecanismos/scripts/verify.sh; c=core/processo/ciclo.md
-for m in 'VERIFY DA TASK' 'VERIFY DA CORREÇÃO'; do
+for m in 'VERIFY DA TASK' 'VERIFY DA CORREÇÃO' 'VERIFY DA SÉRIE'; do
   for f in $v $c adapters/claude-code/commands/verify.md adapters/copilot/copilot-instructions.md; do
     tl_espera 0 "verify da série: $f cita $m" tem $f "$m"
   done
@@ -859,6 +858,45 @@ tl_espera 0 "entrevista: não sugere mais encadear a stack com &&" nenhum 'pode 
 tl_espera 0 "ciclo: falta no esqueleto depois do Gate 1" tem $c 'Falta no esqueleto achada depois do Gate 1: o `arquiteto` completa num `chore: contrato executável` antes do RED da task, com Ruling.'
 tl_espera 0 "README: a prova da task" tem README.md 'VERIFY DA TASK'
 
+# Fim da série com um completo (docs/specs/2026-12-28-fim-da-serie-design.md): cada regra nos dois lados.
+tl_espera 0 "ciclo: Menores antes do completo" tem $c 'vêm **antes** do completo'
+tl_espera 0 "brief: Menores antes do completo" tem core/templates/brief.md 'depois de corrigidos os Menores marcados `corrigir`'
+tl_espera 0 "ciclo: não manda mais repetir o completo depois de toda correção" nenhum 'roda o completo de novo: verde, publica|o completo é a prova|não roda teste \(`VERIFY DA CORREÇÃO`\)' core adapters README.md mecanismos/scripts/verify.sh
+for f in $c core/papeis/revisor.md core/templates/brief.md core/templates/task.md mecanismos/scripts/verify.sh mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "linha da correção da série em $f" tem $f 'Correção da série:'
+done
+for f in $c core/papeis/revisor.md; do
+  tl_espera 0 "correção que pede o completo de novo em $f" tem $f 'dependência, build, migração ou configuração comum aos testes'
+  tl_espera 0 "parte da stack que não é teste em $f" tem $f 'que não é teste (lint, tipos, build) que falhou ou que a correção toca'
+done
+tl_espera 0 "ciclo: linha nova a cada completo" tem $c 'a que já estava na task não prova a rodada seguinte'
+tl_espera 0 "verify: linha nova a cada completo" tem $v 'Só contam as linhas escritas depois deste completo'
+for f in $c core/papeis/revisor.md; do tl_espera 0 "falha que não é teste cita um teste, em $f" tem $f 'na que não é teste, um que alcança o código corrigido'; done
+tl_espera 0 "Gate 2 sem CI aceita a série corrigida" tem $c 'no PR por intent, o `VERIFY DA SÉRIE: OK`)'
+tl_espera 0 "README: a série para no red e na stack, como no ciclo" tem README.md 'Se ele falhar só nas etapas `red` e `stack`'
+tl_espera 0 "ciclo: a série para no red e na stack" tem $c 'falhou só em `red`, em `stack` ou nos dois'
+tl_espera 0 "ciclo: com o PR aberto, sempre o completo" tem $c 'sempre roda o completo de novo'
+tl_espera 0 "verify: com o PR aberto, falta o completo" tem $v 'o PR já está aberto'
+for f in $c $v; do tl_espera 0 "registro do completo em $f" tem $f 'completos-da-serie'; done
+for f in core/templates/pr.md README.md; do tl_espera 0 "o PR diz como a série fechou, em $f" tem $f 'VERIFY DA SÉRIE: OK'; done
+tl_espera 0 "pr: diz que a suíte não foi repetida" tem core/templates/pr.md 'suíte não repetida'
+for f in $c bootstrap/config.padrao bootstrap/entrevista.md README.md mecanismos/scripts/verifica-green.sh mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "lote por executor em $f" tem $f 'TESTE_<n>_LOTE_RELATORIO'
+done
+tl_espera 0 "ciclo: quem não passa no lote roda sozinho" tem $c 'quem não passa no lote, ou não tem relatório, roda sozinho'
+tl_espera 0 "ciclo: o RED usa o mesmo lote" tem $c 'usa o mesmo lote: ali vale quem tem falha própria no relatório'
+for f in $c bootstrap/config.padrao; do tl_espera 1 "nada diz que o RED é sempre por arquivo, em $f" tem $f 'O RED segue'; done
+tl_espera 0 "config: relatório único do lote" tem bootstrap/config.padrao 'um só'
+tl_espera 0 "config: o conversor do lote é do projeto" tem bootstrap/config.padrao 'o kit não traz um por stack: o agente do projeto escreve o dele'
+tl_espera 0 "README: aponta o conversor do lote" tem README.md '"Conversor do lote"'
+tl_espera 0 "entrevista: aponta o conversor do lote" tem bootstrap/entrevista.md '"Conversor do lote"'
+
+# Classe base no commit do RED (docs/specs/2026-12-28-fim-da-serie-design.md, §5.7): a mensagem e o contrato dizem o mesmo.
+tl_espera 0 "verifica-red: diz para onde vai a classe base" tem mecanismos/scripts/verifica-red.sh 'classe base ou apoio, sem caso próprio, vai num commit test: antes do test(red):'
+tl_espera 0 "testes: produz a classe base num commit test:" tem core/papeis/testes.md 'Classe base ou apoio de teste, sem caso próprio, também vai num commit `test:` antes do `test(red):`'
+tl_espera 0 "testes: a regra da classe base chega ao brief" tem core/papeis/testes.md 'Classe base ou apoio, sem caso próprio: commit `test:` antes do `test(red):`'
+tl_espera 0 "testes: a classe base está em Pronto para revisão" tem core/papeis/testes.md 'classe base ou apoio, sem caso próprio, não entra no RED'
+
 tl_espera 1 "verify da série: spec de uma task só não fica de fora" tem core/processo/ciclo.md 'Spec de uma task e as trilhas enxuta e rápida não mudam'
 tl_espera 0 "verify da série: spec de uma task só passa pela prova e pelo fim da série" tem core/processo/ciclo.md 'Spec de uma task só também passa pela "Prova da task" e pelo "Fim da série"; as trilhas enxuta e rápida não mudam.'
 
@@ -874,12 +912,59 @@ tl_espera 0 "verify da série: código sem RED próprio nem herdado bloqueia" te
 for m in '- Tocar arquivo fora de `## Arquivos` da task (na correção do fim da série, da união dos `## Arquivos` da série)' '- Arquivo fora de `## Arquivos` (na correção do fim da série, da união da série)'; do
   tl_espera 0 "dev: escopo da correção da série: $m" tem core/papeis/dev.md "$m"
 done
-tl_espera 0 "brief: Ao receber com a linha da correção" tem core/templates/brief.md '`VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA CORREÇÃO: OK`'
-tl_espera 0 "README: logs a mover do worktree" tem README.md '`verify.log`, `verify-rapido.log`, `verifica-red.log` e `verifica-green.log`'
+tl_espera 0 "brief: Ao receber com a linha da correção" tem core/templates/brief.md '`VERIFY DA TASK: OK`, e na correção do fim da série `VERIFY DA SÉRIE: OK`, que dispensa outro completo, ou `VERIFY DA CORREÇÃO: OK`, que não dispensa'
+tl_espera 0 "README: logs a mover do worktree" tem README.md '`verify.log`, `verify-rapido.log`, `verifica-red.log`, `verifica-green.log` e `red-casos.txt`'
 for f in bootstrap/config.padrao bootstrap/entrevista.md; do
   tl_espera 0 "stack entre aspas simples em $f" tem $f 'com aspas duplas, o $rc some e o completo sai sempre verde'
 done
 tl_espera 0 "entrevista: recorta pela lista" tem bootstrap/entrevista.md 'recorta pela lista `$AGENTIC_ALTERADOS`, nunca pela `**Base:**`'
+
+# Execução sem repetição (docs/specs/2026-12-28-prova-sem-repeticao-design.md): cada regra nos dois lados.
+for f in $c README.md core/papeis/testes.md core/templates/brief.md mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "casos e motivos do RED em $f" tem $f 'agentic/.estado/red-casos.txt'
+done
+tl_espera 0 "escopo ignora o red-casos" tem mecanismos/scripts/verifica-escopo.sh 'agentic/.estado/red-casos.txt'
+tl_espera 0 "red-junit: imprime o que o verifica-red lê" tem mecanismos/scripts/red-junit.sh '"red-junit: " tipo " "'
+for f in $c mecanismos/scripts/verifica-red.sh mecanismos/scripts/verifica-green.sh; do
+  tl_espera 0 "prova por conteúdo em $f" tem $f 'noutro commit com o mesmo conteúdo'
+done
+tl_espera 0 "ciclo: o que fica fora da prova por conteúdo" tem $c 'nenhum arquivo o cita pelo nome; na dúvida, conta como usado'
+tl_espera 0 "ciclo: primeiro arquivo sem caso é ambiente" tem $c 'Se o primeiro arquivo de um executor não roda caso nenhum'
+tl_espera 0 "testes: à mão, só casos novos ou retocados" tem core/papeis/testes.md 'rode à mão só os casos novos ou retocados'
+tl_espera 0 "testes: a lista vem antes do commit" tem core/papeis/testes.md 'Confira antes do commit do RED, e não depois da prova'
+tl_espera 0 "testes: o existente afetado é lido" tem core/papeis/testes.md 'leia-o, sem rodar'
+tl_espera 0 "ninguém manda rodar o existente antes do RED" nenhum 'rode-o antes do RED|rodado antes do RED|roda cada teste existente afetado' core adapters README.md docs/exemplos-brief
+tl_espera 0 "dev: à mão, só os casos da vez" tem core/papeis/dev.md 'À mão, rode só os casos que está fazendo passar'
+tl_espera 0 "revisor: já provado basta" tem core/papeis/revisor.md 'não roda de novo. À mão, só os seus ataques'
+for f in $c core/papeis/revisor.md core/templates/brief.md; do
+  tl_espera 0 "revisor: roda também o que o script não provou, em $f" linha $f 'ataques.*o que o script não provou'
+done
+tl_espera 0 "exemplos: nenhum manda rodar o arquivo inteiro" nenhum '<CMD_TESTE_ARQUIVO>' docs/exemplos-brief
+tl_espera 0 "ciclo: a documentação que a produção cita entra na conta" tem $c 'na de todos quando a produção, a configuração ou um apoio a cita'
+tl_espera 0 "README: a prova do RED não é só por SHA" nenhum 'cache por SHA' README.md core adapters
+tl_espera 0 "ciclo: o que se roda à mão" tem $c '**O que se roda à mão:**'
+tl_espera 0 "brief: teste à mão, só por caso" tem core/templates/brief.md 'Teste à mão, só por caso'
+for f in $c core/templates/brief.md; do tl_espera 0 "prova longa sem timeout em $f" tem $f 'sem `timeout`'; done
+tl_espera 0 "nada manda a prova em primeiro plano" nenhum 'em primeiro plano' core adapters README.md docs/exemplos-brief
+tl_espera 0 "ciclo: correção só passa pelo testes se faltar teste" tem $c 'passa antes pelo `testes` só quando falta teste ou o teste está errado'
+for f in $c core/templates/brief.md; do tl_espera 0 "correção volta à sessão aberta em $f" tem $f 'Se a sessão do autor ainda está aberta'; done
+for f in README.md bootstrap/config.padrao bootstrap/entrevista.md; do tl_espera 0 "cobertura fora da prova em $f" linha $f 'cobertura.*(fica na stack|encarece)'; done
+
+# Prova do agente (docs/specs/2026-12-29-prova-do-agente-design.md): cada regra nos dois lados.
+for f in $c bootstrap/config.padrao bootstrap/entrevista.md README.md core/papeis/testes.md core/papeis/dev.md core/papeis/revisor.md \
+  core/templates/brief.md adapters/claude-code/commands/verify.md adapters/copilot/copilot-instructions.md mecanismos/scripts/lib-agentic.sh; do
+  tl_espera 0 "PROVA_DA_TASK em $f" tem $f 'PROVA_DA_TASK'
+done
+for f in $c core/papeis/dev.md core/papeis/revisor.md core/templates/brief.md README.md mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "primeiro ato do dev em $f" tem $f 'da-task'
+done
+tl_espera 0 "config: o padrão é o agente" linha bootstrap/config.padrao '^PROVA_DA_TASK="agente"'
+for f in $c mecanismos/scripts/verify.sh core/papeis/revisor.md; do tl_espera 0 "a linha do verify da task em $f" tem $f '(testes não rodados: '; done
+for f in $c core/papeis/revisor.md mecanismos/scripts/verifica-red.sh; do tl_espera 0 "RED-dispensado em $f" tem $f 'RED-dispensado:'; done
+for f in core/templates/pr.md mecanismos/scripts/verify.sh; do tl_espera 0 "RED dispensado vai no PR, em $f" tem $f 'RED dispensado de prova'; done
+for f in $c core/papeis/testes.md core/papeis/revisor.md mecanismos/scripts/verifica-red.sh; do tl_espera 0 "RED-corrigido em $f" tem $f 'RED-corrigido:'; done
+for f in $c bootstrap/config.padrao mecanismos/scripts/verifica-red.sh; do tl_espera 0 "na própria árvore só com RC_RED, em $f" linha $f '(própria árvore|executor não tem|RC_RED).*(RC_RED|própria árvore)'; done
+tl_espera 0 "ciclo: sem o completo, só por decisão registrada" tem $c 'Publicar sem o completo também: a decisão fica em `agentic/projeto/decisoes/<slug>.md`'
 
 # O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
 # (O [_] impede esta própria linha de casar.)

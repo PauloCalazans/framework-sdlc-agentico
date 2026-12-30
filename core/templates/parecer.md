@@ -37,6 +37,6 @@
 
 ## Verificação
 ```
-<comando rodado, em primeiro plano (no modo diff, sh agentic/mecanismos/scripts/verify.sh --revisor)>
+<comando rodado, até o fim (no modo diff, sh agentic/mecanismos/scripts/verify.sh --revisor)>
 <últimas linhas da saída>
 ```

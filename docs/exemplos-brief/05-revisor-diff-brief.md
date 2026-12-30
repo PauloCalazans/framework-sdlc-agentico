@@ -17,7 +17,8 @@ escreve o parecer, fora do worktree. Não corrige e não comita.
 
 ## Nunca faz
 - Escreva só o parecer, no caminho do brief, fora do worktree; não corrija nada.
-- Abra cada citação e rode a verificação você mesmo, em primeiro plano, antes de aprovar.
+- Abra cada citação e rode a verificação você mesmo, até o fim, antes de aprovar.
+- Teste que o verify deu por `passa`, `falhava` ou `já provado` não roda de novo. À mão, só os seus ataques e o que o script não provou (`degradado:`).
 - Nunca revise o que você mesmo produziu.
 
 ## Leia só isto
@@ -28,7 +29,7 @@ escreve o parecer, fora do worktree. Não corrige e não comita.
 - Nenhum (só arquivos novos): `## Impacto` do design aprovado, sem linha para a task 001.
 
 ## Comandos
-- `sh agentic/mecanismos/scripts/verify.sh --revisor 2>&1 | tail -20`, em primeiro plano: a verificação é sua.
+- `sh agentic/mecanismos/scripts/verify.sh --revisor 2>&1 | tail -20`, até o fim: a verificação é sua.
 - Busca com saída limitada: `grep -n "<termo>" src/pedidos/* | head -20`.
 - Proibido: alterar qualquer arquivo além do parecer, git commit, git push, ler código de dependência.
 
