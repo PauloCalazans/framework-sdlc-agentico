@@ -971,4 +971,20 @@ tl_espera 0 "ciclo: sem o completo, só por decisão registrada" tem $c 'Publica
 tl_espera 0 "testes: nenhum tl_espera lê a saída do comando anterior" \
   sh -c "cd '$raiz' && ! grep -rnE --include='*.Tests.sh' 'tl_espera.*TL[_]SAIDA' ."
 
+# --- Mudança direta: sem documento, e a exceção do orquestrador dita nos dois lados
+tl_espera 0 "direta: seção no ciclo" linha core/processo/ciclo.md '^## Mudança direta$'
+tl_espera 0 "direta: a escolha da trilha aponta para ela" tem core/processo/ciclo.md 'sem documento ("Mudança direta", abaixo)'
+tl_espera 0 "direta: nenhum documento" tem core/processo/ciclo.md '**Nenhum documento é escrito:**'
+tl_espera 0 "direta: exceção na orquestração" tem core/processo/ciclo.md 'nunca implementa ele mesmo (exceção: "Mudança direta")'
+tl_espera 0 "direta: orquestrador sugere, humano confirma" tem core/processo/ciclo.md 'só segue por aqui com o sim do humano'
+tl_espera 0 "direta: fora de trilha em andamento" tem core/processo/ciclo.md '**Só pedido novo, fora de trilha em andamento.**'
+tl_espera 0 "direta: Gate 2 no guia do representante" tem core/processo/representante.md 'na mudança direta não há revisor'
+tl_espera 0 "direta: Gate 2 do representante sem revisor" tem core/processo/ciclo.md 'na mudança direta não há `revisor`'
+for f in core/templates/AGENTS.md adapters/copilot/copilot-instructions.md adapters/claude-code/commands/mudanca.md; do
+  tl_espera 0 "direta: $f aponta para a seção" tem $f '`agentic/processo/ciclo.md`, "Mudança direta"'
+done
+for f in README.md core/processo/ciclo.md adapters/claude-code/commands/mudanca.md adapters/copilot/prompts/mudanca.prompt.md adapters/agents-skills/mudanca/SKILL.md; do
+  tl_espera 0 "direta: $f cita --direta" tem $f '--direta'
+done
+
 tl_fim

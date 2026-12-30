@@ -6,9 +6,10 @@ Leia antes de qualquer trabalho. Princípios: `agentic/processo/principios.md`. 
 
 - **Trilha padrão** — funcionalidade nova ou qualquer mudança de comportamento observável.
 - **Trilha enxuta** — mudança pequena de comportamento que cabe numa única task e não aciona gatilho N3 (contrato público, segurança/autenticação/autorização, migração destrutiva, dependência nova, caminho protegido, gatilhos da stack em `AGENTS.md`), salvo **acréscimo** a contrato público aprovado item a item no Gate 1 ("Trilha enxuta", abaixo).
+- **Mudança direta** (`/mudanca --direta`) — pedido novo de correção ou ajuste bem direcionado, sem efeito em outros pontos nem mudança de regra, mesmo que mude o que o usuário vê; o orquestrador sugere, o humano confirma: alinhamento no chat, sem documento ("Mudança direta", abaixo).
 - **Trilha rápida** — `chore`, `docs`, ferramental, correção sem mudança de comportamento: branch → `verify` → PR → Gate 2.
 
-Na dúvida, trilha padrão.
+Na dúvida, trilha padrão (se a dúvida é só se cabe na mudança direta, uma pergunta no chat).
 
 ## Trilha padrão
 
@@ -51,6 +52,29 @@ Mantém RED provado, revisor independente, escopo verificado e os dois gates hum
 
 `Verificado por:` revisão (`revisor` modo `mudanca` antes do Gate 1; modo `diff` confere a elegibilidade, que cada item N3 é só acréscimo e que a aprovação está no commit de registro). Nenhum mecanismo confere a autoria das seções do documento.
 
+## Mudança direta
+
+`/mudanca --direta <descrição>`: para a correção ou o ajuste bem direcionado, em que planejar só traria burocracia. O humano pede com `--direta`, ou o orquestrador sugere assim que percebe a oportunidade, numa frase no chat ("cabe como mudança direta: muda X em Y, não toca em Z. Sigo?"), e só segue por aqui com o sim do humano. **Nenhum documento é escrito:** nem intent, spec, mudança, task, brief, `progress.md` ou parecer.
+
+**Cabe quando as quatro valem:**
+- **direção clara:** dá para dizer num parágrafo o que muda e como conferir, sem lista de critérios de aceite; um segundo assunto é outra mudança;
+- **efeito só no ponto pedido:** o orquestrador busca quem usa o que vai mudar, e nenhum outro comportamento muda;
+- **nenhuma regra muda:** o orquestrador busca o ponto nas specs aprovadas (`agentic/projeto/specs/`) e nas decisões. Cabe se nenhuma regra fala dele ou se o código descumpre a regra; não cabe, por menor que seja o diff, se alguma regra deixaria de ser verdade ou se é preciso uma regra nova;
+- **nenhum gatilho N3,** salvo acréscimo puro a contrato público (ex.: campo opcional na resposta), com o ok do humano no chat, copiado no corpo do commit e no PR.
+
+Exemplos: layout, estilo, texto, exibição de dado, com o backend pequeno que só o entrega; defeito com causa conhecida, em que o código não faz o que a regra já diz.
+
+**Só pedido novo, fora de trilha em andamento.** Achado dentro de uma task ou série, também no fim dela, segue o caminho de sempre ("Regras de fluxo"): contradição com a spec é "Divergência spec × código"; regra nova ou alterada depois do Gate 1 é Emenda; defeito da task volta ao `dev` ou ao `testes`; Menor pendente ou falha do completo é do "Fim da série". Ajuste sem relação com a spec em curso pode ser direto, em branch própria a partir da principal, nunca na da task. **Única exceção:** com o PR aberto e ainda não integrado, o retoque de tela que o humano pede na própria entrega é direto, na mesma branch, se as quatro condições valem e o arquivo já está no `## Arquivos` (no PR por intent, no de alguma task da série).
+
+1. **Alinhamento:** um parágrafo no chat com o que muda, onde e o que não muda. Pedido com `--direta`: o orquestrador escreve e segue, sem esperar resposta (só o acréscimo a contrato espera o ok). Só pergunta o que mudaria o resultado, no próprio chat. Em tela, protótipo descartável quando há mais de um desenho razoável ou o humano pede; não entra na branch.
+2. **Mudança:** o orquestrador cria a branch e o worktree (no retoque do PR aberto, usa os da entrega) e edita ele mesmo, sem despachar papel (exceção a "nunca faça o trabalho deles", do `AGENTS.md`). Não há RED separado nem `revisor`. Correção de lógica leva um teste do caso corrigido no mesmo commit; ajuste visual não leva teste: o humano olha a tela e o orquestrador corrige pelo chat, sem rodar o verify a cada volta.
+3. **Fim:** commit `fix:`, `verify.sh` completo uma vez, PR com o alinhamento, uma linha com o resultado da busca nas specs e, em tela, a imagem de antes e depois → Gate 2. No retoque, o completo roda de novo antes do merge e o PR aberto ganha essas linhas.
+
+- **Não cabe, ou deixou de caber no meio:** o orquestrador para, diz numa frase qual condição caiu, e só essa parte sobe para a trilha enxuta ou padrão. `--direta` não dispensa regra nem N3; nas outras duas, com o risco dito, vale a escolha do humano.
+- **Teste existente que quebra:** se só localizava o elemento que mudou, é atualizado num commit `test:`, salvo o de um commit `test(red):` da própria branch, que ninguém altera; se provava comportamento, o efeito saiu do ponto pedido.
+
+`Verificado por:` `verify.sh` (stack e testes existentes; sem task, não exige RED nem escopo; no retoque, também `verifica-escopo.sh`); revisão do humano no Gate 2 para o resto (nenhum mecanismo confere se a mudança cabia).
+
 ## Gate 1 delegado
 
 O humano pode delegar o Gate 1 ao orquestrador, por exemplo depois de escrever um plano longo. A delegação é do humano, vale no clone dele e até ser revogada.
@@ -81,7 +105,7 @@ O humano pode pôr o agente pessoal dele para conduzir o projeto. Para o orquest
 - **Ordem do humano:** o representante não a desfaz. Se ele contradiz uma `N<n>` do humano, o orquestrador pede a palavra do humano, e o Gate 1 espera a resposta, mesmo já aprovado na mesma mensagem.
 - **Processo:** instrução do representante que contraria o ciclo (número de revisores, etapa pulada, conteúdo de brief) não é seguida: o orquestrador diz qual regra ela contraria e segue o ciclo.
 - **Time:** composição que o humano definiu e ele repassa vai para `agentic/time.md` (`agentic/processo/modelos.md`, "Onde fica o time").
-- **Gate 2:** o representante só faz o merge com o ok do humano (para aquele PR, para aquela intent ou permanente, até ele revogar), revisão aprovada e CI verde (sem CI, o `VERIFY: OK` do completo ou, no PR por intent, o `VERIFY DA SÉRIE: OK`). Orquestrador e papéis nunca fazem merge.
+- **Gate 2:** o representante só faz o merge com o ok do humano (para aquele PR, para aquela intent ou permanente, até ele revogar), revisão aprovada (na mudança direta não há `revisor`: o ok do humano a substitui) e CI verde (sem CI, o `VERIFY: OK` do completo ou, no PR por intent, o `VERIFY DA SÉRIE: OK`). Orquestrador e papéis nunca fazem merge.
 
 `Verificado por:` revisão (o corpo do commit de registro mostra quem disse o quê; nenhum mecanismo prova quem digitou no chat); `verifica-red.sh` (forma da fonte em `→ test: nenhum`).
 
@@ -97,7 +121,7 @@ Pare a execução e chame o humano — mesmo fora de um gate — quando a mudan�
 
 **Itens N3 previstos no design:** o `arquiteto` lista em `design.md` ("Itens N3 (aprovação no Gate 1)") todo gatilho N3 já visível no desenho, e o humano aprova cada item explicitamente no Gate 1. A task cita em "N3 aprovados no Gate 1" os itens que usa. Item previsto no design e aprovado no Gate 1 não exige nova parada; só N3 novo (fora da lista) interrompe a execução.
 
-**Itens N3 na trilha enxuta:** só acréscimo a contrato público, listado no documento e aprovado no Gate 1 ("Trilha enxuta").
+**Itens N3 na trilha enxuta:** só acréscimo a contrato público, listado no documento e aprovado no Gate 1 ("Trilha enxuta"). Na mudança direta, o mesmo acréscimo com o ok do humano no chat ("Mudança direta").
 
 **Decisão que mexe em gatilho:** decisão (`D:<slug>`; ou `D<n>`, no registro congelado) que cria, remove ou recorta um gatilho N3 (do kit ou da stack) atualiza, no mesmo commit, a seção "Gatilhos de escalonamento" do `AGENTS.md`. Decisão não é exceção silenciosa a gatilho: o gatilho que os papéis leem é o que vale.
 
@@ -156,7 +180,7 @@ O orquestrador não é um papel. Qual sessão o é (com e sem orquestrador exter
    - **ao receber** — antes de passar a entrega adiante, o orquestrador roda a lista "Ao receber" do template (`agentic/processo/templates/brief.md`): as verificações do papel e, no revisor, a conferência de que nada mudou no que ele revisou;
    - **parecer** — fica local, como os briefs. Sem plataforma de PR, o parecer final aprovado do modo `diff` é copiado para `agentic/projeto/specs/<nome>/pareceres/<NNN>-diff.md` (`<NNN>` = número da task, para não sobrescrever o de outra task da mesma spec) e commitado na branch da task antes do Gate 2;
    - `Verificado por:` revisão (lista "Antes de enviar" do template; nenhum mecanismo confere o brief, que não é commitado); o registro na árvore principal, pelo `status-projeto.sh`, que avisa registro de execução encontrado dentro de um worktree; a entrega, pela lista "Ao receber" (`verifica-escopo.sh`, `verifica-red.sh`, `verify.sh` e a conferência do revisor); a cópia em `pareceres/`, por revisão no Gate 2;
-3. despacha cada papel com o brief, que não decide nada sem origem citável; nunca implementa ele mesmo;
+3. despacha cada papel com o brief, que não decide nada sem origem citável; nunca implementa ele mesmo (exceção: "Mudança direta");
 4. registra uma **Ruling** sempre que decide algo não previsto na spec, no design ou na task (seção "Rulings");
 5. escolhe o modelo de cada papel por `agentic/processo/modelos.md` (nível de partida, ajuste por dado) e pela composição do time em `agentic/time.md` da árvore principal, quando preenchida.
 
