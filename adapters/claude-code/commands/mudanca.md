@@ -3,7 +3,7 @@ description: Mudança pequena de comportamento pela trilha enxuta (um documento 
 ---
 Mudança: $ARGUMENTS
 
-**Com `--direta`:** siga só `agentic/processo/ciclo.md`, "Mudança direta", e ignore os passos abaixo; nenhum documento, brief ou papel despachado. Sem `--direta`, se o pedido cabe nela, sugira numa frase antes do passo 1 e espere a resposta.
+**Com `--direta`:** siga só `agentic/processo/ciclo.md`, "Mudança direta", e ignore os passos abaixo; nenhum documento, brief ou papel despachado. Sem `--direta`, se o pedido cabe nela, sugira numa frase antes do passo 1 e espere a resposta; com o Gate 1 delegado cobrindo a mudança, não pergunte: siga os passos abaixo.
 
 Regras completas em `agentic/processo/ciclo.md`, "Trilha enxuta". Antes do Gate 1 nada é commitado e nada é escrito na árvore principal.
 

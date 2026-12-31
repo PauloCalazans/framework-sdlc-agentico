@@ -66,7 +66,7 @@ Três trilhas, pelo tamanho da mudança, e um caminho direto para o que não pre
 |---|---|---|
 | **Padrão** (`/intent`) | funcionalidade nova ou mudança de comportamento | intent → spec → revisão da spec → design → revisão do design → Gate 1 → RED → GREEN → revisão → Gate 2 |
 | **Enxuta** (`/mudanca`) | mudança pequena, numa task só, sem gatilho N3 (salvo acréscimo a contrato público aprovado no Gate 1) | um documento no worktree → revisão do documento → Gate 1 → RED → GREEN → revisão → Gate 2 |
-| **Direta** (`/mudanca --direta`) | correção ou ajuste bem direcionado, sem efeito em outros pontos, sem regra de negócio nova (ex.: layout, defeito com causa conhecida) | um parágrafo no chat → mudança → `verify` → PR → Gate 2; nenhum documento |
+| **Direta** (`/mudanca --direta`) | correção ou ajuste bem direcionado, sem efeito em outros pontos, sem regra de negócio nova (ex.: layout, defeito com causa conhecida) | um parágrafo no chat → mudança → `verify` (rápido, se a CI roda o completo) → PR → Gate 2; nenhum documento |
 | **Rápida** | `chore`, `docs`, ferramental, correção sem mudança de comportamento | branch → `verify` → PR → Gate 2 |
 
 Regras completas: `core/processo/ciclo.md`.

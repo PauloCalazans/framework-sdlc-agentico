@@ -979,6 +979,11 @@ tl_espera 0 "direta: exceção na orquestração" tem core/processo/ciclo.md 'nu
 tl_espera 0 "direta: orquestrador sugere, humano confirma" tem core/processo/ciclo.md 'só segue por aqui com o sim do humano'
 tl_espera 0 "direta: fora de trilha em andamento" tem core/processo/ciclo.md '**Só pedido novo, fora de trilha em andamento.**'
 tl_espera 0 "direta: Gate 2 no guia do representante" tem core/processo/representante.md 'na mudança direta não há revisor'
+tl_espera 0 "direta: ok por PR no ciclo" tem core/processo/ciclo.md 'o ok permanente ou da intent não serve'
+tl_espera 0 "direta: ok por PR no guia do representante" tem core/processo/representante.md 'nunca o permanente ou o da intent'
+tl_espera 0 "direta: fim da série ressalva o retoque" tem core/processo/ciclo.md 'salvo o retoque de tela de "Mudança direta", segue'
+tl_espera 0 "direta: githooks desligados também a param" tem core/processo/ciclo.md 'não despacha nenhum papel nem edita na mudança direta'
+tl_espera 0 "direta: Gate 1 delegado não para para perguntar" tem adapters/claude-code/commands/mudanca.md 'com o Gate 1 delegado cobrindo a mudança, não pergunte'
 tl_espera 0 "direta: Gate 2 do representante sem revisor" tem core/processo/ciclo.md 'na mudança direta não há `revisor`'
 for f in core/templates/AGENTS.md adapters/copilot/copilot-instructions.md adapters/claude-code/commands/mudanca.md; do
   tl_espera 0 "direta: $f aponta para a seção" tem $f '`agentic/processo/ciclo.md`, "Mudança direta"'
