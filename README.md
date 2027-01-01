@@ -38,7 +38,7 @@ Regra que nenhum mecanismo garante aparece como "por revisão", nunca como garan
 flowchart TB
     subgraph E1 ["1. Especificar"]
         direction LR
-        P([Pedido]) --> I["Intent<br/><i>dominio</i>"] --> S["Spec<br/><i>dominio → revisor</i>"] --> D["Design + tasks<br/><i>arquiteto → revisor</i>"] --> G1{{"GATE 1<br/>humano ou representante aprova<br/>(ou orquestrador, se delegado)"}}
+        P([Pedido]) --> I["Intent<br/><i>dominio</i>"] --> S["Spec<br/><i>dominio</i>"] --> D["Design + task<br/><i>arquiteto</i>"] --> RV["Revisão única<br/><i>revisor</i>"] --> G1{{"GATE 1<br/>humano ou representante aprova<br/>(ou orquestrador, se delegado)"}}
     end
     subgraph E2 ["2. Executar cada task"]
         direction LR
@@ -64,7 +64,7 @@ Três trilhas, pelo tamanho da mudança, e um caminho direto para o que não pre
 
 | Trilha | Quando | Caminho |
 |---|---|---|
-| **Padrão** (`/intent`) | funcionalidade nova ou mudança de comportamento | intent → direção → spec → revisão da spec → design → revisão do design → Gate 1 → RED → GREEN → revisão → Gate 2 |
+| **Padrão** (`/intent`) | funcionalidade nova ou mudança de comportamento | intent → direção, se há escolha real → spec → design → revisão dos dois → Gate 1 → RED → GREEN → revisão → Gate 2 |
 | **Enxuta** (`/mudanca`) | uma task, com caminho claro e regras já ditas no pedido, sem gatilho N3 (salvo acréscimo a contrato público aprovado no Gate 1) | um documento no worktree → revisão do documento → Gate 1 → RED → GREEN → revisão → Gate 2 |
 | **Direta** (`/mudanca --direta`) | correção ou ajuste bem direcionado, sem efeito em outros pontos, sem regra de negócio nova (ex.: layout, defeito com causa conhecida) | um parágrafo no chat → mudança → `verify` (rápido, se a CI roda o completo) → PR → Gate 2; nenhum documento |
 | **Rápida** | `chore`, `docs`, ferramental, correção sem mudança de comportamento | branch → `verify` → PR → Gate 2 |
@@ -167,7 +167,7 @@ Você foi chamado para instalar este kit no projeto aberto nesta sessão. Siga o
 6. **Termine aqui e passe ao humano os próximos passos**, nesta ordem:
    1. Abrir **uma sessão nova** no projeto e rodar `/bootstrap` (no Codex, `$bootstrap`). As ferramentas carregam comandos e skills ao abrir a sessão: nesta sessão o `bootstrap` ainda não aparece. A entrevista preenche os perfis dos papéis e instancia os controles.
    2. Depois do `/bootstrap`, ativar as proteções: `sh agentic/mecanismos/scripts/ativar-protecoes.sh` (no PowerShell, pelo mesmo `git -c alias.agentic-sh=!sh agentic-sh`). No Codex, também confiar no projeto e aprovar os hooks em `/hooks`.
-   3. Começar pelo primeiro intent: `/intent <ideia>` (ou `/mudanca <descrição>` para uma mudança pequena).
+   3. Começar pelo primeiro intent: `/intent <ideia>` (ou `/mudanca <descrição>` para uma mudança de caminho claro).
 
 Detalhes por ferramenta em `docs/portabilidade.md`. No Windows, dentro do Claude Code os comandos `sh ...` já funcionam; no Codex e no Antigravity, hooks e skills usam o lançador `git -c alias.agentic-sh=!sh agentic-sh <script>`.
 
@@ -262,6 +262,7 @@ Instâncias antigas continuam funcionando: as variáveis novas de `agentic/confi
 - O parecer ganha a coluna "Causa" (defeito, contrato, não conferido, sem contrato, forma) e o PR, a linha "Rodadas", registro durável da revisão.
 - **Muda ao atualizar:** com `PROVA_DA_TASK` ausente do `agentic/config`, vale `agente`. O `dev` prova o RED antes de codar (`verifica-red.sh --da-task`) e roda os testes da task na entrega; `verify.sh --rapido` e `--revisor` deixam de rodar teste e stack numa task; o completo, antes do PR, prova o RED que faltar e bloqueia o teste que não falhava. Para manter a prova por script em cada task, `PROVA_DA_TASK="script"`: o item seguinte vale nesse caso.
 - **Muda ao atualizar:** uma spec passa a ser uma task, e cada task separada diz o motivo na coluna "Por que é separada" do design (`verifica-artefato.sh` bloqueia a célula vazia; tabela antiga, sem a coluna, só gera `aviso:`). Task grande ganha `## Passos`. Instância sem `PR_POR` continua com um PR por task.
+- **Muda ao atualizar:** spec e design têm uma revisão só, no modo `design` do `revisor`; a direção só existe quando há escolha real de caminho; dúvida sobre a ideia vira protótipo descartável, fora do git; e, depois de aprovado, o que chega só reabre o ciclo por defeito ou por escolha do humano, com o custo à vista. Spec já revisada pelo modo antigo segue para o design normalmente.
 - No laço roda `verify.sh --rapido`; o `verify.sh` completo roda uma vez antes do PR e no revisor `diff`. Quem já usa `PR_POR=intent` muda de fluxo ao atualizar, na trilha padrão: `--rapido` e `--revisor` passam a rodar a prova da task, sem ler `CMD_VERIFY_RAPIDO` nem `VERIFY_REVISOR`, e o completo fica para o fim da série; nele, a correção provada dispensa o segundo completo. Confira que o `CMD_VERIFY_STACK` roda todas as partes mesmo quando uma falha. A prova do RED fica guardada pelo conteúdo do arquivo (`AGENTIC_RED_SEM_CACHE=1` força nova prova).
 - Opcional, por executor: `TESTE_<n>_LOTE` e `TESTE_<n>_LOTE_RELATORIO` fazem a prova do RED e a da task rodarem os arquivos do executor num comando só (no Maven, em vez de um por classe). O relatório pode ser um por arquivo ou um só para todos. Executor sem JUnit XML que sirva: o agente do projeto escreve um conversor, como descreve "Conversor do lote" no `bootstrap/config.padrao`. Sem eles, nada muda; ligar não refaz a prova dos RED.
 - `em-andamento` é derivado do git; a Ruling vai no próximo commit da task, sem commit próprio.

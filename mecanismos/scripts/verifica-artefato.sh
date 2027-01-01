@@ -111,7 +111,10 @@ ck_cas_tasks() {  # 1 (design)
   done < "$T/tasks"
   while IFS= read -r ca; do
     [ -n "$ca" ] || continue
-    cita "$T/pronto" "$ca" || falha "$ca sem task que o cubra (Critérios de pronto das tasks)"
+    if ! cita "$T/pronto" "$ca"; then falha "$ca sem task que o cubra (Critérios de pronto das tasks)"
+    elif ! grep -qE "^[[:space:]]*[-*]?[[:space:]]*(\[[ xX]\][[:space:]]*)?$ca([^0-9]|\$)" "$T/pronto"; then
+      falha "$ca sem linha própria em Critérios de pronto: no meio da linha de outro, ficaria sem prova de teste"
+    fi
     cita "$T/prova" "$ca" || falha "$ca fora de 'Como isso se prova' ($alvo/design.md)"
   done < "$T/cas.ids"
 }
@@ -294,7 +297,7 @@ ck_separacao() {  # 8: uma spec é uma task; da 2ª linha da tabela em diante, a
   while IFS= read -r tk; do
     [ -n "$tk" ] || continue
     b=$(basename "$tk" .md)
-    cut -d'|' -f1 "$T/sep" | grep -qF -- "$b" || falha "$tk fora da tabela de tasks ($alvo/design.md)"
+    cut -d'|' -f1 "$T/sep" | grep -qE "(^|[^[:alnum:]_-])$(printf '%s' "$b" | sed 's/[.]/\\./g')([^[:alnum:]_-]|\$)" || falha "$tk fora da tabela de tasks ($alvo/design.md)"
   done < "$T/tasks"
 }
 

@@ -69,6 +69,15 @@ tl_contem "VERIFY DA TASK: OK" "passos: linha final"
 revisao
 tl_espera 0 "passos: o completo passa, sem refazer a prova dos REDs" v
 tl_espera 0 "passos: só a stack rodou" rodaram stack
+
+# Task com passos é nova: sem anotação nenhuma, não passa por task antiga. Espaço no fim do título não muda nada.
+prepara; sed -i "s# → test: .*::[ab]\$##;s/^## Critérios de pronto/## Passos \n1. a — CA1\n2. b — CA2\n\n&/" "$r/$t1"; commita "test(red): a e b"
+tl_espera 0 "passos sem anotação: o RED avisa" red --da-task
+tl_contem "aviso: CA1 ainda sem → test:" "passos sem anotação: diz qual"
+codigo
+tl_espera 1 "passos sem anotação: o revisor não aprova" v --revisor
+tl_contem "CA1 sem → test:" "passos sem anotação: o --revisor nomeia o CA"
+tl_espera 1 "passos sem anotação: nem o completo" v
 ;;
 lugar)
 prepara; commita "test(red): a e b"

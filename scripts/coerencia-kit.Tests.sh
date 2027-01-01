@@ -131,7 +131,7 @@ tl_espera 0 "ciclo: verifica-red só confere arquivos tocados pelo RED" tem core
 # --- README acompanha o kit (conferência de 2026-11-15)
 tl_espera 0 "README: padrão de stack repetido vira checagem, como no template de perfil" tem README.md 'sai do perfil e vira checagem no `CMD_VERIFY_STACK`'
 tl_espera 1 "README: sem atualizar o perfil por devolução repetida" tem README.md 'Atualize o perfil quando o revisor devolver duas vezes'
-tl_espera 0 "README: trilha padrão com revisão de spec e de design" tem README.md 'spec → revisão da spec → design → revisão do design → Gate 1'
+for f in README.md site/index.html; do tl_espera 0 "$f: trilha padrão com uma revisão só" tem $f 'spec → design → revisão dos dois → Gate 1'; done
 tl_espera 0 "README: limite do verifica-red (arquivos tocados pelo RED)" tem README.md 'num arquivo de teste que o RED tocou'
 tl_espera 0 "README: Impacto do dominio só com specs" tem README.md 'para o `arquiteto`, também quem usa o que muda'
 tl_espera 1 "README: a Ruling (feminino)" tem README.md 'o Ruling'
@@ -530,7 +530,7 @@ tl_espera 0 "nenhuma resposta gravada no artefato" nenhum 'Resposta \((humano|Ga
   core adapters docs/exemplos-brief README.md site
 
 tl_espera 0 "dominio: spec sem histórico no Pronto" tem core/papeis/dominio.md 'a spec não tem histórico de rodadas, e o Questionário só tem perguntas em aberto'
-tl_espera 0 "revisor spec: confere N<n> no progress.md" tem core/papeis/revisor.md 'entrada `N<n>` do `progress.md`'
+tl_espera 0 "revisor design: confere N<n> no progress.md" tem core/papeis/revisor.md 'entrada `N<n>` do `progress.md`'
 tl_espera 0 "revisor diff: N<n> no corpo do commit, nas duas trilhas" tem core/papeis/revisor.md 'que o corpo do commit do Gate 1 (ou o de uma Emenda) não registra, nas duas trilhas'
 tl_espera 1 "revisor: fim do texto antigo" tem core/papeis/revisor.md 'resposta do questionário que o corpo desse commit não registra'
 tl_espera 0 "README: nota sobre a fala do humano" tem README.md 'deixa de ser gravada no Questionário'
@@ -742,7 +742,7 @@ tl_espera 0 "verify: prova leva mensagens e auto-mode" tem mecanismos/scripts/ve
 tl_espera 0 "ciclo: prova do completo com mensagens e auto-mode" tem core/processo/ciclo.md 'mensagens dos commits da branch e `agentic/auto-mode` da árvore principal'
 tl_espera 0 "verify: githooks exigem a pasta, como o status" tem mecanismos/scripts/verify.sh 'agentic/mecanismos/githooks não existe nesta árvore'
 tl_espera 0 "ciclo: artefato registrado no Gate 1 não é verificado" tem core/processo/ciclo.md 'Artefato já registrado no Gate 1'
-tl_espera 0 "brief: verifica-artefato antes do Gate 1" tem core/templates/brief.md 'antes do Gate 1 e do revisor de spec, design ou mudanca'
+tl_espera 0 "brief: verifica-artefato antes do Gate 1" tem core/templates/brief.md 'antes do Gate 1 e do revisor de design ou mudanca'
 tl_espera 0 "verifica-artefato: reconhece o registro" tem mecanismos/scripts/verifica-artefato.sh 'já registrado no Gate 1'
 # Issue #46, item 6: N<n> posterior ao Gate 1, nas mesmas palavras no ciclo, no revisor e no README.
 for f in core/processo/ciclo.md core/papeis/revisor.md README.md; do
@@ -976,7 +976,7 @@ tl_espera 0 "testes: nenhum tl_espera lê a saída do comando anterior" \
 tl_espera 0 "direta: seção no ciclo" linha core/processo/ciclo.md '^## Mudança direta$'
 tl_espera 0 "direta: a escolha da trilha aponta para ela" tem core/processo/ciclo.md 'sem documento ("Mudança direta", abaixo)'
 tl_espera 0 "direta: nenhum documento" tem core/processo/ciclo.md '**Nenhum documento é escrito:**'
-tl_espera 0 "direta: exceção na orquestração" tem core/processo/ciclo.md 'nunca implementa ele mesmo (exceção: "Mudança direta")'
+tl_espera 0 "direta: exceção na orquestração" tem core/processo/ciclo.md 'nunca implementa ele mesmo (exceções: "Mudança direta" e "Protótipo")'
 tl_espera 0 "direta: orquestrador sugere, humano confirma" tem core/processo/ciclo.md 'só segue por aqui com o sim do humano'
 tl_espera 0 "direta: fora de trilha em andamento" tem core/processo/ciclo.md '**Só pedido novo, fora de trilha em andamento.**'
 tl_espera 0 "direta: Gate 2 no guia do representante" tem core/processo/representante.md 'na mudança direta não há revisor'
@@ -1009,5 +1009,20 @@ done
 for f in core/processo/ciclo.md core/papeis/arquiteto.md core/papeis/revisor.md README.md; do
   tl_espera 0 "enxuta: critério em $f" linha $f 'caminho claro e (as )?regras já ditas no pedido'
 done
+
+# --- Planejamento com uma revisão só (docs/specs/2027-01-01-tasks-e-planejamento-design.md, 5.3 a 5.6)
+tl_espera 0 "uma revisão: o modo spec do revisor não volta" nenhum 'modo `spec`|direcao`?, `?spec|revisor (de )?`?spec|`spec` e `design`\)' core adapters README.md
+tl_espera 1 "uma revisão: revisor sem item do modo spec" linha core/papeis/revisor.md '^- \*\*`spec`\*\*'
+for f in core/processo/ciclo.md core/papeis/revisor.md; do tl_espera 0 "uma revisão: spec e design num parecer, em $f" tem $f 'spec e design num parecer só'; done
+for f in core/processo/ciclo.md core/templates/parecer.md; do tl_espera 0 "uma revisão: contam juntos, em $f" tem $f 'spec e design contam como um artefato só'; done
+for f in core/processo/ciclo.md core/papeis/arquiteto.md; do tl_espera 0 "uma revisão: o arquiteto lê a spec antes, em $f" tem $f 'primeiro leitor crítico da spec'; done
+for s in Protótipo 'Spec e design' 'Depois de aprovado'; do tl_espera 0 "ciclo: seção $s" linha core/processo/ciclo.md "^## $s\$"; done
+tl_espera 0 "protótipo: fora do git" tem core/processo/ciclo.md 'agentic/.estado/prototipos/<nome>/'
+for f in core/processo/ciclo.md core/templates/AGENTS.md; do tl_espera 0 "protótipo: exceção do orquestrador em $f" linha $f 'exceções: .*[Pp]rotótipo'; done
+for f in core/processo/ciclo.md core/papeis/arquiteto.md adapters/claude-code/commands/intent.md; do tl_espera 0 "direção só com escolha real em $f" tem $f 'escolha real'; done
+for f in core/processo/ciclo.md core/papeis/arquiteto.md core/templates/direcao.md; do tl_espera 0 "direção: limite em KB em $f" tem $f '~8 KB'; done
+for f in README.md site/index.html; do tl_espera 0 "uma revisão: o diagrama não revisa a spec sozinha, em $f" nenhum 'dominio → revisor' $f; done
+tl_espera 0 "depois de aprovado: achado do revisor não espera o humano" tem core/processo/ciclo.md 'Achado do `revisor` não passa por aqui'
+tl_espera 0 "direção: limite em linhas não volta" nenhum '~150 linhas' core adapters
 
 tl_fim

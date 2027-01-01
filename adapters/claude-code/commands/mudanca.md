@@ -1,5 +1,5 @@
 ---
-description: Mudança pequena de comportamento pela trilha enxuta (um documento → Gate 1 → RED → GREEN → revisão → PR). Com --direta, correção bem direcionada, sem documento.
+description: Mudança de comportamento com caminho claro, pela trilha enxuta (um documento → Gate 1 → RED → GREEN → revisão → PR). Com --direta, correção bem direcionada, sem documento.
 ---
 Mudança: $ARGUMENTS
 

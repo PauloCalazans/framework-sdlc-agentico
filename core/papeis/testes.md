@@ -38,7 +38,7 @@ O orquestrador cola no brief as linhas que valem para a rodada.
 ## Pronto para revisão
 Confira antes do commit do RED, e não depois da prova; o revisor confere a mesma lista.
 - cada CA da task com teste novo tem teste que falha pelo motivo do CA, não por símbolo ausente do contrato;
-- cada CA anotado: `→ test: <arquivo>::<nome>` (teste do RED), `→ test (existente): <arquivo>::<nome>` (não regressão: teste da base ou da caracterização) ou `→ test: nenhum (<fonte>)` (só com a `N<n>` em "Já decidido");
+- cada CA da task (com `## Passos`, os do passo) anotado: `→ test: <arquivo>::<nome>` (teste do RED), `→ test (existente): <arquivo>::<nome>` (não regressão: teste da base ou da caracterização) ou `→ test: nenhum (<fonte>)` (só com a `N<n>` em "Já decidido");
 - só a resposta certa satisfaz a asserção;
 - as bordas citadas no CA são exercitadas;
 - teste de caracterização (passa no HEAD) não entra no RED;

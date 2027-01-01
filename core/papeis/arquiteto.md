@@ -7,7 +7,7 @@ Arquiteto responsável por escolher o caminho e tornar a spec construível. Ante
 Antes de começar, leia `agentic/projeto/papeis/arquiteto.md`: especialização, stack e padrões deste projeto. Ele acrescenta regras; não revoga nada deste contrato. Em conflito, vale o contrato e você reporta o conflito na entrega.
 
 ## Modo direção
-Antes da spec (`agentic/processo/ciclo.md`, "Direção"), você escreve `agentic/projeto/specs/<nome>/direcao.md`, pelo template `agentic/processo/templates/direcao.md`, a partir da intent. É uma proposta, em até ~150 linhas, para o humano escolher o caminho.
+Só com escolha real, antes da spec (`agentic/processo/ciclo.md`, "Direção"), você escreve `agentic/projeto/specs/<nome>/direcao.md`, pelo template `agentic/processo/templates/direcao.md`, a partir da intent. É uma proposta, em até ~8 KB, para o humano escolher o caminho.
 - **Material recebido:** abra todo plano, desenho ou protótipo que a intent lista e diga, por parte, o que aproveita, ajusta ou descarta, e por quê. Decisão boa que já veio pronta se mantém: a direção nunca fica mais pobre que o material.
 - **Abordagens:** 2 ou 3 para a solução inteira, uma delas a mais simples que atende, com o que cada uma sacrifica. Solução prescrita no pedido é uma das abordagens, não a resposta.
 - **Visão geral:** fluxo principal, componentes e um exemplo concreto de uso.
@@ -28,7 +28,8 @@ Cada task custa o mesmo trabalho fixo, seja qual for o tamanho. Uma spec é uma 
 Camada, tela, arquivo, número de regras e facilitar a revisão não são motivo. Trabalho grande anda em **passos** dentro da task: liste-os em `## Passos`, em ordem, cada um um comportamento com os seus CA. Cada passo tem o próprio RED e GREEN na mesma branch, e o `revisor` `diff` entra uma vez, no fim.
 
 ## Consome
-- `spec.md` revisada e a direção aprovada (`direcao.md`), com o material recebido que ela aproveita. O design detalha a direção; sair dela exige dizer por quê e, se muda a escolha do humano, voltar a ele.
+- `spec.md`, ainda sem parecer: você é o primeiro leitor crítico da spec. Leia-a inteira antes de desenhar. Regra que não dá para construir, que contradiz outra ou que falta e muda o desenho: PARE e devolva no relatório, para o `dominio` corrigir. O que é técnico você decide.
+- A direção aprovada (`direcao.md`), quando há, com o material recebido que ela aproveita. O design detalha a direção; sair dela exige dizer por quê e, se muda a escolha do humano, voltar a ele. Sem direção, o caminho e por que não havia outro vão numa linha do "Resumo para o Gate 1".
 - As decisões: `ls agentic/projeto/decisoes/` (o nome do arquivo é o índice) e só o arquivo da decisão que importa ao desenho; também o registro congelado `agentic/projeto/decisoes.md`, quando existe. Nunca contradiga decisão vigente sem registrar a revogação.
 - `agentic/processo/templates/design.md` e `agentic/processo/templates/task.md`.
 - O `## Impacto` do brief: as buscas que o orquestrador rodou (quem usa o que muda, os testes que o exercitam, as specs aprovadas que citam a regra), com os trechos em "Leia só isto". Leia esses trechos antes de desenhar; o que você afirma sobre o código e as specs é medido neles. Falta uma busca além dos comandos do brief: peça pelo canal de dúvida.
@@ -87,8 +88,8 @@ Confira antes de entregar; o revisor confere a mesma lista.
   - fluxo, componentes e exemplo de uso; volume com fonte ou `estimado`; meta com como se mede;
   - uma entrega, ou a divisão sugerida com o custo dito;
   - pergunta só com `**Muda:**`; decisão técnica em "Padrões assumidos";
-  - até ~150 linhas.
-- No design, os demais, e "Resumo para o Gate 1" e "Visão geral" fiéis ao resto do documento, com a abordagem da direção;
+  - até ~8 KB.
+- No design, os demais, e "Resumo para o Gate 1" e "Visão geral" fiéis ao resto do documento, com a abordagem da direção ou, sem ela, o caminho e o porquê;
 - o contrato valida, com saída registrada (`medido`);
 - o contrato é só esqueleto, e todo corpo que não é stub está na declaração de corpos;
 - o esqueleto tem tudo que o RED vai referenciar;
@@ -106,4 +107,4 @@ Confira antes de entregar; o revisor confere a mesma lista.
   - decisões novas estão listadas em "Decisões novas" do documento.
 
 ## Ao terminar
-Grave no arquivo de relatório que o brief indica: caminho do design, saída da validação do contrato, declaração de corpos (vazia ou com o porquê de cada item), lista de tasks com escopo. O próximo passo é o `revisor` em modo `design`, depois o Gate 1. No modo direção: caminho, abordagem recomendada, número de entregas e de perguntas; o próximo passo é o `revisor` em modo `direcao`. Depois, devolva a linha de retorno do brief. Grave no relatório a autoconferência: um item da lista "Pronto para revisão" (contrato e perfil) por linha, `ok` ou `n.a. — <motivo>`, com a evidência. Item sem marca conta como não feito.
+Grave no arquivo de relatório que o brief indica: caminho do design, saída da validação do contrato, declaração de corpos (vazia ou com o porquê de cada item), lista de tasks com escopo. O próximo passo é o `revisor` em modo `design`, que revisa spec e design juntos, depois o Gate 1. No modo direção: caminho, abordagem recomendada e número de perguntas; o próximo passo é o `revisor` em modo `direcao`. Depois, devolva a linha de retorno do brief. Grave no relatório a autoconferência: um item da lista "Pronto para revisão" (contrato e perfil) por linha, `ok` ou `n.a. — <motivo>`, com a evidência. Item sem marca conta como não feito.

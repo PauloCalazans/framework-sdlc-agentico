@@ -238,6 +238,7 @@ vinc_le() {
       if (task == "") return
       s = cita["p"] ? "p" : "a"
       for (i = 1; i <= n_ca[s]; i++) if (anotado(ca[s, i])) anot = 1
+      if (passos) anot = 1 # ## Passos só existe em task nova: sem anotação nenhuma, não é task antiga
       if (modo == "red" && n_ca[s]) print "ca"
       if (modo == "avisos" && n_ca[s] && !anot)
         print "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado" (serie ? " (" task ")" : "")
@@ -266,7 +267,7 @@ vinc_le() {
     /^## / {
       sec = $0 == "## Critérios de pronto" ? "p" : ($0 == "## Critérios de aceite" ? "a" : "")
       if (sec != "" && lida[sec]++) sec = "" # seção repetida: só a primeira
-      if ($0 == "## Passos") passos = 1
+      if ($0 ~ /^## Passos[ \t]*$/) passos = 1
       com = 0; next
     }
     so && sec == "" && /Correção da série:/ && anotado($0) { print "!" apara($0) }

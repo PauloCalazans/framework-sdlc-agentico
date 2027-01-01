@@ -2,7 +2,7 @@
 # Testes do verifica-artefato.sh.
 dir=$(cd "$(dirname "$0")" && pwd)
 . "$dir/testlib.sh"
-blocos="spec design branch n3 contrato separadas vazias tabela mudanca citacoes revisao registro auditoria"
+blocos="spec design linhas branch n3 contrato separadas vazias tabela mudanca citacoes revisao registro auditoria"
 if [ $# -eq 0 ]; then
   saidas=$(mktemp -d); rc=0
   for b in $blocos; do ( sh "$dir/verifica-artefato.Tests.sh" "$b" > "$saidas/$b" 2>&1; echo $? > "$saidas/$b.rc" ) & done
@@ -95,7 +95,8 @@ criar pedido
 - Nenhum.
 
 ## Critérios de pronto
-- CA1 e CA2
+- CA1 (R1): nasce aberto
+- CA2 (R2): tem dono
 - `sh agentic/mecanismos/scripts/verify.sh` verde
 EOT
   printf 'def criar_pedido(dados):\n    pass\n' > "$r/src/pedidos/criar.py"
@@ -198,7 +199,7 @@ tl_contem "verifica-artefato: OK (design" "linha final de sucesso"
 design)
 # checagem 1
 r=$(prepara_spec)
-sub 's/^- CA1 e CA2$/- CA1/' $S/tasks/001-criar.md
+sub '/^- CA2 (R2): tem dono$/d' $S/tasks/001-criar.md
 tl_espera 1 "design: CA sem task bloqueia" roda design $S
 tl_contem "CA2 sem task" "nomeia o CA"
 r=$(prepara_spec)
@@ -286,6 +287,18 @@ tl_espera 0 "design: placeholder não preenchido conta como vazio" roda design $
 tl_contem "aviso: CMD_VALIDA_CONTRATO" "avisa"
 
 ;;
+linhas)
+# CA citado no meio da linha de outro: o verifica-red.sh só lê o que abre a linha, e o CA ficaria sem teste.
+for l in '- CA1 e CA2: nasce aberto e com dono' '- CA1 (R1): nasce aberto (e CA2)'; do
+  r=$(prepara_spec)
+  sed -i "s/^- CA1 .*/$l/;/^- CA2 /d" "$r/$S/tasks/001-criar.md"
+  tl_espera 1 "design: '$l' bloqueia" roda design $S
+  tl_contem "CA2 sem linha própria" "'$l': nomeia o CA"
+done
+r=$(prepara_spec)
+sed -i 's/^- CA2 /- [ ] CA2 /' "$r/$S/tasks/001-criar.md"
+tl_espera 0 "design: linha com caixa de marcar vale" roda design $S
+;;
 separadas)
 # separação das tasks (docs/specs/2027-01-01-tasks-e-planejamento-design.md, 5.1)
 duas 'vai ao ar antes: o aviso já serve sozinho'
@@ -309,6 +322,9 @@ duas 'tamanho'
 sub 's/^| tasks\/002-avisar.md .*$//' $S/design.md
 tl_espera 1 "design: task fora da tabela bloqueia" roda design $S
 tl_contem "002-avisar" "task fora da tabela: nomeia a task"
+duas 'tamanho'
+sub 's#^| tasks/002-avisar.md #| tasks/1002-avisar.md #' $S/design.md
+tl_espera 1 "design: nome que só contém o da task não conta" roda design $S
 duas 'x'
 sub 's/ Por que é separada |$//;s/^|---|---|---|---|$/|---|---|---|/;s/ x |$//' $S/design.md
 tl_espera 0 "design: tabela antiga, sem a coluna, passa" roda design $S

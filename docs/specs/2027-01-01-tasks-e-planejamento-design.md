@@ -66,7 +66,7 @@ O `arquiteto` só separa por um destes motivos, escrito na tabela "Tasks" do des
 
 Camada, tela, arquivo, número de regras e "facilitar a revisão" não são motivos.
 
-**Dentro da task**, trabalho grande anda em passos: o `arquiteto` ordena os critérios, e cada passo tem o seu `test(red):` e `feat(green):` na mesma branch. O `revisor` `diff` entra uma vez, no fim. Nenhum script muda para isso.
+**Dentro da task**, trabalho grande anda em passos: o `arquiteto` ordena os critérios, e cada passo tem o seu `test(red):` e `feat(green):` na mesma branch. O `revisor` `diff` entra uma vez, no fim. Para isso o `verifica-red.sh` muda um pouco: critério de passo seguinte vira aviso durante a task, e o `verify.sh` completo continua exigindo todos no fim. (Emenda da implementação, 2027-01-01: o texto aprovado dizia que nenhum script mudaria; o teste mostrou que o primeiro passo ficava bloqueado.)
 
 O `revisor` passa a apontar o contrário de hoje: task separada sem motivo válido é achado Importante. O `verifica-artefato.sh design` bloqueia design com 2 ou mais tasks e coluna vazia; a primeira linha da tabela não precisa de motivo.
 
@@ -125,6 +125,7 @@ O `bootstrap/config.padrao` passa a `PR_POR="intent"`, e a entrevista o recomend
 | `core/processo/ciclo.md` | tabela de fases; "Direção"; "Protótipo" e "Depois de aprovado" (novas); trilha enxuta; 3ª devolução |
 | Templates | coluna em `design.md`; entregas em `direcao.md`; modos em `brief.md` e `parecer.md` |
 | `mecanismos/scripts/verifica-artefato.sh` | coluna vazia com 2 ou mais tasks bloqueia; tabela sem a coluna só avisa |
+| `mecanismos/scripts/verifica-red.sh`, `verify.sh` | critério de passo seguinte só avisa durante a task; o completo exige todos |
 | `bootstrap/` | padrão e entrevista do `PR_POR` |
 | Adaptadores, README, site, `coerencia-kit.Tests.sh` | acompanham |
 
@@ -142,7 +143,7 @@ O `bootstrap/config.padrao` passa a `PR_POR="intent"`, e a entrevista o recomend
 - Revisão de um diff grande pode deixar passar mais. As devoluções medidas não mostram isso, mas elas contam o que foi achado, não o que escapou.
 - Revisar spec e design juntos troca duas esperas por um risco: erro na spec descoberto com o design pronto. A direção, a leitura do `arquiteto` e as perguntas antes do design reduzem esse risco, não o eliminam.
 - Protótipo bom convida a aproveitar o código. Só a revisão impede; nenhum script confere.
-- Quase tudo aqui é verificado por revisão. O único mecanismo novo é a coluna da tabela de tasks.
+- Quase tudo aqui é verificado por revisão. Mecanismo só há em dois pontos: a coluna da tabela de tasks e a conferência dos passos.
 
 ## 9. Fica para quem implementa
 

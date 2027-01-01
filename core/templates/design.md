@@ -6,14 +6,14 @@
 ## Resumo para o Gate 1
 <!-- Até ~40 linhas. É o que o humano lê para aprovar; o resto do documento é anexo. -->
 - **Entrega:** <o que passa a ser possível>
-- **Caminho:** <a abordagem da direção, numa frase; o que mudou desde ela, ou "nada">
+- **Caminho:** <a abordagem da direção, numa frase, e o que mudou desde ela, ou "nada"; sem direção, o caminho e por que não havia outro>
 - **Muda ou para para quem já usa:** <…>
 - **Riscos aceitos ao aprovar:** <…>
 - **Padrões assumidos que você pode vetar:** <…>
 - **Peço a você:** <itens N3 e perguntas, por ID>
 
 ## Visão geral
-<diagrama em texto do fluxo principal, componentes com responsabilidade, exemplo concreto de uso; como cada meta da direção é atendida>
+<diagrama em texto do fluxo principal, componentes com responsabilidade, exemplo concreto de uso; como cada meta da direção, quando há, é atendida>
 
 ## Decisões
 <!-- numere 1, 2, 3… sem o prefixo `D`: o prefixo é das decisões do projeto (D:<slug> em agentic/projeto/decisoes/; D<n> no registro congelado decisoes.md) -->

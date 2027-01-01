@@ -2,7 +2,7 @@
 
 **Intent:** agentic/projeto/intent/<NNN-nome>.md
 **Status:** draft
-<!-- Escrita pelo `arquiteto` em modo `direcao`, antes da spec (agentic/processo/ciclo.md, "Direção"). É o que o humano lê para escolher o caminho: até ~150 linhas. Detalhe de campo, classe, coluna e caso de borda é do design. -->
+<!-- Escrita pelo `arquiteto` em modo `direcao`, antes da spec, só com escolha real (agentic/processo/ciclo.md, "Direção"). É o que o humano lê para escolher o caminho: até ~8 KB. Detalhe de campo, classe, coluna e caso de borda é do design. -->
 
 ## Em uma frase
 <o que se constrói e por qual caminho>
