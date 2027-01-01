@@ -1,7 +1,7 @@
 # Tasks maiores e planejamento curto
 
 **Data:** 2027-01-01
-**Status:** proposta, aguardando aprovação do dono
+**Status:** aprovado (2027-01-01)
 **Autor:** mantenedor do framework (direção) · Claude (redação e análise)
 **Origem:** pedido do dono em 2027-01-01: atacar a separação em tasks minúsculas e trazer agilidade, porque o kit não existe para criar atrito. Continua a issue #59 e muda partes de `2026-12-31-direcao-antes-da-spec-design.md`.
 
