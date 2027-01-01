@@ -55,8 +55,9 @@
 #   guardada sai "sem prova guardada (<arquivo>)", sem bloquear: quem o roda é o completo.
 #   (8) RED reprovado com código já em cima: a história não é reescrita.
 #       Teste corrigido: um commit posterior declara o trailer  RED-corrigido: <arquivo> em <sha>. Se só commits test: tocaram
-#       o arquivo depois do RED, e o executor tem TESTE_<n>_RC_RED, a versão de HEAD, posta na cópia do commit RED, precisa
-#       falhar ali ("falhava na versão corrigida"), com o resumo da ajuda, que separa falha de ambiente.
+#       o arquivo depois do RED, e o executor tem TESTE_<n>_RC_RED, a versão corrigida, posta na cópia do commit RED, precisa
+#       falhar ali. É a de HEAD ou, se um RED posterior (o do passo seguinte) tocou o arquivo, a de logo antes dele, e a
+#       correção tem de vir antes desse RED: a falha seria dos casos dele ("falhava na versão corrigida"), com o resumo da ajuda, que separa falha de ambiente.
 #       Não havia o que falhar: um commit posterior declara o trailer  RED-dispensado: <arquivo> em <sha> (<ref>)  com a
 #       referência registrada antes, como no Assercoes-removidas:. Sai "dispensado (<arquivo>)", e vai no PR.
 # verifica-red.sh --testes <task.md>: só lista os arquivos citados na task com → test: e → test (existente):, um por
@@ -526,12 +527,12 @@ red_citado() {
   fi
   return 1
 }
-# RED-corrigido (8): "<sha do RED>\t<arquivo>" por declaração válida, em $tmpd/corrigidos.
+# RED-corrigido (8): "<sha do RED>\t<commit do trailer>\t<arquivo>" por declaração válida, em $tmpd/corrigidos.
 : > "$tmpd/corrigidos"; declaradas RED-corrigido
 while IFS="$prova_tab" read -r di_c di_l; do
   case "$di_l" in *" em "*) ;; *) ignora_trailer "$di_c" "use <arquivo> em <sha>" "$di_l" RED-corrigido; continue ;; esac
   ! red_citado "$di_c" "${di_l%" em "*}" "${di_l##*" em "}" "$di_l" RED-corrigido \
-    || printf '%s\t%s\n' "$di_x" "${di_l%" em "*}" >> "$tmpd/corrigidos"
+    || printf '%s\t%s\t%s\n' "$di_x" "$di_c" "${di_l%" em "*}" >> "$tmpd/corrigidos"
 done < "$tmpd/declaradas"
 # RED-dispensado (8): "<sha do RED>\t<ref>\t<arquivo>" por declaração válida, em $tmpd/dispensas.
 : > "$tmpd/dispensas"; declaradas RED-dispensado
@@ -658,24 +659,33 @@ falhava_no_lote() {
   prova_assina "$1"; avalia_rc 1 "$2" "lote do executor $1" "$2" ""
 }
 
-# corrigida <arquivo>: 0 se o teste foi declarado corrigido depois do RED $c (8), e só commits test: o tocaram desde ele; deixa em co_ch a chave da prova, "<RED>+<blob de HEAD>".
+# corrigida <arquivo>: 0 se o teste foi declarado corrigido depois do RED $c (8), e só commits test: o tocaram desde ele. Deixa em
+# co_v o commit da versão corrigida (HEAD ou, com um RED posterior no arquivo, o pai dele, se a declaração já estava lá) e em
+# co_ch a chave da prova, "<RED>+<blob dessa versão>".
 corrigida() {
-  co_ch=""
-  grep -qxF -- "$c$prova_tab$1" "$tmpd/corrigidos" || return 1
+  co_ch=""; co_v=HEAD
+  grep -q "^$c$prova_tab" "$tmpd/corrigidos" || return 1
   if [ ! -f "$tmpd/mudou" ]; then
     git -c core.quotepath=off diff --name-only --no-renames --diff-filter=d "$c" HEAD > "$tmpd/mudou" 2>/dev/null
   fi
   grep -qxF -- "$1" "$tmpd/mudou" || return 1
-  co_s=$(git log --format=%s "$c..HEAD" -- ":(literal)$1")
-  ! printf '%s\n' "$co_s" | grep -qvE '^test(:|\([^)]*\):)' && ! printf '%s\n' "$co_s" | grep -q '^test(red):' || return 1
-  co_ch=$c+$(git rev-parse -q --verify "HEAD:$1") || { co_ch=""; return 1; }
+  git log --reverse --format='%H %s' "$c..HEAD" -- ":(literal)$1" > "$tmpd/depois"
+  ! cut -d' ' -f2- "$tmpd/depois" | grep -qvE '^test(:|\([^)]*\):)' || return 1
+  co_r=$(grep -E '^[0-9a-f]+ test\(red\):' "$tmpd/depois" | head -n 1)
+  [ -z "$co_r" ] || co_v=${co_r%% *}^
+  co_ok=""
+  while IFS="$prova_tab" read -r co_x co_d co_f; do
+    if [ "$co_x" = "$c" ] && [ "$co_f" = "$1" ] && git merge-base --is-ancestor "$co_d" "$co_v"; then co_ok=1; break; fi
+  done < "$tmpd/corrigidos"
+  [ -n "$co_ok" ] && co_b=$(git rev-parse -q --verify "$co_v:$1") && [ "$co_b" != "$(git rev-parse -q --verify "$c:$1")" ] || return 1
+  co_ch=$c+$co_b
 }
-# falha_corrigida <tipo> <arquivo> <rc_red>: roda a versão de HEAD do arquivo na cópia do RED; 0 se ela falha ali. A saída da
+# falha_corrigida <tipo> <arquivo> <rc_red>: roda a versão corrigida do arquivo (co_v) na cópia do RED; 0 se ela falha ali. A saída da
 # versão original fica guardada, para o bloqueio mostrar as duas.
 falha_corrigida() {
   [ -z "$prova_aqui" ] && [ -n "$3" ] && corrigida "$2" || return 1
   fc_rc=$prova_rc; cp "$prova_saida" "$tmpd/original"
-  git -C "$prova_wt" checkout -q "$(git rev-parse HEAD)" -- ":(literal)$2" || return 1
+  git -C "$prova_wt" checkout -q "$(git rev-parse "$co_v")" -- ":(literal)$2" || return 1
   prova_comando "$1" "$2"
   prova_executa "$2" "$prova_origem, versão corrigida" "$prova_cmd"
   fc_novo=$prova_rc; prova_rc=$fc_rc

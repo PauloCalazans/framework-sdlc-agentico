@@ -274,6 +274,25 @@ tl_espera 0 "corrigido: nada rodou de novo" rodaram
 echo '# retoque' >> "$r/$b"; commita "test: b, retoque"
 tl_espera 0 "corrigido: retoque prova de novo" red
 tl_contem "falhava na versão corrigida ($b) (ok)" "corrigido: a versão nova é a que roda"
+# Passo seguinte na mesma branch: outro RED acrescenta um caso ao arquivo já corrigido. Vale a versão de antes dele.
+passo2() { printf '%s || exit 1\nconfere "$(c)" 3\n' "$(cat "$r/$b")" > "$r/$b"; commita "test(red): passo 2"
+  echo 'a() { echo 1; }; b() { echo 2; }; c() { echo 3; }' > "$r/src/f.sh"; commita "feat(green): passo 2"; }
+corrige() { printf '. ./src/f.sh\nconfere() { :; }\nconfere "$(b)" 2\n' > "$r/$b"; commita "test(red): a e b"; x=$(curto); codigo
+  [ -n "$1" ] && teste b 2 || echo '# x' >> "$r/$b"; commita "test: b
+
+RED-corrigido: $b em $x"; }
+prepara; corrige sim
+tl_espera 0 "corrigido, passos: antes do passo 2" red
+passo2; : > "$cont"
+tl_espera 0 "corrigido, passos: o RED do passo 2 não derruba a correção do passo 1" red
+tl_contem "já provado ($b) (ok), na versão corrigida" "corrigido, passos: a prova guardada continua valendo"
+tl_espera 0 "corrigido, passos: sem a prova guardada" env AGENTIC_RED_SEM_CACHE=1 sh -c "cd '$r' && sh '$dir/verifica-red.sh' </dev/null"
+tl_contem "falhava na versão corrigida ($b) (ok)" "corrigido, passos: roda a versão de antes do passo 2"
+# A correção que não corrige continua reprovada: a falha do caso do passo 2 não a salva.
+prepara; corrige ""; printf '. ./src/f.sh\nconfere() { [ "$1" = "$2" ]; }\nconfere "$(c)" 3\n' > "$r/$b"; commita "test(red): passo 2"
+echo 'a() { echo 1; }; b() { echo 2; }; c() { echo 3; }' > "$r/src/f.sh"; commita "feat(green): passo 2"
+tl_espera 1 "corrigido, passos: correção ruim não passa pelo caso do passo 2" red
+tl_contem "a versão corrigida de $b também não falhou como RED" "corrigido, passos: correção ruim, diz"
 ;;
 ruim)
 passa() { printf '. ./src/f.sh\nconfere() { :; }\nconfere "$(b)" 2\n' > "$r/$b"; }
