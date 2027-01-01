@@ -16,6 +16,7 @@ Na dúvida, trilha padrão (se a dúvida é só se cabe na mudança direta, uma 
 | # | Fase | Papel | Artefato | Verificação |
 |---|---|---|---|---|
 | 0 | Intenção | `dominio` (perguntas ao humano pelo orquestrador) | `agentic/projeto/intent/NNN-<nome>.md` | — |
+| 0b | Direção | `arquiteto` modo `direcao` | `agentic/projeto/specs/<nome>/direcao.md` (abordagens, visão geral, metas, entregas) | `revisor` modo `direcao` → o humano escolhe o caminho ("Direção") |
 | 1 | Especificação | `dominio` | `agentic/projeto/specs/<nome>/spec.md` + questionário de decisão | `verifica-artefato.sh` → `revisor` modo `spec` |
 | 2 | Design | `arquiteto` | `design.md` + contrato executável (só esqueleto, corpos em stub) + `tasks/NNN-<nome>.md` | `verifica-artefato.sh` → `revisor` modo `design` |
 | G1 | **Gate 1** | humano, ou o representante dele (ou orquestrador, com o Gate 1 delegado) | aprova intent + spec + design; responde o questionário; aprova os itens N3 do design um a um | `verifica-decisoes.sh` (delegação pelo `agentic/auto-mode` local) |
@@ -31,6 +32,31 @@ Na dúvida, trilha padrão (se a dúvida é só se cabe na mudança direta, uma 
 - **Registro do Gate 1:** depois da aprovação, o orquestrador cria a branch e o worktree da primeira task, e o primeiro commit da branch é `docs(spec): <nome> aprovada (Gate 1)` (com o Gate 1 delegado: `docs(spec): <nome> aprovada (Gate 1 delegado)`), com intent, spec, design e tasks (`**Status:** aprovado` em intent, spec e design) e, havendo decisão nova, o arquivo dela em `agentic/projeto/decisoes/` e o `AGENTS.md`; o esqueleto do contrato executável, escrito com eles na árvore principal, entra logo depois, no commit `chore: contrato executável` (seus arquivos estão em `## Arquivos` da primeira task — `agentic/processo/papeis/arquiteto.md`, "Produz"). As tasks seguintes da mesma spec saem da principal depois que a primeira é integrada; no modo automático e com plataforma de PR, podem sair da branch da task anterior ("Branches empilhadas"); com `PR_POR=intent`, sempre saem dela ("PR por intent"). Falta no esqueleto achada depois do Gate 1: o `arquiteto` completa num `chore: contrato executável` antes do RED da task, com Ruling. As respostas dadas no próprio Gate 1 entram nos artefatos antes desse commit: o orquestrador grava cada uma como `N<n>`, tira a pergunta do Questionário e passa a regra a `confirmada` com a `N<n>` na `Fonte:`; resposta que muda o texto de uma regra volta ao `dominio` numa rodada nova. O corpo do commit de registro lista toda `N<n>` do `progress.md` respondida até o Gate 1, citada ou não nos artefatos, com o texto exato: é o registro versionado da fala do humano (o `progress.md` não é versionado).
 - **Gate 2 sem plataforma de PR:** não há branches empilhadas ("Branches empilhadas"). O orquestrador commita na branch o parecer final aprovado em `agentic/projeto/specs/<nome>/pareceres/<NNN>-diff.md` ("Orquestração") e deixa a branch rebaseada na principal; o humano, ou o representante dele com o ok do humano, integra com `git merge --ff-only <branch>`.
 - **`verifica-artefato.sh`:** roda só antes do Gate 1, sempre (também quando o revisor é opcional na trilha enxuta) e na árvore onde o autor escreveu o artefato: na trilha enxuta, o worktree da mudança; na trilha padrão, a árvore principal, porque a branch só nasce no registro do Gate 1 (`cd <árvore> && sh agentic/mecanismos/scripts/verifica-artefato.sh <modo> <caminho>`); falha volta ao autor. Artefato já registrado no Gate 1 (commit `docs(spec|mudanca): <nome> aprovada (Gate 1[ delegado])` em HEAD) não é verificado: o script sai 0 com `não verificado`; correção de artefato depois do Gate 1 é conferida pelo revisor.
+
+## Direção
+
+Entre a intent e a spec, o `arquiteto` propõe o caminho em até ~150 linhas (`agentic/processo/templates/direcao.md`), e o humano escolhe antes de alguém detalhar. Detalhe escrito sobre um caminho errado é trabalho perdido, e a revisão de detalhe não acha caminho errado.
+
+- **Ordem:** `dominio` (intent, com leitura crítica) → `arquiteto` modo `direcao` → `revisor` modo `direcao` → humano → spec. As perguntas da intent e as da direção vão juntas ao humano, numa vez só; as da intent vão antes apenas quando sem elas não dá para comparar abordagens.
+- **O que o humano decide:** a abordagem, a primeira entrega e as perguntas. O orquestrador mostra no chat um resumo de uma tela, com o caminho do arquivo, e grava a resposta como `N<n>`. Não é o Gate 1: não aprova intent, spec nem design. O representante responde no lugar do humano; com o Gate 1 delegado, o orquestrador responde, como no questionário.
+- **Material técnico recebido:** plano, desenho ou protótipo que veio com o pedido vai ao `arquiteto` neste brief, com o caminho e os intervalos de todas as partes, também as que o `dominio` deixou de fora. O brief diz que o material não está aprovado; não diz que é só contexto.
+- **Mais de uma entrega:** a spec cobre só a escolhida. As demais viram intents `draft`, uma por entrega, com `Origem: direção de <nome>`.
+- **Pedido novo no meio do ciclo:** capacidade que a direção não previa volta ao `arquiteto`, em modo `direcao`, que diz o custo e recomenda esta entrega ou a próxima. O humano decide com isso à vista. Ajuste dentro da entrega segue como hoje.
+- **Design com mais de 8 tasks:** o orquestrador não o manda ao `revisor`: volta ao `arquiteto` para dividir a entrega, ou o humano aceita a entrega inteira numa `N<n>`.
+- **Quando dispensar:** o pedido cabe numa abordagem óbvia e em poucas tasks, sem material recebido. O `arquiteto` escreve a direção assim mesmo, em poucas linhas, dizendo por que não há alternativa real; o `revisor` pode ser dispensado pelo orquestrador.
+
+`Verificado por:` revisão (`revisor` modo `direcao`; modo `design` confere a fidelidade à direção).
+
+## Perguntas ao humano
+
+Só vai ao humano a pergunta que muda **negócio, risco, custo, prazo ou escopo**, e ela diz qual em `**Muda:**`. O resto é do `arquiteto`, que decide e lista em "Padrões assumidos" o que o humano notaria.
+
+- **Antes de perguntar,** o orquestrador tira a pergunta técnica (vai para o brief do `arquiteto`), a que a `N<n>`, o repositório ou o material recebido já responde e a que tem uma resposta só razoável (vira padrão assumido).
+- **Mais de 7 perguntas numa rodada** indicam direção mal resolvida ou decisão técnica disfarçada: o orquestrador devolve ao autor para cortar, em vez de repassar.
+- **Resposta em bloco** ("sigo as recomendações") aceita as recomendações que o humano viu; não transforma em regra o que é detalhe técnico.
+- **Achado do `revisor` não vira pergunta por si:** se a dúvida é técnica, o `arquiteto` decide.
+
+`Verificado por:` revisão (o `revisor` trata pergunta técnica no Questionário como achado Importante).
 
 ## Trilha enxuta
 

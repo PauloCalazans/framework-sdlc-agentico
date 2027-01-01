@@ -12,6 +12,17 @@
 ## Resultado proposto
 <como fica o mundo quando isto estiver pronto — sem descrever solução técnica>
 
+## Leitura crítica
+<!-- Do `dominio`, não do humano. Cada item é `proposta` até a resposta. Item sem nada a dizer: escreva o porquê. -->
+- **Problema real:** <o que está por trás do pedido, quando não é o que ele diz>
+- **Lacuna:** <o que ninguém citou e vai fazer falta a quem usa ou opera>
+- **Cortar ou adiar:** <o que não paga o próprio custo agora>
+- **Prescrito como solução:** <o que o pedido já decidiu do como, para o `arquiteto` tratar como uma abordagem>
+- **Seria fracasso mesmo funcionando:** <antiobjetivo>
+
+## Material técnico recebido
+- <caminho> — <o que cobre: abordagens, desenho, volumes…>, ou `Nenhum.`
+
 ## Usuários e sistemas afetados
 - <usuário/sistema> — <como é afetado>
 
