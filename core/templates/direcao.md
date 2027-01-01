@@ -29,12 +29,6 @@
 |---|---|---|---|
 | <…> | <…> | <…> | <…> |
 
-## Entregas
-<!-- Cada entrega tem valor sozinha e até ~8 tasks. Mais de uma: só a primeira segue para a spec; as outras viram intents. -->
-| # | Entrega | O que já dá para usar | Tasks (estimativa) |
-|---|---|---|---|
-| 1 | <…> | <…> | <n> |
-
 ## Riscos
 - <risco> — <o que o reduz, ou por que se aceita>
 
@@ -43,5 +37,5 @@
 - <decisão> — porque <…>
 
 ## Perguntas ao humano
-<!-- Só o que muda negócio, risco, custo, prazo ou escopo (agentic/processo/ciclo.md, "Perguntas ao humano"). Sem perguntas: `- Nenhuma.` -->
+<!-- Uma intent é uma entrega. Se uma parte tem uso real sozinha, sugerir dividir é uma pergunta aqui, com o custo: cada entrega repete o ciclo. Só o que muda negócio, risco, custo, prazo ou escopo (agentic/processo/ciclo.md, "Perguntas ao humano"). Sem perguntas: `- Nenhuma.` -->
 1. <pergunta> — **Muda:** <negócio | risco | custo | prazo | escopo>: <o que muda conforme a resposta>. Opções: (a) <…> (b) <…>. Recomendação: <…>, porque <…>.

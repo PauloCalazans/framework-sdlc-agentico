@@ -338,7 +338,8 @@ tl_espera 0 "hook: barra o desvio dos githooks" tem adapters/claude-code/hooks/p
 
 tl_espera 0 "empilhamento só com plataforma de PR (README)" tem README.md 'Com plataforma de PR, quando a task anterior'
 tl_espera 0 "empilhamento só com plataforma de PR (task)" tem core/templates/task.md 'só com plataforma de PR'
-tl_espera 0 "PR por intent: chave no config, padrão task" tem bootstrap/config.padrao 'PR_POR="task"'
+tl_espera 0 "PR por intent: projeto novo nasce com intent" linha bootstrap/config.padrao '^PR_POR="intent"'
+tl_espera 0 "PR por intent: chave ausente continua task" linha mecanismos/scripts/lib-agentic.sh '^PR_POR="task"'
 tl_espera 0 "PR por intent: regra no ciclo" tem core/processo/ciclo.md '**PR por intent:**'
 tl_espera 0 "PR por intent: série contra a principal (ciclo)" tem core/processo/ciclo.md 'união dos `## Arquivos` da série'
 tl_espera 0 "PR por intent: fase 6 da tabela" tem core/processo/ciclo.md 'com `PR_POR=intent`, um PR por série'
@@ -990,6 +991,23 @@ for f in core/templates/AGENTS.md adapters/copilot/copilot-instructions.md adapt
 done
 for f in README.md core/processo/ciclo.md adapters/claude-code/commands/mudanca.md adapters/copilot/prompts/mudanca.prompt.md adapters/agents-skills/mudanca/SKILL.md; do
   tl_espera 0 "direta: $f cita --direta" tem $f '--direta'
+done
+
+# --- Uma spec, uma task (docs/specs/2027-01-01-tasks-e-planejamento-design.md): cada regra nos dois lados.
+tl_espera 0 "uma task: seção no arquiteto" linha core/papeis/arquiteto.md '^## Uma spec, uma task$'
+for f in core/papeis/arquiteto.md core/papeis/revisor.md core/templates/design.md core/processo/ciclo.md; do
+  tl_espera 0 "uma task: $f aponta para a regra" tem $f '"Uma spec, uma task"'
+done
+for f in core/papeis/arquiteto.md core/templates/design.md mecanismos/scripts/verifica-artefato.sh; do
+  tl_espera 0 "uma task: coluna em $f" tem $f 'Por que é separada'
+  tl_espera 0 "uma task: os três motivos em $f" linha $f 'vai ao ar antes.*risco a provar.*tamanho'
+done
+tl_espera 0 "uma task: nada manda caber numa revisão" nenhum 'revisão atenta|largo demais|8 tasks|poucas tasks' core adapters bootstrap README.md
+for f in core/papeis/arquiteto.md core/papeis/testes.md core/papeis/dev.md core/templates/task.md core/processo/ciclo.md mecanismos/scripts/verifica-red.sh; do
+  tl_espera 0 "passos: $f" tem $f '## Passos'
+done
+for f in core/processo/ciclo.md core/papeis/arquiteto.md core/papeis/revisor.md README.md; do
+  tl_espera 0 "enxuta: critério em $f" linha $f 'caminho claro e (as )?regras já ditas no pedido'
 done
 
 tl_fim

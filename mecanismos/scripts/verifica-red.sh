@@ -45,6 +45,8 @@
 #   (7) prova da task (PR por intent): com AGENTIC_BASE_TASK=<commit>, só os RED depois dele têm o teste executado; o
 #       resto continua conferido na série inteira. Task sem RED próprio, que só cita teste do RED de uma anterior, passa
 #       com o aviso "RED herdado: <arquivos>".
+#   Em (5), task com ## Passos: CA de um passo que ainda não veio, sem anotação, só avisa; com AGENTIC_TODOS_CA=1 (o
+#       verify.sh sem --rapido) bloqueia, porque aí todos os passos já foram.
 # verifica-red.sh --da-task: o primeiro ato do dev (PROVA_DA_TASK=agente). Roda só os RED da task da branch e, no que é o HEAD
 #   (depois dele só mudou agentic/projeto/) com a árvore limpa, na própria árvore, sem a cópia isolada nem o preparo, para o
 #   executor com TESTE_<n>_RC_RED. A prova fica guardada como a outra. O que não conclui ali (sem o resumo de uma ajuda
@@ -170,7 +172,7 @@ vinc_le() {
     printf '%s\n' "$vinc_tocados" | sed 's/^/t/'
     git -c core.quotepath=off ls-tree -r --name-only HEAD | sed 's/^/h/'
     git -c core.quotepath=off ls-tree -r --name-only "$base" | sed 's/^/b/'
-  fi | LC_ALL=C awk -v modo="$vinc_modo" -v so="$so_correcao" -v serie="${AGENTIC_SERIE:+1}" -v SEP="$vinc_reg" '
+  fi | LC_ALL=C awk -v modo="$vinc_modo" -v todos="${AGENTIC_TODOS_CA:-}" -v so="$so_correcao" -v serie="${AGENTIC_SERIE:+1}" -v SEP="$vinc_reg" '
     function apara(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
     # O texto começa pela palavra nenhum (e não por um arquivo chamado nenhum.sh).
     function e_nenhum(s) { return s ~ /^nenhum($|[ \t(;])/ }
@@ -240,13 +242,16 @@ vinc_le() {
       if (modo == "avisos" && n_ca[s] && !anot)
         print "aviso: task sem anotação → test: (anterior a esta versão do kit) — vínculo CA → teste não verificado" (serie ? " (" task ")" : "")
       for (i = 1; i <= n_ca[s]; i++) {
-        if ((modo == "confere" || modo == "testes") && anot) confere(ca[s, i])
+        if (anot && passos && !todos && !anotado(ca[s, i])) { # CA de um passo que ainda não veio
+          match(ca[s, i], /CA[0-9]+/)
+          if (modo == "avisos") print "aviso: " substr(ca[s, i], RSTART, RLENGTH) " ainda sem → test: — passo seguinte da task " task
+        } else if ((modo == "confere" || modo == "testes") && anot) confere(ca[s, i])
         if (modo == "red" && !index(ca[s, i], EXIST) \
             && !(index(ca[s, i], NOVO) && e_nenhum(apara(substr(ca[s, i], index(ca[s, i], NOVO) + length(NOVO)))))) print "red"
       }
       for (i = 1; i <= n_solta["p"]; i++) le_solta(soltas["p", i])
       if (s == "a") for (i = 1; i <= n_solta["a"]; i++) le_solta(soltas["a", i])
-      n_solta["p"] = n_solta["a"] = 0
+      n_solta["p"] = n_solta["a"] = passos = 0
       n_ca["p"] = n_ca["a"] = cita["p"] = cita["a"] = lida["p"] = lida["a"] = 0
     }
     BEGIN { NOVO = "→ test:"; EXIST = "→ test (existente):" }
@@ -261,6 +266,7 @@ vinc_le() {
     /^## / {
       sec = $0 == "## Critérios de pronto" ? "p" : ($0 == "## Critérios de aceite" ? "a" : "")
       if (sec != "" && lida[sec]++) sec = "" # seção repetida: só a primeira
+      if ($0 == "## Passos") passos = 1
       com = 0; next
     }
     so && sec == "" && /Correção da série:/ && anotado($0) { print "!" apara($0) }

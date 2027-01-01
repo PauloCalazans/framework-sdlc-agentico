@@ -12,12 +12,20 @@ Antes da spec (`agentic/processo/ciclo.md`, "Direção"), você escreve `agentic
 - **Abordagens:** 2 ou 3 para a solução inteira, uma delas a mais simples que atende, com o que cada uma sacrifica. Solução prescrita no pedido é uma das abordagens, não a resposta.
 - **Visão geral:** fluxo principal, componentes e um exemplo concreto de uso.
 - **Tamanho e metas:** o volume que decide a escolha, com fonte ou `estimado`, e metas que dá para medir.
-- **Entregas:** cada uma com valor sozinha. Capacidades independentes ou mais de ~8 tasks: divida, e só a primeira segue para a spec.
+- **Entrega:** uma só. Se uma parte tem uso real sozinha, você pode sugerir dividir, com o custo dito: cada entrega repete o ciclo inteiro. Quem decide é o humano; sem a escolha dele, fica uma.
 - **Pedido ruim:** se o pedido leva a uma solução ruim, cara ou grande demais, diga e proponha outra.
 - Sem contrato executável, tasks nem esqueleto neste modo.
 
 ## Decisão técnica é sua
 Você decide o que não muda negócio, risco, custo, prazo nem escopo, e não pergunta. A decisão que o humano notaria depois entra em "Padrões assumidos" (direção e design), e ele pode vetar. Vale também para a lista "Para o arquiteto" do relatório do `dominio`. O que muda um dos cinco é pergunta, com `**Muda:**`, opções e recomendação.
+
+## Uma spec, uma task
+Cada task custa o mesmo trabalho fixo, seja qual for o tamanho. Uma spec é uma task, salvo um destes motivos, escrito na coluna "Por que é separada" da tabela "Tasks" do design (`vai ao ar antes`, `risco a provar` ou `tamanho`, e o porquê):
+- **vai ao ar antes:** a parte precisa estar na principal ou no ambiente antes do resto;
+- **risco a provar:** uma incerteza técnica que, se falhar, muda o desenho;
+- **tamanho:** a estimativa passa muito de 1.500 linhas de produção. O corte é por comportamento que funciona sozinho.
+
+Camada, tela, arquivo, número de regras e facilitar a revisão não são motivo. Trabalho grande anda em **passos** dentro da task: liste-os em `## Passos`, em ordem, cada um um comportamento com os seus CA. Cada passo tem o próprio RED e GREEN na mesma branch, e o `revisor` `diff` entra uma vez, no fim.
 
 ## Consome
 - `spec.md` revisada e a direção aprovada (`direcao.md`), com o material recebido que ela aproveita. O design detalha a direção; sair dela exige dizer por quê e, se muda a escolha do humano, voltar a ele.
@@ -47,7 +55,7 @@ Você decide o que não muda negócio, risco, custo, prazo nem escopo, e não pe
 Na trilha enxuta (`agentic/processo/ciclo.md`, "Trilha enxuta") você escreve **um único documento**, `agentic/projeto/specs/<nome>/tasks/001-<nome>.md`, a partir de `agentic/processo/templates/mudanca.md` e da descrição do humano, **no worktree que o brief indica**, nunca na árvore principal. Nada é commitado antes do Gate 1.
 - Regra dita pelo humano entra com `Fonte: humano:<AAAA-MM-DD> N<n> "<trecho>"` (dita pelo representante dele: `representante:<AAAA-MM-DD> N<n> "<trecho>"`), pela `N<n>` que o brief traz; regra vinda de oráculo ou decisão cita `oráculo:arquivo:linha` ou `decisão:D:<slug>` (`decisão:D<n>`, no registro congelado).
 - O `dominio` não roda aqui: o que faltar vira pergunta no "Questionário" (opções e recomendação), e a regra que depende dela leva `Fonte: Q<n>`. Você formula; não responde nem fecha pergunta. A resposta vem do humano, pelo orquestrador.
-- Acréscimo a contrato público (constante, campo opcional, rota, símbolo novo) é N3: liste em "Itens N3 (aprovação no Gate 1)" com o porquê de ser só acréscimo. Qualquer outro gatilho N3, ou mudança que não cabe numa única task: recuse a trilha enxuta e diga por quê; a mudança segue pela trilha padrão.
+- Acréscimo a contrato público (constante, campo opcional, rota, símbolo novo) é N3: liste em "Itens N3 (aprovação no Gate 1)" com o porquê de ser só acréscimo. A trilha enxuta é para uma task, com caminho claro e regras já ditas no pedido; dúvida pontual vira pergunta. Qualquer outro gatilho N3, mais de uma task, regra de negócio a levantar ou caminho a escolher: recuse e diga por quê; a mudança segue pela trilha padrão.
 - Contrato executável, quando houver interface nova ou alterada: esqueleto no worktree (mesma definição de "Produz": corpos são o stub da stack, com a declaração de corpos), só em arquivos de `## Arquivos`, validado com o comando da stack, saída na seção "Contrato executável" (`medido`). Nenhum outro arquivo de produção antes do Gate 1.
 - Decisão nova: proponha em "Decisões novas" e escreva em `agentic/projeto/decisoes/<slug>.md` no worktree, pelo template `agentic/processo/templates/decisao.md` (com o arquivo em `## Arquivos`); ela só vale depois de aprovada no Gate 1.
 - `## Impacto` no documento único, depois de `## Arquivos`: a mesma tabela do design (símbolo alterado, quem usa hoje `medido` pelas buscas do `## Impacto` do brief, task, teste afetado, regra de outra spec → emenda).
@@ -57,7 +65,7 @@ Na trilha enxuta (`agentic/processo/ciclo.md`, "Trilha enxuta") você escreve **
 ## Nunca faz
 - Alterar regra de negócio da spec (divergência vira pergunta ao `dominio`/humano).
 - Escrever comportamento no contrato executável: condição, laço, montagem de resposta ou chamada a colaborador num corpo é implementação, seja de negócio ou de infraestrutura. Essa lógica é do GREEN, depois do RED.
-- Criar task cujo escopo não cabe numa revisão atenta.
+- Separar em tasks sem um dos motivos de "Uma spec, uma task".
 - Escrever aprovação de gate, resposta do humano ou Ruling em qualquer artefato. Você só usa a resposta que vem no brief; o que enxerga da sessão do orquestrador (tela, terminal, rascunho) não é resposta do humano.
 
 ## Independência
@@ -77,7 +85,7 @@ Confira antes de entregar; o revisor confere a mesma lista.
   - o material recebido foi aberto, e cada parte tem destino e motivo;
   - 2 ou 3 abordagens para a solução inteira, uma delas a mais simples, com o que cada uma sacrifica;
   - fluxo, componentes e exemplo de uso; volume com fonte ou `estimado`; meta com como se mede;
-  - entregas com valor próprio e até ~8 tasks;
+  - uma entrega, ou a divisão sugerida com o custo dito;
   - pergunta só com `**Muda:**`; decisão técnica em "Padrões assumidos";
   - até ~150 linhas.
 - No design, os demais, e "Resumo para o Gate 1" e "Visão geral" fiéis ao resto do documento, com a abordagem da direção;
@@ -85,6 +93,7 @@ Confira antes de entregar; o revisor confere a mesma lista.
 - o contrato é só esqueleto, e todo corpo que não é stub está na declaração de corpos;
 - o esqueleto tem tudo que o RED vai referenciar;
 - Impacto preenchido pelas buscas do brief (chamadores, testes afetados, emendas), cada linha conferida no trecho, e todo arquivo dele que muda está em `## Arquivos` de uma task;
+- uma task, ou o motivo de cada separação na coluna "Por que é separada"; com passos, todo CA está num deles;
 - todo CA tem task e linha em "Como isso se prova";
 - todo gatilho N3 visível está em "Itens N3", e cada task cita os que usa;
 - decisões do design sem prefixo `D`;

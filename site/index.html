@@ -110,14 +110,14 @@
   </ol>
   <div class="papeis">
     <div><h3>dominio</h3><p>transforma o pedido em spec, cada regra com fonte</p><p class="nunca">nunca: sugere stack ou arquitetura</p></div>
-    <div><h3>arquiteto</h3><p>desenha, valida o contrato executável e quebra em tasks</p><p class="nunca">nunca: muda regra de negócio</p></div>
+    <div><h3>arquiteto</h3><p>propõe o caminho, desenha e valida o contrato executável</p><p class="nunca">nunca: muda regra de negócio</p></div>
     <div><h3>testes</h3><p>escreve testes que falham pelo motivo certo</p><p class="nunca">nunca: toca código de produção</p></div>
     <div><h3>dev</h3><p>faz os testes passarem e refatora</p><p class="nunca">nunca: altera ou desabilita teste do RED</p></div>
     <div><h3>revisor</h3><p>revisa em contexto limpo e dá parecer Crítico / Importante / Menor</p><p class="nunca">nunca: escreve além do parecer ou revisa o que produziu</p></div>
   </div>
   <div class="trilhas">
     <article><h3>Trilha padrão <code>/intent</code></h3><p class="quando">funcionalidade nova ou mudança de comportamento</p><p class="mecanismo">intent → direção → spec → revisão da spec → design → revisão do design → Gate 1 → RED → GREEN → revisão → Gate 2</p></article>
-    <article><h3>Trilha enxuta <code>/mudanca</code></h3><p class="quando">mudança pequena, numa task só, sem gatilho N3</p><p class="mecanismo">um documento no worktree → revisão do documento → Gate 1 → RED → GREEN → revisão → Gate 2</p></article>
+    <article><h3>Trilha enxuta <code>/mudanca</code></h3><p class="quando">uma task, com caminho claro e regras já ditas no pedido, sem gatilho N3</p><p class="mecanismo">um documento no worktree → revisão do documento → Gate 1 → RED → GREEN → revisão → Gate 2</p></article>
     <article><h3>Trilha rápida</h3><p class="quando">chore, docs, ferramental, correção sem mudança de comportamento</p><p class="caminho">branch → verify → PR → Gate 2</p></article>
   </div>
 </section>

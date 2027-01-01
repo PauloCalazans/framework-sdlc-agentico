@@ -3,8 +3,8 @@
 BRANCH_PRINCIPAL="main"
 BRANCHES_PROTEGIDAS="main master"
 # PR por task ou por intent: "task" = um PR por task; "intent" = um PR por spec, com as tasks numa série de branches
-# empilhadas, só com plataforma de PR (agentic/processo/ciclo.md, "PR por intent"). Ausente ou vazio = task.
-PR_POR="task"
+# empilhadas, só com plataforma de PR (agentic/processo/ciclo.md, "PR por intent"); sem ela, grave "task". Ausente ou vazio = task.
+PR_POR="intent"
 # Quem prova os testes dentro da task (agentic/processo/ciclo.md, "Prova do agente"). agente = o dev os vê falhar antes de
 # codar (verifica-red.sh --da-task) e passar na entrega; o verify --rapido e o --revisor não rodam teste numa task, e o completo
 # prova o RED que faltar. script = o verify da task roda os testes dela. Ausente ou vazio = agente. Com agente, VERIFY_REVISOR e

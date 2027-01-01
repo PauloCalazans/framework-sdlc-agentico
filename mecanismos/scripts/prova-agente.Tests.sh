@@ -4,7 +4,7 @@
 dir=$(cd "$(dirname "$0")" && pwd)
 . "$dir/testlib.sh"
 unset AGENTIC_VERIFY_SEM_CACHE AGENTIC_RED_SEM_CACHE
-blocos="lugar mudou copia erro versionado task citados porTask empilhada config fim corrigido ruim dispensa docs suite invalida stackred"
+blocos="lugar mudou copia erro versionado task citados porTask empilhada config fim corrigido ruim dispensa docs suite invalida stackred passos"
 if [ $# -eq 0 ]; then
   saidas=$(mktemp -d); rc=0
   for b in $blocos; do ( sh "$dir/prova-agente.Tests.sh" "$b" > "$saidas/$b" 2>&1; echo $? > "$saidas/$b.rc" ) & done
@@ -47,6 +47,29 @@ codigo() { echo 'a() { echo 1; }; b() { echo 2; }' > "$r/src/f.sh"; commita "fea
 revisao() { sed -i 's/^\*\*Status:\*\*.*/**Status:** em-revisão/' "$r/$t1"; commita "docs(task): x em revisão"; }
 
 case $1 in
+passos)
+# Uma task grande anda em passos: um RED e um GREEN por passo, na mesma branch (ciclo.md, "Passos dentro da task").
+prepara; mv "$r/$b" "$r/b.guardado"; sed -i "s# → test: $b::b##;s/^## Critérios de pronto/## Passos\n1. a — CA1\n2. b — CA2\n\n&/" "$r/$t1"; commitado=$(cat "$r/b.guardado"); rm "$r/b.guardado"; commita "test(red): passo 1, a"
+tl_espera 0 "passo 1: o RED falha, com o CA do passo 2 ainda sem teste" red --da-task
+tl_contem "aviso: CA2 ainda sem → test:" "passo 1: diz o que falta"
+tl_espera 0 "passo 1: só o teste dele" rodaram aqui:$a
+echo 'a() { echo 1; }; b() { echo 0; }' > "$r/src/f.sh"; commita "feat(green): passo 1, a"
+tl_espera 0 "passo 1: o rápido do dev passa" v --rapido
+tl_espera 1 "passo 1: o revisor não aprova com CA sem teste" v --revisor
+tl_contem "CA2 sem → test:" "passo 1: o --revisor nomeia o CA"
+tl_espera 1 "passo 1: nem o completo" v
+: > "$cont"
+printf '%s\n' "$commitado" > "$r/$b"; sed -i "s#^- CA2 (R1): b.*#- CA2 (R1): b → test: $b::b#" "$r/$t1"; commita "test(red): passo 2, b"
+tl_espera 0 "passo 2: o RED falha com o código do passo 1 no lugar" red --da-task
+tl_contem "já provado ($a) (ok)" "passo 2: a prova do passo 1 continua valendo"
+tl_espera 0 "passo 2: só o teste dele, e na própria árvore" rodaram aqui:$b
+codigo
+tl_espera 0 "passos: o verify da task passa" v --rapido
+tl_contem "VERIFY DA TASK: OK" "passos: linha final"
+revisao
+tl_espera 0 "passos: o completo passa, sem refazer a prova dos REDs" v
+tl_espera 0 "passos: só a stack rodou" rodaram stack
+;;
 lugar)
 prepara; commita "test(red): a e b"
 sed -i 's/^- R-1.*/&\n- R-2 (RED): x/' "$r/$t1" # a Ruling espera o commit do papel

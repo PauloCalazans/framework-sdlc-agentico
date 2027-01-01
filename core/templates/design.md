@@ -36,9 +36,10 @@
 | <símbolo alterado> | <arquivo:linha> | <task NNN> | <teste ou "nenhum"> | <spec e regra, ou "nenhuma"> |
 
 ## Tasks
-| Task | Objetivo | Branch |
-|---|---|---|
-| tasks/001-<nome>.md | <…> | <spec>/001-<nome> |
+<!-- Uma spec é uma task (agentic/processo/papeis/arquiteto.md, "Uma spec, uma task"). Da segunda linha em diante, a última coluna diz o motivo: vai ao ar antes, risco a provar ou tamanho, e o porquê; vazia, o verifica-artefato.sh bloqueia. -->
+| Task | Objetivo | Branch | Por que é separada |
+|---|---|---|---|
+| tasks/001-<nome>.md | <…> | <spec>/001-<nome> | |
 
 ## Itens N3 (aprovação no Gate 1)
 <!-- Todo gatilho N3 (agentic/processo/ciclo.md, "Escalonamento N3"; AGENTS.md, "Gatilhos de escalonamento") já visível neste design. Sem itens: deixe a tabela sem linhas. O humano aprova CADA item explicitamente no Gate 1; item aprovado aqui não exige nova parada durante a task — só N3 novo, fora desta lista, interrompe. -->

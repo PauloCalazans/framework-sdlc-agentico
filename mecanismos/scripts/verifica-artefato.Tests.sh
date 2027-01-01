@@ -2,6 +2,17 @@
 # Testes do verifica-artefato.sh.
 dir=$(cd "$(dirname "$0")" && pwd)
 . "$dir/testlib.sh"
+blocos="spec design branch n3 contrato separadas vazias tabela mudanca citacoes revisao registro auditoria"
+if [ $# -eq 0 ]; then
+  saidas=$(mktemp -d); rc=0
+  for b in $blocos; do ( sh "$dir/verifica-artefato.Tests.sh" "$b" > "$saidas/$b" 2>&1; echo $? > "$saidas/$b.rc" ) & done
+  wait
+  for b in $blocos; do
+    echo "-- bloco $b"; cat "$saidas/$b"
+    [ "$(cat "$saidas/$b.rc" 2>/dev/null)" = 0 ] || rc=1
+  done
+  rm -rf "$saidas"; exit $rc
+fi
 
 S=agentic/projeto/specs/pedidos
 M=agentic/projeto/specs/ajuste/tasks/001-ajuste.md
@@ -143,6 +154,16 @@ EOT
 roda() { sh -c "cd '$r' && sh '$dir/verifica-artefato.sh' $*"; }
 cfg() { printf '%s\n' "$1" >> "$r/agentic/config"; }
 sub() { sed -i "$1" "$r/$2"; }  # sub <expressão sed> <arquivo relativo>
+# duas <motivo da 2ª>: design com duas tasks e a coluna; a 1ª fica sem motivo.
+duas() {
+  r=$(prepara_spec)
+  sed 's/001-criar/002-avisar/;s/001: criar/002: avisar/' "$r/$S/tasks/001-criar.md" > "$r/$S/tasks/002-avisar.md"
+  sub 's/^| Task | Objetivo | Branch |$/| Task | Objetivo | Branch | Por que é separada |/;s/^|---|---|---|$/|---|---|---|---|/' $S/design.md
+  sub "s#^| tasks/001-criar.md .*#| tasks/001-criar.md | criar | pedidos/001-criar | |\n| tasks/002-avisar.md | avisar | pedidos/002-avisar | $1 |#" $S/design.md
+}
+
+case $1 in
+spec)
 
 r=$(prepara_spec)
 tl_espera 0 "spec válida passa" roda spec $S
@@ -173,6 +194,8 @@ r=$(prepara_spec)
 tl_espera 0 "design válido passa" roda design $S
 tl_contem "verifica-artefato: OK (design" "linha final de sucesso"
 
+;;
+design)
 # checagem 1
 r=$(prepara_spec)
 sub 's/^- CA1 e CA2$/- CA1/' $S/tasks/001-criar.md
@@ -195,6 +218,8 @@ r=$(prepara_spec)
 sub 's|criar.py:3`|criar.py:12-30`|' $S/design.md
 tl_espera 0 "sufixo :12-30 é ignorado na existência" roda design $S
 
+;;
+branch)
 # checagem 3
 r=$(prepara_spec)
 sub 's|^\*\*Branch:\*\* .*|**Branch:** feature/criar|' $S/tasks/001-criar.md
@@ -216,6 +241,8 @@ r=$(prepara_spec)
 sub 's/^\*\*Status:\*\* draft/**Status:** aprovado/' $S/design.md
 tl_espera 1 "design: Status diferente de draft" roda design $S
 
+;;
+n3)
 # checagem 5
 r=$(prepara_spec)
 mkdir -p "$r/agentic"; cfg 'CAMINHOS_N3="src/pedidos/*"'
@@ -235,6 +262,8 @@ printf 'def outra():\n    pass\n' > "$r/src/pedidos/criar.py"
 tl_espera 1 "design: símbolo de Produz ausente do contrato" roda design $S
 tl_contem "criar_pedido" "nomeia o símbolo"
 
+;;
+contrato)
 # checagem 7
 r=$(prepara_spec)
 mkdir -p "$r/agentic"; cfg 'CMD_VALIDA_CONTRATO="echo quebrou; false"'
@@ -256,6 +285,40 @@ mkdir -p "$r/agentic"; cfg 'CMD_VALIDA_CONTRATO="{{CMD_VALIDA_CONTRATO}}"'
 tl_espera 0 "design: placeholder não preenchido conta como vazio" roda design $S
 tl_contem "aviso: CMD_VALIDA_CONTRATO" "avisa"
 
+;;
+separadas)
+# separação das tasks (docs/specs/2027-01-01-tasks-e-planejamento-design.md, 5.1)
+duas 'vai ao ar antes: o aviso já serve sozinho'
+tl_espera 0 "design: 2ª task com motivo passa, e a 1ª não precisa dele" roda design $S
+;;
+vazias)
+for m in '' '—' '-' '<motivo>' 'Nenhum' 'n.a.'; do
+  duas "$m"
+  tl_espera 1 "design: 2ª task com motivo '$m' bloqueia" roda design $S
+  tl_contem "002-avisar" "motivo '$m': nomeia a task"
+  tl_contem "Por que é separada" "motivo '$m': nomeia a coluna"
+done
+;;
+tabela)
+duas ''
+sed 's/$/\r/' "$r/$S/design.md" > "$r/$S/d.crlf" && mv "$r/$S/d.crlf" "$r/$S/design.md"
+tl_espera 1 "design: motivo vazio com CRLF bloqueia igual" roda design $S
+duas 'risco a provar: o formato `a\\|b` muda o desenho'
+tl_espera 0 "design: motivo com barra escapada passa" roda design $S
+duas 'tamanho'
+sub 's/^| tasks\/002-avisar.md .*$//' $S/design.md
+tl_espera 1 "design: task fora da tabela bloqueia" roda design $S
+tl_contem "002-avisar" "task fora da tabela: nomeia a task"
+duas 'x'
+sub 's/ Por que é separada |$//;s/^|---|---|---|---|$/|---|---|---|/;s/ x |$//' $S/design.md
+tl_espera 0 "design: tabela antiga, sem a coluna, passa" roda design $S
+tl_contem "aviso: a tabela de tasks não tem a coluna" "tabela sem a coluna: avisa"
+r=$(prepara_spec)
+tl_espera 0 "design: uma task só não pede motivo" roda design $S
+tl_nao_contem "Por que é separada" "uma task só: nem avisa"
+
+;;
+mudanca)
 # modo mudanca
 r=$(prepara_mudanca)
 tl_espera 0 "mudança válida passa" roda mudanca $M
@@ -287,6 +350,8 @@ r=$(prepara_mudanca)
 sub 's|^## Contrato executável|## Impacto\n- `src/ajuste.py:4-9` muda\n\n&|' $M
 tl_espera 0 "mudança: Impacto cita caminho dentro de Arquivos passa" roda mudanca $M
 
+;;
+citacoes)
 # citações com ::teste, #âncora, rota e {chave} não são caminhos do repositório
 r=$(prepara_mudanca)
 mkdir -p "$r/tests"; : > "$r/tests/test_criar.py"
@@ -307,6 +372,8 @@ tl_espera 0 "mudança com Questões/Rulings do template real passa" roda mudanca
 r=$(prepara_mudanca)
 sub '/^## Rulings/,$ s/^- Nenhuma\./- R-1 (<fase>): <o quê> — por quê: <…> — descartado: <alternativa>/' $M
 tl_espera 0 "mudança: linha só de <placeholders> em Rulings conta como vazia" roda mudanca $M
+;;
+revisao)
 # Review Focus 1–3
 r=$(prepara_spec)
 for f in spec.md design.md tasks/001-criar.md; do sed 's/$/\r/' "$r/$S/$f" > "$r/$S/$f.crlf" && mv "$r/$S/$f.crlf" "$r/$S/$f"; done
@@ -322,6 +389,8 @@ sub 's/^| R2 | .*/&\n| R3 | sem CA | humano:2026-11-15 | confirmada |/' $S/spec.
 tl_espera 1 "acumula as falhas antes de sair" roda spec $S
 tl_contem "BLOQUEADO (2 falha(s))" "conta as falhas"
 
+;;
+registro)
 # Artefato já registrado no Gate 1 (#46, item 4): o script sai 0 dizendo que não verificou.
 r=$(prepara_spec); sub 's/^\*\*Status:\*\* draft/**Status:** aprovado/' $S/spec.md
 tl_espera 1 "spec aprovada sem registro do Gate 1 segue bloqueando" roda spec $S
@@ -344,6 +413,8 @@ git -C "$r" add -A; git -C "$r" commit -q -m "docs(mudanca): ajuste aprovada (Ga
 tl_espera 0 "mudança registrada no Gate 1 não é verificada" roda mudanca $M
 tl_contem "não verificado" "mudança registrada: diz que não verificou"
 
+;;
+auditoria)
 # Auditoria (média): URL e tipo MIME entre crases não são caminho do repositório.
 r=$(prepara_spec)
 sub 's|^## Impacto$|&\n- Resposta em `application/json` e `application/vnd.api+json`; doc em `https://exemplo.invalid/a/b`.|' $S/design.md
@@ -368,4 +439,7 @@ sub 's/^| R1 | regra | humano:2026-11-15 |/| R1 | regra |  |/' $M
 tl_espera 1 "mudança: regra sem Fonte bloqueia" roda mudanca $M
 tl_contem "R1 sem Fonte" "mudança: nomeia a regra sem Fonte"
 
+;;
+*) echo "bloco desconhecido: $1"; exit 2 ;;
+esac
 tl_fim
