@@ -28,9 +28,8 @@ src/pedidos/criar_pedido.*, src/pedidos/desconto.*. Nunca toque em tests/. Outro
 - Nenhum (só arquivos novos): `## Impacto` do design aprovado, sem linha para a task 001.
 
 ## Comandos
-- A cada passo, só o caso que está fazendo passar: `<comando de um caso só, da stack do projeto> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
-- Primeiro ato, antes de tocar no código: `sh agentic/mecanismos/scripts/verifica-red.sh --da-task`.
-- No fim: os arquivos de teste da task, uma vez, com a saída no relatório, e `sh agentic/mecanismos/scripts/verify.sh --rapido 2>&1 | tail -20` (VERIFY DA TASK: OK); o completo é do orquestrador, antes do PR.
+- Enquanto trabalha, só o caso que está fazendo passar: `<comando de um caso só, da stack do projeto> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
+- No fim: o recorte (os arquivos de teste da task; sem `## Impacto`), uma vez, com a saída no relatório, e `sh agentic/mecanismos/scripts/verify.sh --rapido 2>&1 | tail -20` (VERIFY DA TASK: OK); o completo é do orquestrador, antes do PR.
 - Proibido: tocar em tests/, ler código de dependência, git push.
 
 ## Teto

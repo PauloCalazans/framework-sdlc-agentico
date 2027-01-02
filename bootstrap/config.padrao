@@ -5,9 +5,9 @@ BRANCHES_PROTEGIDAS="main master"
 # PR por task ou por intent: "task" = um PR por task; "intent" = um PR por spec, com as tasks numa série de branches
 # empilhadas, só com plataforma de PR (agentic/processo/ciclo.md, "PR por intent"); sem ela, grave "task". Ausente ou vazio = task.
 PR_POR="intent"
-# Quem prova os testes dentro da task (agentic/processo/ciclo.md, "Prova do agente"). agente = o dev os vê falhar antes de
-# codar (verifica-red.sh --da-task) e passar na entrega; o verify --rapido e o --revisor não rodam teste numa task, e o completo
-# prova o RED que faltar. script = o verify da task roda os testes dela. Ausente ou vazio = agente. Com agente, VERIFY_REVISOR e
+# Prova por script dentro da task (agentic/processo/ciclo.md, "Prova antes do PR"). agente = nenhuma: vale o teste que o agente
+# roda enquanto trabalha, o verify --rapido e o --revisor não rodam teste numa task, e o completo, uma vez, antes do PR, prova o RED e roda a
+# suíte. script = o testes prova o RED e o verify da task roda os testes dela. Ausente ou vazio = agente. Com agente, VERIFY_REVISOR e
 # CMD_VERIFY_RAPIDO só valem em branch sem task (trilha rápida).
 PROVA_DA_TASK="agente"
 # Comando que roda build + lint + testes + arquitetura da stack (usado pelo verify.sh).
@@ -47,8 +47,8 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 # CMD_TESTE_ARQUIVO e, sem ele, na suíte inteira (CMD_TESTE), uma vez por RED.
 #   TESTE_<n>_PADROES  padrões do case do sh, separados por espaço (o * cruza /). Também marcam o arquivo como
 #                      teste, o que cobre o teste colocalizado (*.spec.ts ao lado da produção).
-#   TESTE_<n>_PREPARO  opcional; roda uma vez no worktree do RED, só quando o RED toca arquivo desse executor. Não roda no
-#                      primeiro ato do dev, na própria árvore (só com RC_RED): compilar o teste é do COMANDO, não do preparo.
+#   TESTE_<n>_PREPARO  opcional; roda uma vez no worktree do RED, só quando o RED toca arquivo desse executor.
+#                      Compilar o teste é do COMANDO, não do preparo.
 #   TESTE_<n>_COMANDO  roda na raiz do worktree; {} = caminho do arquivo, relativo à raiz do worktree (quem
 #                      entra num subdiretório tira o prefixo, como no exemplo); {classe} = nome JVM (package +
 #                      nome); {kit} = diretório dos scripts do kit na árvore atual (funciona mesmo em RED
@@ -57,14 +57,14 @@ CMD_TESTE_ARQUIVO="{{CMD_TESTE_ARQUIVO}}"
 #                      CMD_VERIFY_STACK. Ex.: pytest --no-cov, jest --coverage=false, mvn -Djacoco.skip=true.
 #   TESTE_<n>_RC_RED   opcional, mas só com ele, e com uma ajuda que separe "o teste falhou" de
 #                      "nada rodou" (red-junit.sh, red-saida.sh ou a do projeto, que termina com a linha
-#                      "red-<nome>: … -> <código>"), o dev prova o RED na própria árvore e a correção de um RED vale; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
+#                      "red-<nome>: … -> <código>"), a correção de um RED vale; vazio = qualquer código fora de 0, 126 e 127 é RED; preenchido, só esse código
 #                      é RED e outro código diferente de zero bloqueia. Com a ajuda red-junit.sh, use "1": ela lê
 #                      o JUnit XML e separa "um teste falhou" (1) de "nada rodou" (126: compilação, coleta, zero casos).
 #                      Maven Surefire: use red-junit.sh --error-red. O Surefire grava como <error>, e não <failure>,
 #                      toda exceção que não é asserção (stub que lança, NullPointerException); sem a opção, esse RED
 #                      sai 126. Com ela, fixture quebrada também conta como RED, como no Gradle. Se há PREPARO, o RED só
 #                      com <error> é provado na cópia, com o preparo. Não use no pytest. Ambiente fora do ar gravado
-#                      como <failure> não se distingue: o dev confere o motivo em agentic/.estado/red-casos.txt.
+#                      como <failure> não se distingue: confira o motivo em agentic/.estado/red-casos.txt.
 #                      Sem JUnit XML (Karma sem reporter JUnit, Mocha, script próprio): ajuda red-saida.sh, com "1".
 #                      Ela decide pela saída de texto: casou a ERE de nada rodou (compilação, zero casos) = 126 e
 #                      prevalece; senão, casou a ERE de RED = 1; senão, o código do comando (0 = 0, outro = 126). Tira

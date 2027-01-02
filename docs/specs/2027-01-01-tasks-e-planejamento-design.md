@@ -2,6 +2,7 @@
 
 **Data:** 2027-01-01
 **Status:** aprovado (2027-01-01)
+**Emenda (2027-01-02, decisão do dono):** saem os passos (5.1) e o teto de linhas. Cada passo repetia despacho, prova e conferência, e três tasks com vinte passos custavam o que custavam vinte tasks. Fica uma task com um ciclo só: todos os testes, no nível que o perfil do projeto pede; todo o código; uma revisão. Só se divide a parte que vai ao ar antes, por escolha do humano.
 **Autor:** mantenedor do framework (direção) · Claude (redação e análise)
 **Origem:** pedido do dono em 2027-01-01: atacar a separação em tasks minúsculas e trazer agilidade, porque o kit não existe para criar atrito. Continua a issue #59 e muda partes de `2026-12-31-direcao-antes-da-spec-design.md`.
 

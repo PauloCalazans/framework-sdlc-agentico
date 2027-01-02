@@ -770,8 +770,6 @@ tl_espera 0 "antigravity: inicio.sh sem \t de GNU sed" nenhum "s/.t/ /g" adapter
 tl_espera 0 "site: decisão como D:<slug>" nenhum 'decisões <code>D&lt;n&gt;</code>' site
 tl_espera 0 "site: verify da instância" nenhum '\$ sh scripts/verify\.sh' site
 tl_espera 0 "exemplos de brief: CA<n> sem hífen" nenhum 'CA-[0-9]' docs/exemplos-brief
-tl_espera 0 "exemplos de brief: o dev prova o RED (testes)" tem docs/exemplos-brief/03-testes-brief.md 'quem prova o RED é o `dev`, antes de codar'
-tl_espera 0 "exemplos de brief: o dev prova o RED (dev)" tem docs/exemplos-brief/04-dev-brief.md 'verifica-red.sh --da-task'
 tl_espera 0 "exemplos de brief: dev no laço usa --rapido" tem docs/exemplos-brief/04-dev-brief.md 'verify.sh --rapido'
 tl_espera 0 "exemplos de brief: parecer com a coluna Causa" tem docs/exemplos-brief/07-revisor-diff-parecer.md '| ID | Classe | Causa | Onde | Problema | Evidência |'
 for e in python-cli-novo node-servico-existente; do
@@ -951,20 +949,18 @@ tl_espera 0 "ciclo: correção só passa pelo testes se faltar teste" tem $c 'pa
 for f in $c core/templates/brief.md; do tl_espera 0 "correção volta à sessão aberta em $f" tem $f 'Se a sessão do autor ainda está aberta'; done
 for f in README.md bootstrap/config.padrao bootstrap/entrevista.md; do tl_espera 0 "cobertura fora da prova em $f" linha $f 'cobertura.*(fica na stack|encarece)'; done
 
-# Prova do agente (docs/specs/2026-12-29-prova-do-agente-design.md): cada regra nos dois lados.
-for f in $c bootstrap/config.padrao bootstrap/entrevista.md README.md core/papeis/testes.md core/papeis/dev.md core/papeis/revisor.md \
-  core/templates/brief.md adapters/claude-code/commands/verify.md adapters/copilot/copilot-instructions.md mecanismos/scripts/lib-agentic.sh; do
-  tl_espera 0 "PROVA_DA_TASK em $f" tem $f 'PROVA_DA_TASK'
-done
-for f in $c core/papeis/dev.md core/papeis/revisor.md core/templates/brief.md README.md mecanismos/scripts/verifica-red.sh; do
-  tl_espera 0 "primeiro ato do dev em $f" tem $f 'da-task'
-done
+# PROVA_DA_TASK: o texto obedece à configuração. Confere quem é mandado provar, e não se a chave é citada: citar a chave e
+# mandar provar do mesmo jeito passava aqui.
+textos="core adapters bootstrap docs/exemplos-brief exemplos site"
+tl_espera 0 "agente: nada manda provar o RED antes de codar" nenhum 'da-task|primeiro ato|antes de codar' $textos
+# Mandar rodar a prova por script, só depois de "com script" na mesma linha (--sem-executar não roda teste). O teste que o papel roda à mão pode.
+so_com_script() { ! ( cd "$raiz" && grep -rnE -- "$1" core/papeis core/templates adapters docs/exemplos-brief | grep -vE -- "PROVA_DA_TASK=script.*($1)|--sem-executar" ); }
+tl_espera 0 "agente: nenhum papel roda o verifica-red.sh" so_com_script 'sh agentic/mecanismos/scripts/verifica-red\.sh'
 tl_espera 0 "config: o padrão é o agente" linha bootstrap/config.padrao '^PROVA_DA_TASK="agente"'
 for f in $c mecanismos/scripts/verify.sh core/papeis/revisor.md; do tl_espera 0 "a linha do verify da task em $f" tem $f '(testes não rodados: '; done
 for f in $c core/papeis/revisor.md mecanismos/scripts/verifica-red.sh; do tl_espera 0 "RED-dispensado em $f" tem $f 'RED-dispensado:'; done
 for f in core/templates/pr.md mecanismos/scripts/verify.sh; do tl_espera 0 "RED dispensado vai no PR, em $f" tem $f 'RED dispensado de prova'; done
 for f in $c core/papeis/testes.md core/papeis/revisor.md mecanismos/scripts/verifica-red.sh; do tl_espera 0 "RED-corrigido em $f" tem $f 'RED-corrigido:'; done
-for f in $c bootstrap/config.padrao mecanismos/scripts/verifica-red.sh; do tl_espera 0 "na própria árvore só com RC_RED, em $f" linha $f '(própria árvore|executor não tem|RC_RED).*(RC_RED|própria árvore)'; done
 tl_espera 0 "ciclo: sem o completo, só por decisão registrada" tem $c 'Publicar sem o completo também: a decisão fica em `agentic/projeto/decisoes/<slug>.md`'
 
 # O tl_espera trunca a saída antes de rodar o comando: asserção que lê a saída dentro dele passa sempre (use tl_nao_contem).
@@ -1000,12 +996,12 @@ for f in core/papeis/arquiteto.md core/papeis/revisor.md core/templates/design.m
 done
 for f in core/papeis/arquiteto.md core/templates/design.md mecanismos/scripts/verifica-artefato.sh; do
   tl_espera 0 "uma task: coluna em $f" tem $f 'Por que é separada'
-  tl_espera 0 "uma task: os três motivos em $f" linha $f 'vai ao ar antes.*risco a provar.*tamanho'
+  tl_espera 0 "uma task: o motivo em $f" linha $f 'vai ao ar antes'
 done
-tl_espera 0 "uma task: nada manda caber numa revisão" nenhum 'revisão atenta|largo demais|8 tasks|poucas tasks' core adapters bootstrap README.md
-for f in core/papeis/arquiteto.md core/papeis/testes.md core/papeis/dev.md core/templates/task.md core/processo/ciclo.md mecanismos/scripts/verifica-red.sh; do
-  tl_espera 0 "passos: $f" tem $f '## Passos'
-done
+for f in core/papeis/testes.md core/papeis/dev.md; do tl_espera 0 "uma task: sessão cheia continua no mesmo ciclo em $f" linha $f 'sessão está enchendo.*no mesmo ciclo'; done
+tl_espera 0 "uma task: a entrega só se confere inteira" linha core/templates/brief.md 'sessão cheia.*não confira o pedaço'
+tl_espera 0 "uma task: o dev roda o Impacto só no recorte" nenhum 'PR_POR=intent.*## Impacto' core/papeis/dev.md
+tl_espera 0 "uma task: nada a divide, nem por tamanho nem em passos" nenhum 'revisão atenta|largo demais|8 tasks|poucas tasks|1\.500|## Passos|anda em .*passos' core adapters bootstrap docs/exemplos-brief
 for f in core/processo/ciclo.md core/papeis/arquiteto.md core/papeis/revisor.md README.md; do
   tl_espera 0 "enxuta: critério em $f" linha $f 'caminho claro e (as )?regras já ditas no pedido'
 done

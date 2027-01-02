@@ -31,7 +31,7 @@ tests/pedidos/criar_pedido_test.* e no documento da task. Nunca toque em src/. O
 
 ## Comandos
 - Antes do commit, só os casos novos: `<comando de um caso só, da stack do projeto> tests/pedidos/criar_pedido_test.* <nome do caso> 2>&1 | tail -15`.
-- Não rode o verify: quem prova o RED é o `dev`, antes de codar (`verifica-red.sh --da-task`), e a stack fica vermelha por construção depois do RED.
+- Não rode o verify: quem prova o RED é o completo, antes do PR, e a stack fica vermelha por construção depois do RED.
 - Proibido: tocar em src/, rodar o verify.sh, ler código de dependência, git push.
 
 ## Teto

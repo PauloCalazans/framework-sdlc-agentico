@@ -8,7 +8,7 @@
 prova_tab=$(printf '\t')
 prova_nl='
 '
-prova_wt=""; prova_aqui=""
+prova_wt=""
 
 # prova_inicia <log> <tmp>: zera o log (sem diretório gravável, descarta) e guarda o diretório temporário de quem chama.
 prova_inicia() {
@@ -203,12 +203,8 @@ prova_abre() {
     fi
   done
 }
-# prova_abre_aqui: a prova roda na própria árvore de trabalho, sem cópia nem preparo. Quem chama garante que ela está no commit.
-prova_abre_aqui() { prova_aqui=1; prova_wt=$agentic_raiz; }
 prova_fecha() {
   [ -n "$prova_wt" ] || return 0
-  # A árvore de trabalho nunca é removida.
-  if [ -n "$prova_aqui" ] || [ "$prova_wt" = "$agentic_raiz" ]; then prova_aqui=""; prova_wt=""; return 0; fi
   git worktree remove --force "$prova_wt" >/dev/null 2>&1 || git worktree prune >/dev/null 2>&1
   prova_wt=""
 }
@@ -327,11 +323,6 @@ prova_lotes() {
     awk -v n="$pl_t" 'BEGIN { FS = "\t" } $1 == n { print substr($0, length($1) + 2) }' "$1" > "$prova_tmp/lote"
     pl_n=$(wc -l < "$prova_tmp/lote" | tr -d ' ')
     [ "$pl_n" -ge 2 ] || continue
-    # O lote apaga o relatório: na árvore de trabalho, o que está versionado não pode ser apagado, e cada arquivo roda sozinho.
-    if [ -n "$prova_aqui" ]; then
-      pl_v=$(troca "$(troca "$(agentic_executor_campo "$pl_t" LOTE_RELATORIO)" '{classe}' '*')" '{}' '*')
-      [ -z "$(git ls-files -- "$pl_v" | head -n 1)" ] || continue
-    fi
     prova_lote "$pl_t" "$prova_tmp/lote" "$2" > "$prova_tmp/lote-ok"
     pl_guarda=$prova_saida; : > "$prova_tmp/lote-fora"
     while IFS="$prova_tab" read -r pl_k pl_f; do

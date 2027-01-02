@@ -2,6 +2,7 @@
 
 **Data:** 2026-12-29
 **Status:** aprovado (2026-12-29: prova por task configurável; dispensar o completo, só por decisão registrada)
+**Emenda (2027-01-02, decisão do dono):** com `PROVA_DA_TASK=agente`, nenhum papel roda a prova por script dentro da task. Cai o primeiro ato do `dev` (5.1); os testes que ele roda à mão ficam, e a prova por script é uma, a do completo, antes do PR. O texto mandava o papel rodar o script que a configuração dispensava, e a suíte de coerência só conferia se a chave era citada. `verifica-red.sh --da-task`, a prova na própria árvore (5.2), saiu do script.
 **Autor:** mantenedor do framework (decisões) · Claude (redação e análise)
 **Origem:** pedido do dono em 2026-12-29: parar de cobrar a prova por script em cada task, ficar com a do agente, rodar o completo no fim, e o verify do fim conferir que os testes falhavam antes do código. Sem que o pré-PR vire o novo gargalo. Continua `2026-12-28-fim-da-serie-design.md` e `2026-12-28-prova-sem-repeticao-design.md`.
 
