@@ -6,14 +6,22 @@
 ## Resumo para o Gate 1
 <!-- Até ~40 linhas. É o que o humano lê para aprovar; o resto do documento é anexo. -->
 - **Entrega:** <o que passa a ser possível>
-- **Caminho:** <a abordagem da direção, numa frase, e o que mudou desde ela, ou "nada"; sem direção, o caminho e por que não havia outro>
+- **Caminho:** <a abordagem, numa frase; com a seção "Caminho", o que mudou desde a escolha, ou "nada"; sem ela, por que não havia outro>
 - **Muda ou para para quem já usa:** <…>
 - **Riscos aceitos ao aprovar:** <…>
 - **Padrões assumidos que você pode vetar:** <…>
 - **Peço a você:** <itens N3 e perguntas, por ID>
 
+## Caminho
+<!-- Só com escolha real (agentic/processo/ciclo.md, "Caminho"); sem ela, apague a seção. Escrita antes da spec, com a "Visão geral", em até ~8 KB as duas: é o que o humano lê para escolher. -->
+| Abordagem | A favor | Contra | Decisão |
+|---|---|---|---|
+| A. <a solução inteira; uma delas é a mais simples que atende> | <…> | <…> | <recomendada, porque … \| descartada, porque …; depois da resposta, `escolhida (N<n>)`> |
+
+- **Material recebido:** <cada parte, com arquivo:linha: aproveitada, ajustada ou descartada, e por quê; ou "nenhum">
+
 ## Visão geral
-<diagrama em texto do fluxo principal, componentes com responsabilidade, exemplo concreto de uso; como cada meta da direção, quando há, é atendida>
+<diagrama em texto do fluxo principal, componentes com responsabilidade, exemplo concreto de uso; volume e meta só quando influenciam a escolha, com a fonte ou `estimado`, e como se mede>
 
 ## Decisões
 <!-- numere 1, 2, 3… sem o prefixo `D`: o prefixo é das decisões do projeto (D:<slug> em agentic/projeto/decisoes/; D<n> no registro congelado decisoes.md) -->

@@ -1019,10 +1019,14 @@ for f in core/processo/ciclo.md core/papeis/arquiteto.md; do tl_espera 0 "uma re
 for s in Protótipo 'Spec e design' 'Depois de aprovado'; do tl_espera 0 "ciclo: seção $s" linha core/processo/ciclo.md "^## $s\$"; done
 tl_espera 0 "protótipo: fora do git" tem core/processo/ciclo.md 'agentic/.estado/prototipos/<nome>/'
 for f in core/processo/ciclo.md core/templates/AGENTS.md; do tl_espera 0 "protótipo: exceção do orquestrador em $f" linha $f 'exceções: .*[Pp]rotótipo'; done
-for f in core/processo/ciclo.md core/papeis/arquiteto.md adapters/claude-code/commands/intent.md; do tl_espera 0 "direção só com escolha real em $f" tem $f 'escolha real'; done
-for f in core/processo/ciclo.md core/papeis/arquiteto.md core/templates/direcao.md; do tl_espera 0 "direção: limite em KB em $f" tem $f '~8 KB'; done
+for f in core/processo/ciclo.md core/papeis/arquiteto.md adapters/claude-code/commands/intent.md; do tl_espera 0 "caminho só com escolha real em $f" tem $f 'escolha real'; done
+for f in core/processo/ciclo.md core/papeis/arquiteto.md core/templates/design.md; do tl_espera 0 "caminho: limite em KB em $f" tem $f '~8 KB'; done
 for f in README.md site/index.html; do tl_espera 0 "uma revisão: o diagrama não revisa a spec sozinha, em $f" nenhum 'dominio → revisor' $f; done
 tl_espera 0 "depois de aprovado: achado do revisor não espera o humano" tem core/processo/ciclo.md 'Achado do `revisor` não passa por aqui'
-tl_espera 0 "direção: limite em linhas não volta" nenhum '~150 linhas' core adapters
+tl_espera 0 "caminho: limite em linhas não volta" nenhum '~150 linhas' core adapters
+tl_espera 0 "caminho: sem documento nem parecer próprio" nenhum 'direcao|[Mm]odo direção' core adapters bootstrap mecanismos README.md site
+tl_espera 1 "caminho: o template da direção não volta" test -e core/templates/direcao.md
+for f in core/papeis/arquiteto.md core/papeis/revisor.md core/templates/brief.md; do tl_espera 0 "lista para o arquiteto: chega ao design e ao revisor, em $f" tem $f 'lista "Para o arquiteto"'; done
+for f in core/templates/design.md core/templates/mudanca.md; do tl_espera 0 "padrões assumidos em $f" linha $f '^## Padrões assumidos'; done
 
 tl_fim

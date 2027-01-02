@@ -1,7 +1,6 @@
 # Spec: <nome>
 
 **Intent:** agentic/projeto/intent/<NNN-nome>.md
-**Direção:** <agentic/projeto/specs/<nome>/direcao.md | não houve escolha real>
 **Status:** draft
 
 ## Regras

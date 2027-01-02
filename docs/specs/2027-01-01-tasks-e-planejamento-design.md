@@ -115,6 +115,19 @@ Vale a partir do parecer `APROVADO` de spec e design, também para análise exte
 
 O `bootstrap/config.padrao` passa a `PR_POR="intent"`, e a entrevista o recomenda quando há plataforma de PR; sem ela, grava `task`. Chave ausente continua valendo `task`, então nenhuma instância existente muda sozinha.
 
+### 5.9 Emenda de 2027-01-01: a direção deixa de ser documento
+
+Pedido do dono: o objetivo é remover atrito, e o `arquiteto` já tem documento para escrever. Substitui 5.4 no que conflita.
+- Havendo escolha real, o `arquiteto` abre o próprio `design.md` só com "Caminho" e "Visão geral"; o humano escolhe; depois da spec, ele completa o mesmo arquivo.
+- Saem o `direcao.md`, o modo `direcao` do `revisor` e o campo `**Direção:**` da spec. A adequação é conferida uma vez, no modo `design`.
+- **Custo aceito:** ninguém revisa a recomendação antes de o humano escolher.
+
+A revisão da branch trouxe mais estes ajustes:
+- cada item da lista "Para o arquiteto" tem destino no design, e o `revisor` recebe a lista. O `arquiteto` tenta derrubar o próprio desenho antes de entregar. Não há lista fixa de casos: o kit serve a qualquer projeto, e caso típico vai no perfil;
+- na trilha enxuta, o `revisor` também pergunta primeiro pela adequação, o documento ganha "Padrões assumidos", e mudança com `## Passos` tem revisão obrigatória;
+- a spec devolvida pela segunda vez pelo `arquiteto` vai ao humano, e funcionalidade incluída depois do Gate 1 entra como Emenda, com revisão do delta e aprovação;
+- `RED-corrigido:` de um passo continua valendo quando o RED do passo seguinte toca o mesmo arquivo.
+
 ## 6. O que muda em cada arquivo
 
 | Arquivo | Muda |

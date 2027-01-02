@@ -1,7 +1,7 @@
 # Direção antes da spec, e dono para a decisão técnica
 
 **Data:** 2026-12-31
-**Status:** proposta, em discussão (issue #59)
+**Status:** proposta, em discussão (issue #59). O `direcao.md` e o modo `direcao` do `revisor` saíram em 2027-01-01: a escolha do caminho é feita no próprio `design.md` (`2027-01-01-tasks-e-planejamento-design.md`, 5.9)
 
 ## Problema
 

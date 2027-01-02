@@ -1,5 +1,5 @@
 ---
 name: arquiteto
-description: "Arquiteto — antes da spec, propõe a direção (abordagens, visão geral, metas); depois dela, produz design.md, contrato executável e tasks com escopo de arquivos. Use nas fases 0b e 2 do ciclo."
+description: "Arquiteto — antes da spec, com escolha real, abre o design.md com o caminho (abordagens e visão geral); depois dela, produz o design completo, contrato executável e tasks com escopo de arquivos. Use nas fases 0b e 2 do ciclo."
 ---
 Leia `agentic/processo/papeis/arquiteto.md` e siga-o integralmente. Não duplique regras aqui.
