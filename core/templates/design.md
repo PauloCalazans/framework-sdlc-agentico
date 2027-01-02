@@ -44,7 +44,7 @@
 | <símbolo alterado> | <arquivo:linha> | <task NNN> | <teste ou "nenhum"> | <spec e regra, ou "nenhuma"> |
 
 ## Tasks
-<!-- Uma spec é uma task (agentic/processo/papeis/arquiteto.md, "Uma spec, uma task"). Da segunda linha em diante, a última coluna diz o motivo: vai ao ar antes, risco a provar ou tamanho, e o porquê; vazia, o verifica-artefato.sh bloqueia. -->
+<!-- Uma spec é uma task (agentic/processo/papeis/arquiteto.md, "Uma spec, uma task"). Da segunda linha em diante, a última coluna diz o motivo, `vai ao ar antes (N<n>): <o porquê>`, com a escolha do humano; outro motivo ou célula vazia, o verifica-artefato.sh bloqueia. -->
 | Task | Objetivo | Branch | Por que é separada |
 |---|---|---|---|
 | tasks/001-<nome>.md | <…> | <spec>/001-<nome> | |

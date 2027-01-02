@@ -195,9 +195,6 @@ fi
 
 # A task chega ao verifica-red (vínculo CA → teste) também quando veio de --task.
 [ -n "$task" ] && { AGENTIC_TASK=$task; export AGENTIC_TASK; }
-# Fora do laço do dev, todos os passos da task já foram: CA sem teste bloqueia, também na task com ## Passos.
-unset AGENTIC_TODOS_CA
-[ "$rapido" -eq 1 ] && [ "$prova" != correcao ] || { AGENTIC_TODOS_CA=1; export AGENTIC_TODOS_CA; }
 # Prova do completo: chave = árvore do HEAD + base + assinatura (config efetiva, githooks, task, mensagens dos commits
 # da branch, auto-mode da árvore principal). Só vale com a
 # árvore limpa (agentic/.estado fora), antes e depois das etapas: a stack que suja a árvore não guarda prova.

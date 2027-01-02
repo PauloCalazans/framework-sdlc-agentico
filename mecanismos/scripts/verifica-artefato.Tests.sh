@@ -301,11 +301,11 @@ tl_espera 0 "design: linha com caixa de marcar vale" roda design $S
 ;;
 separadas)
 # separação das tasks (docs/specs/2027-01-01-tasks-e-planejamento-design.md, 5.1)
-duas 'vai ao ar antes: o aviso já serve sozinho'
+duas 'vai ao ar antes (N1): o aviso já serve sozinho'
 tl_espera 0 "design: 2ª task com motivo passa, e a 1ª não precisa dele" roda design $S
 ;;
 vazias)
-for m in '' '—' '-' '<motivo>' 'Nenhum' 'n.a.'; do
+for m in '' '—' '<motivo>' 'Nenhum' 'tamanho: 2.700 linhas' 'risco a provar: o formato' 'vai ao ar antes: sem a escolha' 'vai ao ar antes (N1): <o porquê>'; do
   duas "$m"
   tl_espera 1 "design: 2ª task com motivo '$m' bloqueia" roda design $S
   tl_contem "002-avisar" "motivo '$m': nomeia a task"
@@ -316,13 +316,13 @@ tabela)
 duas ''
 sed 's/$/\r/' "$r/$S/design.md" > "$r/$S/d.crlf" && mv "$r/$S/d.crlf" "$r/$S/design.md"
 tl_espera 1 "design: motivo vazio com CRLF bloqueia igual" roda design $S
-duas 'risco a provar: o formato `a\\|b` muda o desenho'
+duas 'vai ao ar antes (N1): o formato `a\\|b` muda o desenho'
 tl_espera 0 "design: motivo com barra escapada passa" roda design $S
-duas 'tamanho'
+duas 'vai ao ar antes (N1): o aviso'
 sub 's/^| tasks\/002-avisar.md .*$//' $S/design.md
 tl_espera 1 "design: task fora da tabela bloqueia" roda design $S
 tl_contem "002-avisar" "task fora da tabela: nomeia a task"
-duas 'tamanho'
+duas 'vai ao ar antes (N1): o aviso'
 sub 's#^| tasks/002-avisar.md #| tasks/1002-avisar.md #' $S/design.md
 tl_espera 1 "design: nome que só contém o da task não conta" roda design $S
 duas 'x'

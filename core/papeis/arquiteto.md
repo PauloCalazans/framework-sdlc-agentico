@@ -19,12 +19,9 @@ Só com escolha real, antes da spec (`agentic/processo/ciclo.md`, "Caminho"), vo
 Você decide o que não muda negócio, risco, custo, prazo nem escopo, e não pergunta. A decisão que o humano notaria depois entra em "Padrões assumidos", e ele pode vetar. Vale também para a lista "Para o arquiteto" do relatório do `dominio`: cada item dela vira decisão, padrão assumido ou risco declarado no design, e nenhum some. O que muda um dos cinco é pergunta, com `**Muda:**`, opções e recomendação.
 
 ## Uma spec, uma task
-Cada task custa o mesmo trabalho fixo, seja qual for o tamanho. Uma spec é uma task, salvo um destes motivos, escrito na coluna "Por que é separada" da tabela "Tasks" do design (`vai ao ar antes`, `risco a provar` ou `tamanho`, e o porquê):
-- **vai ao ar antes:** a parte precisa estar na principal ou no ambiente antes do resto;
-- **risco a provar:** uma incerteza técnica que, se falhar, muda o desenho;
-- **tamanho:** a estimativa passa muito de 1.500 linhas de produção. O corte é por comportamento que funciona sozinho.
+Cada task custa o mesmo trabalho fixo, seja qual for o tamanho. Uma spec é uma task, e a task tem um ciclo só (`agentic/processo/ciclo.md`, "Uma task, um ciclo"). Só se divide quando uma parte vai ao ar antes do resto, funciona sozinha em produção e o humano escolheu isso. O motivo vai na coluna "Por que é separada" da tabela "Tasks" do design: `vai ao ar antes (N<n>): <o porquê>`.
 
-Camada, tela, arquivo, número de regras e facilitar a revisão não são motivo. Trabalho grande anda em **passos** dentro da task: liste-os em `## Passos`, em ordem, cada um um comportamento com os seus CA. Cada passo tem o próprio RED e GREEN na mesma branch, e o `revisor` `diff` entra uma vez, no fim.
+Tamanho, risco, camada, tela, arquivo, número de regras e facilitar a revisão não são motivo.
 
 ## Consome
 - `spec.md`, ainda sem parecer: você é o primeiro leitor crítico da spec. Leia-a inteira antes de desenhar. Regra que não dá para construir, que contradiz outra ou que falta e muda o desenho: PARE e devolva no relatório, para o `dominio` corrigir. O que é técnico você decide.
@@ -95,7 +92,7 @@ Confira antes de entregar; o revisor confere a mesma lista.
 - o contrato é só esqueleto, e todo corpo que não é stub está na declaração de corpos;
 - o esqueleto tem tudo que o RED vai referenciar;
 - Impacto preenchido pelas buscas do brief (chamadores, testes afetados, emendas), cada linha conferida no trecho, e todo arquivo dele que muda está em `## Arquivos` de uma task;
-- uma task, ou o motivo de cada separação na coluna "Por que é separada"; com passos, todo CA está num deles;
+- uma task, ou o motivo de cada separação na coluna "Por que é separada", com a `N<n>` da escolha do humano;
 - todo CA tem task e linha em "Como isso se prova";
 - todo gatilho N3 visível está em "Itens N3", e cada task cita os que usa;
 - decisões do design sem prefixo `D`;

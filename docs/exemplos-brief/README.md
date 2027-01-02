@@ -6,7 +6,7 @@ Briefs preenchidos pelo template `core/templates/brief.md` para um projeto fict�
 |---|---|---|
 | `01-dominio-brief.md` | `dominio` | spec a partir do intent, com questionário |
 | `02-arquiteto-brief.md` | `arquiteto` | design, contrato executável e tasks |
-| `03-testes-brief.md` | `testes` | RED, que o `dev` prova antes de codar (`verifica-red.sh --da-task`) |
+| `03-testes-brief.md` | `testes` | RED, que o completo prova antes do PR |
 | `04-dev-brief.md` | `dev` | GREEN dentro do escopo |
 | `05-revisor-diff-brief.md` | `revisor` | revisão do diff; o `verify.sh` é do revisor |
 | `06-dev-brief.md` | `dev` | rodada de correção: cópia do 04 com "Desde a rodada anterior" |

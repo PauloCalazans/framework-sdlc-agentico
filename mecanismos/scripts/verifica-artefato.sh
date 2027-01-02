@@ -276,15 +276,15 @@ ck_contrato() {  # 7
 ck_separacao() {  # 8: uma spec é uma task; da 2ª linha da tabela em diante, a coluna diz por que é separada
   lista_tasks > "$T/tasks"
   [ "$(grep -c . "$T/tasks")" -ge 2 ] || return 0
-  # "<1ª coluna>|<motivo>" por linha de dados, na ordem da tabela; motivo só de <placeholder>, traço ou "nenhum" sai vazio.
+  # "<1ª coluna>|<motivo>" por linha de dados, na ordem da tabela; motivo que não é "vai ao ar antes (N<n>): <o porquê>" sai vazio.
   if ! secao "$alvo/design.md" Tasks | awk -F'|' '
     function t(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     { gsub(/\\\|/, "/") }
     !/^[ \t]*\|/ { next }
     !col { for (i = 2; i <= NF; i++) if (t($i) == "Por que é separada") col = i; if (!col) exit 1; next }
     /^[ \t|:-]+$/ && /-/ { next }
-    { m = t($col); gsub(/<[^>]*>/, "", m); c = tolower(m); gsub(/[ \t.\/-]|—|–/, "", c)
-      if (c ~ /^(nenhum|nenhuma|na)?$/) m = ""
+    { m = t($col); gsub(/<[^>]*>|`/, "", m)
+      if (tolower(m) !~ /^vai ao ar antes \(n[0-9]+\): *[^ ]/) m = ""
       print t($2) "|" m }
     END { if (!col) exit 1 }' > "$T/sep"; then
     aviso "a tabela de tasks não tem a coluna 'Por que é separada' ($alvo/design.md); checagem 8 pulada"
@@ -292,7 +292,7 @@ ck_separacao() {  # 8: uma spec é uma task; da 2ª linha da tabela em diante, a
   fi
   sed 1d "$T/sep" | while IFS='|' read -r tk m; do [ -n "$m" ] || printf '%s\n' "$tk"; done > "$T/sem"
   while IFS= read -r tk; do
-    falha "$tk sem motivo em 'Por que é separada': uma spec é uma task, salvo vai ao ar antes, risco a provar ou tamanho ($alvo/design.md)"
+    falha "$tk sem 'vai ao ar antes (N<n>): <o porquê>' em 'Por que é separada': uma spec é uma task, salvo a parte que vai ao ar antes, por escolha do humano ($alvo/design.md)"
   done < "$T/sem"
   while IFS= read -r tk; do
     [ -n "$tk" ] || continue

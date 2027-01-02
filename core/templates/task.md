@@ -8,7 +8,6 @@
 
 ## Objetivo
 <uma frase>
-<!-- Trabalho grande, em passos (agentic/processo/ciclo.md, "Passos dentro da task"): acrescente a seção ## Passos aqui, uma linha por passo, em ordem: `1. <comportamento que passa a funcionar> — CA1, CA2`. Um passo só: sem a seção. -->
 
 ## Arquivos
 - `<caminho/exato>`
