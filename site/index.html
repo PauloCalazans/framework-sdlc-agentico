@@ -100,8 +100,8 @@
   </header>
   <ol class="fluxo">
     <li><b>Intent</b><span>dominio</span></li>
-    <li><b>Spec</b><span>dominio → revisor</span></li>
-    <li><b>Design + tasks</b><span>arquiteto → revisor</span></li>
+    <li><b>Spec</b><span>dominio</span></li>
+    <li><b>Design + task</b><span>arquiteto → revisor (spec e design)</span></li>
     <li class="gate"><b>Gate 1</b><span>humano aprova</span></li>
     <li><b>RED</b><span>testes</span></li>
     <li><b>GREEN</b><span>dev</span></li>
@@ -110,14 +110,14 @@
   </ol>
   <div class="papeis">
     <div><h3>dominio</h3><p>transforma o pedido em spec, cada regra com fonte</p><p class="nunca">nunca: sugere stack ou arquitetura</p></div>
-    <div><h3>arquiteto</h3><p>desenha, valida o contrato executável e quebra em tasks</p><p class="nunca">nunca: muda regra de negócio</p></div>
+    <div><h3>arquiteto</h3><p>propõe o caminho, desenha e valida o contrato executável</p><p class="nunca">nunca: muda regra de negócio</p></div>
     <div><h3>testes</h3><p>escreve testes que falham pelo motivo certo</p><p class="nunca">nunca: toca código de produção</p></div>
     <div><h3>dev</h3><p>faz os testes passarem e refatora</p><p class="nunca">nunca: altera ou desabilita teste do RED</p></div>
     <div><h3>revisor</h3><p>revisa em contexto limpo e dá parecer Crítico / Importante / Menor</p><p class="nunca">nunca: escreve além do parecer ou revisa o que produziu</p></div>
   </div>
   <div class="trilhas">
-    <article><h3>Trilha padrão <code>/intent</code></h3><p class="quando">funcionalidade nova ou mudança de comportamento</p><p class="mecanismo">intent → spec → revisão da spec → design → revisão do design → Gate 1 → RED → GREEN → revisão → Gate 2</p></article>
-    <article><h3>Trilha enxuta <code>/mudanca</code></h3><p class="quando">mudança pequena, numa task só, sem gatilho N3</p><p class="mecanismo">um documento no worktree → revisão do documento → Gate 1 → RED → GREEN → revisão → Gate 2</p></article>
+    <article><h3>Trilha padrão <code>/intent</code></h3><p class="quando">funcionalidade nova ou mudança de comportamento</p><p class="mecanismo">intent → escolha do caminho, se há mais de um → spec → design → revisão dos dois → Gate 1 → RED → GREEN → revisão → Gate 2</p></article>
+    <article><h3>Trilha enxuta <code>/mudanca</code></h3><p class="quando">uma task, com caminho claro e regras já ditas no pedido, sem gatilho N3</p><p class="mecanismo">um documento no worktree → revisão do documento → Gate 1 → RED → GREEN → revisão → Gate 2</p></article>
     <article><h3>Trilha rápida</h3><p class="quando">chore, docs, ferramental, correção sem mudança de comportamento</p><p class="caminho">branch → verify → PR → Gate 2</p></article>
   </div>
 </section>
@@ -142,7 +142,7 @@
     </div>
     <div class="citacoes">
       <figure class="destaque"><blockquote class="citacao"><p>developers forecast that allowing AI will reduce completion time by 24% […] allowing AI actually increases completion time by 19%</p></blockquote><figcaption><cite>METR (2025), Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity</cite><span>→ no kit: sucesso só com a saída do verify.sh; cada afirmação marcada medido ou inferido.</span></figcaption></figure>
-      <figure><blockquote class="citacao"><p>it also negatively impacts software delivery stability and throughput […] fundamentals like small batch sizes and robust testing remain crucial</p></blockquote><figcaption><cite>DORA, Accelerate State of DevOps Report 2024</cite><span>→ no kit: task pequena com ## Arquivos, RED antes do código.</span></figcaption></figure>
+      <figure><blockquote class="citacao"><p>it also negatively impacts software delivery stability and throughput […] fundamentals like small batch sizes and robust testing remain crucial</p></blockquote><figcaption><cite>DORA, Accelerate State of DevOps Report 2024</cite><span>→ no kit: um passo por vez, cada um com RED antes do código, e escopo em ## Arquivos.</span></figcaption></figure>
       <figure><blockquote class="citacao"><p>Code solutions are verifiable through automated tests</p></blockquote><figcaption><cite>Anthropic, Building effective AI agents</cite><span>→ no kit: verify.sh como ponto único de verificação.</span></figcaption></figure>
       <figure><blockquote class="citacao"><p>We recommend extensive testing in sandboxed environments, along with the appropriate guardrails.</p></blockquote><figcaption><cite>Anthropic, Building effective AI agents</cite><span>→ no kit: worktree por task; githooks e deny como guardrails.</span></figcaption></figure>
       <figure><blockquote class="citacao"><p>write a failing test that reproduces it, then fix it</p></blockquote><figcaption><cite>Anthropic, Best practices for Claude Code</cite><span>→ no kit: commit test(red) provado antes do feat(green).</span></figcaption></figure>

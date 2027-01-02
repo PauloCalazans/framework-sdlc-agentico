@@ -1,4 +1,4 @@
-<!-- Um PR por task (PR_POR=task, o padrão) ou um PR por série (PR_POR=intent: todas as tasks da spec, aberto na
+<!-- Um PR por task (PR_POR=task) ou um PR por série (PR_POR=intent: todas as tasks da spec, aberto na
      última; agentic/processo/ciclo.md, "PR por intent"). Na série, as linhas marcadas "por task" se repetem, uma
      por task, na ordem da série. -->
 ## Origem

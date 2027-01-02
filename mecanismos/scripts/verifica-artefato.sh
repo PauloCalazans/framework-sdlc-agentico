@@ -1,7 +1,8 @@
 #!/bin/sh
 # verifica-artefato.sh <spec|design|mudanca> <caminho> — barreira mecânica antes do Gate 1 e do revisor.
 #   spec    <dir da spec>            regras ↔ critérios de aceite, fontes
-#   design  <dir da spec>            checagens 1–7 (CA ↔ task, caminhos, branch, aprovação, N3, símbolos de Produz, contrato)
+#   design  <dir da spec>            checagens 1–8 (CA ↔ task, caminhos, branch, aprovação, N3, símbolos de Produz, contrato,
+#                                    motivo de cada task separada)
 #   mudanca <documento da mudança>   regras ↔ critérios, caminhos, branch, aprovação, N3, contrato
 # Roda só antes do Gate 1: artefato já registrado no Gate 1 (commit em HEAD) sai 0 com "não verificado".
 # Saída 0 = OK, 1 = bloqueado (todas as falhas são listadas), 2 = uso errado.
@@ -110,7 +111,10 @@ ck_cas_tasks() {  # 1 (design)
   done < "$T/tasks"
   while IFS= read -r ca; do
     [ -n "$ca" ] || continue
-    cita "$T/pronto" "$ca" || falha "$ca sem task que o cubra (Critérios de pronto das tasks)"
+    if ! cita "$T/pronto" "$ca"; then falha "$ca sem task que o cubra (Critérios de pronto das tasks)"
+    elif ! grep -qE "^[[:space:]]*[-*]?[[:space:]]*(\[[ xX]\][[:space:]]*)?$ca([^0-9]|\$)" "$T/pronto"; then
+      falha "$ca sem linha própria em Critérios de pronto: no meio da linha de outro, ficaria sem prova de teste"
+    fi
     cita "$T/prova" "$ca" || falha "$ca fora de 'Como isso se prova' ($alvo/design.md)"
   done < "$T/cas.ids"
 }
@@ -269,6 +273,34 @@ ck_contrato() {  # 7
   fi
 }
 
+ck_separacao() {  # 8: uma spec é uma task; da 2ª linha da tabela em diante, a coluna diz por que é separada
+  lista_tasks > "$T/tasks"
+  [ "$(grep -c . "$T/tasks")" -ge 2 ] || return 0
+  # "<1ª coluna>|<motivo>" por linha de dados, na ordem da tabela; motivo só de <placeholder>, traço ou "nenhum" sai vazio.
+  if ! secao "$alvo/design.md" Tasks | awk -F'|' '
+    function t(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    { gsub(/\\\|/, "/") }
+    !/^[ \t]*\|/ { next }
+    !col { for (i = 2; i <= NF; i++) if (t($i) == "Por que é separada") col = i; if (!col) exit 1; next }
+    /^[ \t|:-]+$/ && /-/ { next }
+    { m = t($col); gsub(/<[^>]*>/, "", m); c = tolower(m); gsub(/[ \t.\/-]|—|–/, "", c)
+      if (c ~ /^(nenhum|nenhuma|na)?$/) m = ""
+      print t($2) "|" m }
+    END { if (!col) exit 1 }' > "$T/sep"; then
+    aviso "a tabela de tasks não tem a coluna 'Por que é separada' ($alvo/design.md); checagem 8 pulada"
+    return
+  fi
+  sed 1d "$T/sep" | while IFS='|' read -r tk m; do [ -n "$m" ] || printf '%s\n' "$tk"; done > "$T/sem"
+  while IFS= read -r tk; do
+    falha "$tk sem motivo em 'Por que é separada': uma spec é uma task, salvo vai ao ar antes, risco a provar ou tamanho ($alvo/design.md)"
+  done < "$T/sem"
+  while IFS= read -r tk; do
+    [ -n "$tk" ] || continue
+    b=$(basename "$tk" .md)
+    cut -d'|' -f1 "$T/sep" | grep -qE "(^|[^[:alnum:]_-])$(printf '%s' "$b" | sed 's/[.]/\\./g')([^[:alnum:]_-]|\$)" || falha "$tk fora da tabela de tasks ($alvo/design.md)"
+  done < "$T/tasks"
+}
+
 # Artefato já registrado no Gate 1 (#46, item 4): a checagem vale só antes dele. O registro é o commit em HEAD com
 # o assunto exato docs(spec|mudanca): <nome> aprovada (Gate 1[ delegado]); <nome> é a pasta da spec (a da mudança,
 # em agentic/projeto/specs/<nome>/tasks/001-<nome>.md). O script sai 0 dizendo que não verificou.
@@ -288,7 +320,7 @@ case "$modo" in
     if [ -f "$alvo/spec.md" ]; then ck_regras_cas "$alvo/spec.md"; ck_sem_aprovacao "$alvo/spec.md"; else falha "sem $alvo/spec.md"; fi ;;
   design)
     if [ -f "$alvo/spec.md" ] && [ -f "$alvo/design.md" ]; then
-      ck_cas_tasks; ck_caminhos; ck_branch; ck_sem_aprovacao "$alvo/design.md"; ck_n3_caminhos; ck_produz; ck_contrato
+      ck_cas_tasks; ck_caminhos; ck_branch; ck_sem_aprovacao "$alvo/design.md"; ck_n3_caminhos; ck_produz; ck_contrato; ck_separacao
     else
       falha "faltam $alvo/spec.md ou $alvo/design.md"
     fi ;;

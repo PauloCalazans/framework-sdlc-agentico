@@ -55,7 +55,7 @@ Conferidas no PDF oficial do *Guide to the Software Engineering Body of Knowledg
 | Software Construction, 4.16 *Test-First Programming* (p. 4-14) | "Test-first programming (also known as TDD - Test-Driven Development) is a popular development style in which test cases are written before any code. These test cases, when applied to the current code base, will fail. Code is then written that will allow the test cases to pass." | RED provado antes do código (`verifica-red.sh`), depois GREEN |
 | Software Construction, 4.16 (p. 4-14) | "writing test cases first forces programmers to think about requirements and design before coding, thus exposing requirements and design problems sooner." | spec e design aprovados no Gate 1 antes do RED |
 | Software Design, 4.6 *Design Rationale* (p. 3-11) | "Design rationale captures why a design decision was made. This includes prior assumptions made, alternatives considered, and trade-offs and criteria analyzed to select one approach and reject others." | decisões `D<n>` com justificativa e alternativa descartada |
-| Software Design, 6.1 *Design Reviews and Audits* (p. 3-13) | "Design reviews can be conducted by the design team, by an independent third party or other stakeholder." | `revisor` dos modos `spec`, `design` e `mudanca`, em contexto limpo |
+| Software Design, 6.1 *Design Reviews and Audits* (p. 3-13) | "Design reviews can be conducted by the design team, by an independent third party or other stakeholder." | `revisor` dos modos `design` (spec e design) e `mudanca`, em contexto limpo |
 
 ### 2.5 Pesquisa sobre agentes de IA (fora da base normativa, `medido`, 2026-11-16)
 
@@ -64,7 +64,7 @@ Fontes do notebook *Architecting the AI-Native SDLC* (NotebookLM), conferidas no
 | Fonte | Texto | No kit |
 |---|---|---|
 | METR (2025), *Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity* | "developers forecast that allowing AI will reduce completion time by 24% […] allowing AI actually increases completion time by 19%" | sucesso só com a saída do `verify.sh`; cada afirmação marcada `medido` ou `inferido` |
-| DORA, *Accelerate State of DevOps Report 2024* | "it also negatively impacts software delivery stability and throughput […] fundamentals like small batch sizes and robust testing remain crucial" | task pequena com `## Arquivos`, RED antes do código |
+| DORA, *Accelerate State of DevOps Report 2024* | "it also negatively impacts software delivery stability and throughput […] fundamentals like small batch sizes and robust testing remain crucial" | um passo por vez, cada um com RED antes do código, e escopo em `## Arquivos` |
 | Anthropic, *Building effective AI agents* | "Code solutions are verifiable through automated tests" | `verify.sh` como ponto único de verificação |
 | Anthropic, *Building effective AI agents* | "We recommend extensive testing in sandboxed environments, along with the appropriate guardrails." | worktree por task; githooks e `deny` como guardrails |
 | Anthropic, *Best practices for Claude Code* | "write a failing test that reproduces it, then fix it" | commit `test(red):` provado antes do `feat(green):` |
@@ -96,7 +96,7 @@ O SSDF diz que "the focus is on the outcomes of the practices rather than on the
 |---|---|---|
 | Principal protegida, merge só humano, agente sem permissão sobre hooks, config e `deny` (Princípio 5) | **PS.1.1** — armazenar código e *configuration-as-code* por menor privilégio; Ex. 4: "Have the code owner review and approve all changes" | O Gate 2 é a aprovação do *code owner* |
 | `revisor` modo `diff`, que roda `verify.sh` ele mesmo | **PW.7.1** e **PW.7.2** — definir e executar revisão e análise de código, registrar os achados | O parecer Crítico / Importante / Menor é o "record and triage" |
-| `revisor` modos `spec`, `design` e `mudanca` | **PW.2.1** — revisão do design por "a qualified person […] not involved with the design" ou por processo automatizado | Independência nível b (linha `revisor`, acima) |
+| `revisor` modos `design` (spec e design) e `mudanca` | **PW.2.1** — revisão do design por "a qualified person […] not involved with the design" ou por processo automatizado | Independência nível b (linha `revisor`, acima) |
 | RED provado + `verify.sh` | **PW.8.2** — "scope the testing, design the tests, perform the testing, and document the results" | |
 | `pre-commit` com gitleaks + camada regex | **PW.7.2**, Ex. 6 — ferramentas automáticas que agem quando o código entra no repositório | parcial: o SSDF não tem uma tarefa específica para segredos |
 | Dependência nova = N3 (aprovação humana) | **PW.4.1** e **PW.4.4** — adquirir e verificar componentes de terceiros | Não há SCA (análise de composição) no kit |
@@ -146,8 +146,8 @@ Todas são **propostas não validadas**: vêm da norma, não de erro observado e
 - **Verificado por:** revisão (o `revisor` em modo `diff` confere se os limites das regras têm caso).
 
 ### 5.3 Singularidade das regras `R<n>` (29148, características de requisito individual)
-- **Hoje (`medido`):** o `revisor` em modo `spec` já procura "regra sem critério de aceite verificável" (`core/papeis/revisor.md:10`). O modo `mudanca` não pede a cobertura `R → CA`.
-- **Proposta:** acrescentar a `dominio.md` e aos modos `spec` e `mudanca` do `revisor` que cada `R<n>` seja **singular** (uma única afirmação), e acrescentar ao modo `mudanca` a cobertura `R → CA`. Um script de cobertura é trivial, mas só entra após a primeira ocorrência real.
+- **Na data desta avaliação (`medido`):** o `revisor`, no modo `spec` (desde 2027-01-01, parte do modo `design`), já procura "regra sem critério de aceite verificável" (`core/papeis/revisor.md:10`). O modo `mudanca` não pede a cobertura `R → CA`.
+- **Proposta:** acrescentar a `dominio.md` e aos modos `design` e `mudanca` do `revisor` que cada `R<n>` seja **singular** (uma única afirmação), e acrescentar ao modo `mudanca` a cobertura `R → CA`. Um script de cobertura é trivial, mas só entra após a primeira ocorrência real.
 - *Nota:* o texto da 29148:2018 cl. 5.2.5 não está no preview; "singular" e "verifiable" constam das edições 2011 e 2018 (`inferido`).
 
 ### 5.4 Requisitos de qualidade na spec, não no design (29148; 25010:2023 como vocabulário)

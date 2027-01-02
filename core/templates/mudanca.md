@@ -19,6 +19,8 @@
 - CA1 (R1): dado <contexto>, quando <ação>, então <resultado observável>
 <!-- Anote cada critério: `CA<n> (<R…>): <texto> → test: <arquivo>::<nome>` (mais de um teste: separe por `;`, cada um com `<arquivo>::<nome>`; `;` dentro do nome é aceito, se o que vem depois dele não parece arquivo). O arquivo anotado precisa ser tocado por um commit test(red):. Não regressão (teste que já existia, ou de caracterização num commit test:): `→ test (existente): <arquivo>::<nome>`. Critério sem teste automatizado, decidido como N<n>: `→ test: nenhum (humano:<AAAA-MM-DD> N<n>)`, `→ test: nenhum (representante:<AAAA-MM-DD> N<n>)` ou `→ test: nenhum (delegado N<n>)`. -->
 
+<!-- Trabalho grande, em passos: acrescente a seção ## Passos aqui, como no template de task. -->
+
 ## Arquivos
 - `<caminho/exato>`
 - `<diretorio/*>`
@@ -50,6 +52,11 @@
 <!-- Decisão que vale além desta mudança: escrita também em agentic/projeto/decisoes/<slug>.md no worktree (template agentic/processo/templates/decisao.md) (e no AGENTS.md, se mexe em gatilho N3), com os arquivos em ## Arquivos. O humano aprova cada uma no Gate 1. -->
 - D:<slug> — <título>: <decisão> — por quê: <…>
 <!-- ou: - Nenhuma. -->
+
+## Padrões assumidos
+<!-- Decisão técnica do `arquiteto` que o humano notaria depois e pode vetar. -->
+- <decisão> — porque <…>
+<!-- ou: - Nenhum. -->
 
 ## Fora de escopo
 - <o que esta mudança não faz>
